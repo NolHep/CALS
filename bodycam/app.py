@@ -44,13 +44,13 @@ def create_app(
     poll_minutes: int | None = None,
 ) -> FastAPI:
     if agencies is None:
-        no_youtube = os.environ.get("BODYCAM_YOUTUBE", "").lower() in {"0", "false", "no"}
-        agencies = [a for a in load() if not (no_youtube and a.group == "official youtube")]
+        agencies = load()
     by_id = {a.id: a for a in agencies}
+    channels = [a for a in agencies if a.kind == "youtube"]
     store = store or Store(os.environ.get("BODYCAM_DB_PATH", "bodycam.sqlite3"))
     fetcher = fetcher or Fetcher(youtube_key=os.environ.get("YOUTUBE_API_KEY") or None)
     if poll_minutes is None:
-        poll_minutes = int(os.environ.get("BODYCAM_POLL_MINUTES") or 30)
+        poll_minutes = int(os.environ.get("BODYCAM_POLL_MINUTES") or 60)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -97,6 +97,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
+    def channels_in(filters: dict) -> list[Agency]:
+        city = filters["city"].lower()
+        return [a for a in channels if a.id in filters["agency_ids"] and city in ("", a.city.lower())]
+
     def label(row: dict) -> dict:
         a = by_id[row["agency_id"]]
         return {**row, "agency": a.name, "state": a.state}
@@ -120,7 +124,8 @@ def create_app(
             return HTMLResponse(pages.index(query, [], 0, 1, PAGE_SIZE, str(exc)), 400)
         total = sum(p["releases"] for p in store.places(**filters))
         rows = store.search(**filters, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
-        return pages.index(query, [label(r) for r in rows], total, page, PAGE_SIZE)
+        nearby = channels_in(filters) if query["location"] else []
+        return pages.index(query, [label(r) for r in rows], total, page, PAGE_SIZE, channels=nearby)
 
     @app.get("/release", response_class=HTMLResponse)
     def release(id: str = Query(max_length=300)):
@@ -128,6 +133,13 @@ def create_app(
         if row is None or row["agency_id"] not in by_id:
             return HTMLResponse(pages.missing(), 404)
         return pages.release(label(row))
+
+    @app.get("/channel", response_class=HTMLResponse)
+    def channel(id: str = Query(max_length=100)):
+        a = by_id.get(id)
+        if a is None or a.kind != "youtube":
+            return HTMLResponse(pages.missing(), 404)
+        return pages.channel(a)
 
     @app.get("/sources", response_class=HTMLResponse)
     def sources():
@@ -163,7 +175,8 @@ def create_app(
 
     @app.get("/api/places")
     def places(filters: dict = Depends(resolve_or_400)) -> dict:
-        return {"places": [label(p) for p in store.places(**filters)]}
+        spots = {(a.city, a.state): {"city": a.city, "state": a.state, "lat": a.lat, "lon": a.lon} for a in channels_in(filters)}
+        return {"places": [label(p) for p in store.places(**filters)], "channels": list(spots.values())}
 
     @app.get("/api/agencies")
     def list_agencies() -> dict:

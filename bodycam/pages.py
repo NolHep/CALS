@@ -18,6 +18,14 @@ def _day(value: str) -> str:
     return f"{d:%b} {d.day}, {d.year}"
 
 
+def _date(v: dict) -> str:
+    """The day it came out, or the month or year when only its age is known."""
+    if v["dated"] or v["published"][:10] == v["incident_date"]:
+        return _day(v["published"])
+    d = date.fromisoformat(v["published"][:10])
+    return f"{d:%b} {d.year}" if (date.today() - d).days < 330 else str(d.year)
+
+
 def _link(href: str, text: str) -> str:
     # Sources are other people's data: anything but a web address stays text.
     if not href.startswith(("https://", "http://", "/")):
@@ -57,10 +65,10 @@ def _options(choices: dict[str, str], chosen: str) -> str:
     )
 
 
-def index(query: dict, videos: list[dict], total: int, page: int, size: int, error: str = "") -> str:
+def index(query: dict, videos: list[dict], total: int, page: int, size: int, error: str = "", channels=()) -> str:
     kept = {k: v for k, v in query.items() if v}
     rows = "\n".join(
-        f"<tr><td>{_day(v['published'])}</td>"
+        f"<tr><td>{_date(v)}</td>"
         f"<td class=\"main\">{_link('/release?' + urlencode({'id': v['id']}), v['title'])}</td>"
         f"<td>{escape(_where(v))}</td></tr>"
         for v in videos
@@ -79,6 +87,13 @@ def index(query: dict, videos: list[dict], total: int, page: int, size: int, err
     if turns and videos:
         first = (page - 1) * size + 1
         turns.insert(0, f'<span class="quiet">{first:,} to {first + len(videos) - 1:,}</span>')
+    channel_list = (
+        "<h2>Official channels</h2>\n<ul>\n"
+        + "\n".join(f"<li>{_link('/channel?' + urlencode({'id': a.id}), a.name)}</li>" for a in channels)
+        + "\n</ul>"
+        if channels
+        else ""
+    )
     count = f"{total:,} release{'' if total == 1 else 's'}" if total else "No releases found"
     count = f"<span>{escape(error or count)}</span>"
     if query["location"] or query["q"] or query["topic"]:
@@ -95,9 +110,11 @@ def index(query: dict, videos: list[dict], total: int, page: int, size: int, err
 <button>Search</button>
 </form>
 <div id="map"></div>
+<p class="quiet">Numbers are releases. Small dots are agencies with their own video channel.</p>
 <p class="count">{count}</p>
 {results}
 <nav>{' '.join(turns)}</nav>
+{channel_list}
 <script src="/static/vendor/leaflet.js"></script>
 <script src="/static/map.js"></script>""",
         '<link rel="stylesheet" href="/static/vendor/leaflet.css">\n<noscript><style>#map { display: none; }</style></noscript>\n',
@@ -110,6 +127,8 @@ def release(v: dict) -> str:
         facts.append(("Incident", _day(v["incident_date"])))
     if v["dated"]:
         facts.append(("Released", _day(v["published"])))
+    elif v["published"][:10] != v["incident_date"]:
+        facts.append(("Released", "About " + _date(v)))
     facts.append(("Published by", v["agency"]))
     player = ""
     if v["youtube_id"]:
@@ -133,25 +152,50 @@ def release(v: dict) -> str:
     )
 
 
-def sources(agencies: list[dict]) -> str:
-    def checked(a: dict) -> str:
-        if a["error"]:
-            return "Failed"
-        return _day(a["checked_at"]) if a["checked_at"] else "Not yet"
-
-    rows = "\n".join(
-        f"<tr><td class=\"main\">{_link(a['home'], a['name'])}"
-        + (f'<br><span class="quiet">{escape(a["error"])}</span>' if a["error"] else "")
-        + f"</td><td>{escape(STATE_NAMES.get(a['state'], a['state']))}</td><td>{checked(a)}</td></tr>"
-        for a in agencies
+def channel(a) -> str:
+    lists = a.source.split()
+    picked = [x for x in lists if not x.startswith("UU")]
+    # Several playlists usually means one per incident, so none stands for the rest.
+    shown = picked[0] if len(picked) == 1 else lists[0]
+    everything = shown.startswith("UU")
+    note = (
+        "Everything this agency posts, newest first. Not all of it is body camera footage."
+        if everything
+        else "The agency's own playlist of released footage."
     )
+    return _page(
+        a.name,
+        f"""{_header()}
+<h1>{escape(a.name)}</h1>
+<p>{escape(a.city)}, {escape(a.state)}</p>
+<p class="quiet">{note} It may show serious injury or death.</p>
+<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list={escape(shown)}" title="{escape(a.name)}" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<p>{_link(a.home, 'Open on YouTube')}</p>""",
+    )
+
+
+def sources(agencies: list[dict]) -> str:
+    def row(a: dict) -> str:
+        watch = a["kind"] == "youtube"
+        href = "/channel?" + urlencode({"id": a["id"]}) if watch else a["home"]
+        if a["error"]:
+            checked = "Failed"
+        elif a["checked_at"]:
+            checked = _day(a["checked_at"])
+        else:
+            checked = "Not yet"
+        problem = f'<br><span class="quiet">{escape(a["error"])}</span>' if a["error"] else ""
+        state = escape(STATE_NAMES.get(a["state"], a["state"]))
+        return f'<tr><td class="main">{_link(href, a["name"])}{problem}</td><td>{"YouTube" if watch else "Website"}</td><td>{state}</td><td>{checked}</td></tr>'
+
+    rows = "\n".join(row(a) for a in agencies)
     return _page(
         "Sources",
         f"""{_header()}
 <h1>Sources</h1>
 <p>Every source is run by a public agency. Channels that re-cut or narrate footage are not used.</p>
 <table>
-<thead><tr><th>Agency</th><th>State</th><th>Last checked</th></tr></thead>
+<thead><tr><th>Agency</th><th>Read from</th><th>State</th><th>Last checked</th></tr></thead>
 <tbody>
 {rows}
 </tbody>

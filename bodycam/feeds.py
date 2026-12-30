@@ -1,15 +1,20 @@
 """Read what each source has published.
 
-YouTube is read through its Data API, which needs a free key. Its RSS feeds
-need none, but YouTube's robots.txt asks programs to stay off them.
+YouTube playlists are read from their public pages, which YouTube's robots.txt
+allows, unlike its RSS feeds. A page lists 100 videos and gives rough ages, not
+dates. With a key, YouTube's Data API is used instead: more videos, exact dates.
 """
 
 from __future__ import annotations
 
 import html
+import json
 import re
+import threading
+import time
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
@@ -23,6 +28,8 @@ from .registry import Agency
 from .sites import READERS
 
 YOUTUBE_API = "https://www.googleapis.com/youtube/v3"
+YOUTUBE_PLAYLIST = "https://www.youtube.com/playlist"
+
 
 def _iso(value: str) -> datetime:
     return as_utc(datetime.fromisoformat(value.replace("Z", "+00:00")))
@@ -55,6 +62,54 @@ def parse_youtube_api(payload: dict) -> list[Upload]:
                 url=watch_url(vid),
                 published=_iso(published),
                 youtube_id=vid,
+            )
+        )
+    return uploads
+
+
+_DATA = re.compile(r"\bytInitialData\s*=\s*")
+_AGE = re.compile(r"(\d+)\s*(s|min|mo|m|h|d|w|y)[a-z]*\s+ago\b", re.I)
+_UNIT = {"s": 1 / 86400, "m": 1 / 1440, "min": 1 / 1440, "h": 1 / 24, "d": 1, "w": 7, "mo": 30.4, "y": 365.25}
+
+
+def _find(node, key: str) -> Iterator[dict]:
+    """Every value stored under ``key``, however deep."""
+    if isinstance(node, dict):
+        if key in node:
+            yield node[key]
+        for value in node.values():
+            yield from _find(value, key)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _find(value, key)
+
+
+def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
+    """The videos on a public playlist page. It gives ages such as "2mo ago"."""
+    start = _DATA.search(body)
+    if not start:
+        raise FeedError("YouTube returned a page without a video list")
+    data, _ = json.JSONDecoder().raw_decode(body, start.end())
+    uploads = []
+    for item in _find(data, "lockupViewModel"):
+        meta = next(_find(item, "lockupMetadataViewModel"), {})
+        title = meta.get("title", {}).get("content", "").strip()
+        rows = " | ".join(t["content"] for t in _find(meta.get("metadata"), "text") if "content" in t)
+        age = _AGE.search(rows)
+        # Private and deleted videos have no age.
+        if item.get("contentType") != "LOCKUP_CONTENT_TYPE_VIDEO" or not (title and age):
+            continue
+        vid, count, unit = item["contentId"], int(age.group(1)), _UNIT[age.group(2).lower()]
+        latest = now - timedelta(days=count * unit)
+        happened = incident_date(title, "", latest)
+        # "1y ago" is anything from one year to two, so take the middle, but
+        # never before the incident itself.
+        published = latest if unit <= 1 else latest - timedelta(days=unit / 2)
+        if happened:
+            published = max(published, datetime(happened.year, happened.month, happened.day, tzinfo=timezone.utc))
+        uploads.append(
+            Upload(
+                f"yt:{vid}", title, "", watch_url(vid), published, vid, dated=unit <= 1, incident=happened
             )
         )
     return uploads
@@ -150,7 +205,8 @@ class Fetcher:
         self,
         client: httpx.Client | None = None,
         youtube_key: str | None = None,
-        api_pages: int = 4,
+        api_pages: int = 20,
+        pause: float = 1.0,
     ) -> None:
         self._client = client or httpx.Client(
             timeout=30,
@@ -159,22 +215,36 @@ class Fetcher:
         )
         self._key = youtube_key
         self._api_pages = api_pages
-        self._uploads: dict[str, str] = {}
+        self._pause = pause
+        self._youtube_turn = threading.Lock()
+        self._youtube_closed_until = 0.0
+        self._reread: dict[str, float] = {}
 
-    def _get(self, url: str, params: dict | None = None, headers: dict | None = None):
+    def _get(self, url: str, params: dict | None = None, headers: dict | None = None, ok=(200,)):
         host = urlparse(url).hostname
         try:
             response = self._client.get(url, params=params, headers=headers)
         except httpx.HTTPError as exc:
             raise FeedError(f"could not reach {host}: {type(exc).__name__}") from exc
-        if response.status_code != 200:
+        if response.status_code not in ok:
             raise FeedError(f"{host} answered HTTP {response.status_code}")
         return response
 
     def fetch(self, agency: Agency, known: set[str] = frozenset()) -> Iterator[Upload]:
         """Yield releases as they are read, so a late failure keeps the early ones."""
         if agency.kind == "youtube":
-            yield from self._youtube(agency.source)
+            read = self._youtube_api if self._key else self._youtube_page
+            for n, playlist in enumerate(agency.source.split()):
+                # The first is where new videos turn up. The rest are mostly
+                # finished incidents, so once a day is enough.
+                if n and time.monotonic() < self._reread.get(playlist, 0):
+                    continue
+                # UU lists hold everything a channel posts. The others were
+                # picked because they hold only incidents.
+                picked = not playlist.startswith("UU")
+                for upload in read(playlist, known):
+                    yield replace(upload, curated=picked)
+                self._reread[playlist] = time.monotonic() + 86400
         elif agency.kind == "rss":
             yield from parse_rss(self._get(agency.source).content)
         elif agency.kind == "page":
@@ -183,22 +253,31 @@ class Fetcher:
         else:
             yield from READERS[agency.kind](agency.source, lambda u: self._get(u).text, known)
 
-    def _youtube(self, handle: str) -> Iterator[Upload]:
-        if not self._key:
-            raise FeedError("needs a YouTube API key (YOUTUBE_API_KEY)")
+    def _youtube_page(self, playlist: str, known: set[str]) -> list[Upload]:
+        # One page at a time with a pause between, and none for six hours once
+        # YouTube says no.
+        with self._youtube_turn:
+            if time.monotonic() < self._youtube_closed_until:
+                raise FeedError("waiting because YouTube turned down an earlier request")
+            time.sleep(self._pause)
+            response = self._get(YOUTUBE_PLAYLIST, {"list": playlist, "hl": "en"}, ok=(200, 403, 429))
+            if response.status_code != 200 or response.url.host != "www.youtube.com":
+                self._youtube_closed_until = time.monotonic() + 6 * 3600
+                raise FeedError("YouTube turned the request down")
+        return parse_youtube_page(response.text, datetime.now(timezone.utc))
+
+    def _youtube_api(self, playlist: str, known: set[str]) -> Iterator[Upload]:
         # A header keeps the key out of URLs, and so out of logs and errors.
         headers = {"X-Goog-Api-Key": self._key}
-        if handle not in self._uploads:
-            found = self._get(
-                f"{YOUTUBE_API}/channels", {"part": "contentDetails", "forHandle": handle}, headers
-            ).json().get("items")
-            if not found:
-                raise FeedError(f"YouTube has no channel {handle}")
-            self._uploads[handle] = found[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        params = {"part": "snippet,contentDetails", "playlistId": self._uploads[handle], "maxResults": 50}
+        params = {"part": "snippet,contentDetails", "playlistId": playlist, "maxResults": 50}
         for _ in range(self._api_pages):
             payload = self._get(f"{YOUTUBE_API}/playlistItems", params, headers).json()
-            yield from parse_youtube_api(payload)
+            uploads = list(parse_youtube_api(payload))
+            yield from uploads
+            # All uploads (UU) come newest first, so one familiar page means the
+            # rest is familiar too. Hand-made playlists can be in any order.
+            if playlist.startswith("UU") and uploads and all(u.id in known for u in uploads):
+                return
             token = payload.get("nextPageToken")
             if not token:
                 return

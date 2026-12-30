@@ -106,7 +106,10 @@ class Store:
                 " description = excluded.description, topics = excluded.topics,"
                 " incident_date = excluded.incident_date, place = excluded.place,"
                 " city = excluded.city, lat = excluded.lat, lon = excluded.lon,"
-                " located = excluded.located",
+                " located = excluded.located"
+                # The same video can be on a release page and a channel. The
+                # first source to list it keeps it.
+                " WHERE videos.agency_id = excluded.agency_id",
                 {**row, "topics": json.dumps(row["topics"])},
             )
         return known is None

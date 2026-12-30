@@ -25,6 +25,7 @@ class Upload:
     dated: bool = True
     incident: date | None = None  # when the source states it outright
     place: str | None = None      # street or block, when the source states it
+    curated: bool = False         # from a playlist that holds only incident footage
     bodycam: bool = True          # False when the release has no camera footage worn or in-car
 
 

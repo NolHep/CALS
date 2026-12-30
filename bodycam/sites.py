@@ -22,7 +22,7 @@ _POLICE_CAMERA = re.compile(r"\bbody[\s-]*(?:worn|cam)|\bBWC|\bdash|\bin-car", r
 
 
 def text_of(fragment: str) -> str:
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+    return re.sub(r"[\s\u200b]+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
 
 
 def _links(fragment: str) -> list[tuple[str, str]]:
@@ -297,4 +297,214 @@ def chicago_copa(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
         yield _marker("copa-archive")
 
 
-READERS = {"new_york": new_york, "dc_police": dc_police, "chicago_copa": chicago_copa}
+# Pages that list every incident at once. Each rule turns one item of the list
+# into (date, title, place, link to the footage), or None when it has none.
+
+Item = tuple[str, str, str | None, str]
+
+
+def _cells(row: str) -> list[str]:
+    return [text_of(c) for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
+
+
+def _video(fragment: str, label: str = "") -> str | None:
+    """The first YouTube link, or the first whose text matches ``label``."""
+    if not label:
+        urls = [html.unescape(u) for u in re.findall(r"""(?:src|href)=["']([^"']+)""", fragment)]
+    else:
+        urls = [href for href, text in _links(fragment) if re.search(label, text, re.I)]
+    return next((u for u in urls if youtube_id(u)), None)
+
+
+def _maryland(row: str) -> Item | None:
+    cells, video = _cells(row), _video(row)
+    if len(cells) < 6 or not video or "footage" not in cells[5].lower():
+        return None
+    day, county, agency, kind, name = cells[:5]
+    county = re.sub(r"\b(George|Anne|Mary)s\b", r"\1's", county).removesuffix(" City")
+    who = "" if re.search(r"not yet|withheld", name, re.I) else f" of {re.sub(r', *[0-9]+$', '', name)}"
+    return day, f"{kind}{who}: {agency}", county, video
+
+
+_LAPD_TYPES = {"OIS": "Officer-involved shooting", "ICD": "In-custody death", "MCIT": "Traffic collision",
+               "LERI": "Injury during an arrest", "CUOF": "Use of force"}
+
+
+def _los_angeles(row: str) -> Item | None:
+    cells, video = _cells(row), _video(row)
+    if len(cells) < 6 or not video:
+        return None
+    code = re.sub(r"[^A-Z]", "", cells[2].split("/")[0].upper())
+    return cells[1], f"{_LAPD_TYPES.get(code, 'Critical incident')}, {cells[4]}", cells[4], video
+
+
+def _san_diego(row: str) -> Item | None:
+    cells, video = _cells(row), _video(row)
+    return (cells[0], f"Critical incident, {cells[2]}", cells[2], video) if video and len(cells) > 2 else None
+
+
+def _san_jose(row: str) -> Item | None:
+    cells, video = _cells(row), _video(row)
+    return (cells[1], f"Critical incident, case {cells[2]}", None, video) if video and len(cells) > 2 else None
+
+
+def _jacksonville(row: str) -> Item | None:
+    cells = _cells(row)
+    video = _video(row) or next((h for h, t in _links(row.replace("'", '"')) if "Briefing" in t), None)
+    if not video or len(cells) < 4:
+        return None
+    place = re.sub(r"\s*Jacksonville, Florida$", "", cells[3])
+    return cells[0], f"{cells[2]}, {place}", place, video
+
+
+def _las_vegas(part: str) -> Item | None:
+    # The "initial briefing" is a statement at the scene. The later one shows the footage.
+    video = _video(part, r"media briefing|body")
+    found = re.match(r"([A-Z][a-z]+ \d+, \d{4})\s*[-\u2013]\s*(.+?)(?:, (?:North )?Las Vegas\b|, NV\b|\s*[-\u2013]\s*LLV)", text_of(part))
+    return (found[1], f"Use of deadly force, {found[2]}", found[2], video) if found and video else None
+
+
+def _bakersfield(part: str) -> Item | None:
+    video = _video(part)
+    found = re.match(r"([A-Z][a-z]+ \d+, \d{4}):\s*(.+)", text_of(part.split("</a>")[0]))
+    return (found[1], found[2], None, video) if found and video else None
+
+
+def _mesa(part: str) -> Item | None:
+    video, name = _video(part), re.search(r'\btitle="([^"]+)"', part)
+    found = name and re.search(r"[A-Z][a-z]+ \d+, \d{4}", name[1])
+    if not found or not video:
+        return None
+    place = html.unescape(name[1].replace(found[0], "")).strip(" -")
+    return found[0], f"Critical incident, {place}", place, video
+
+
+def _anchorage(part: str) -> Item | None:
+    video = _video(part)
+    found = re.search(r"-\s+([A-Z][a-z]+ \d+, \d{4})", text_of(part))
+    return (found[1], "Officer-involved shooting", None, video) if found and video else None
+
+
+def _denver(part: str) -> Item | None:
+    folder = next((h for h, t in _links(part) if h.startswith("https://drive.google.com/") and "Video" in t), None)
+    found = re.match(r"([\d/]+)\s*[-\u2013]\s*(.+?)\s+[-\u2013]\s+(.+?)\s*(?:\d+\w\w Judicial|Audio|Denver|$)", text_of(part))
+    return (found[1], f"{found[3]}, {found[2]}", found[2], folder) if found and folder else None
+
+
+def _glendale(part: str) -> Item | None:
+    link = re.search(r'href="([^"]+/(\d\d)(\d\d)(\d{4})-Critical-Incident-Briefing)"', part)
+    if not link:
+        return None
+    where = re.search(r"\bnear (?:the )?(?:intersection of )?(.+?)\.(?:\s|$)", text_of(part))
+    place = where[1] if where else None
+    return f"{link[2]}/{link[3]}/{link[4]}", f"Critical incident{f', {place}' if place else ''}", place, link[1]
+
+
+def _colorado_springs(part: str) -> Item | None:
+    link = re.search(r'href="([^"]*/significant-event-briefing[^"]*)"', part)
+    found = re.match(r"Significant Event Briefing: (.+?), ([A-Z][a-z]+ \d+, \d{4})", text_of(part))
+    return (found[2], found[1], None, link[1]) if link and found else None
+
+
+def _minneapolis(part: str) -> Item | None:
+    link = re.search(r'href="([^"]+/critical-incidents/\w[^"]*)"', part)
+    found = re.match(r"([A-Z][a-z]+ \d+, \d{4})\s*-?\s*(.+)", text_of(part.split("</a>")[0]))
+    return (found[1], found[2], None, link[1]) if link and found else None
+
+
+def _sacramento(part: str) -> Item | None:
+    link = re.search(r'href="([^"]+/officer-involved-shootings/[^"]+)"', part)
+    found = re.match(r"(\d{4}-\d\d-\d\d):\s*(.+)", text_of(part.split("</a>")[0]))
+    return (found[1], f"Officer-involved shooting, {found[2]}", found[2], link[1]) if link and found else None
+
+
+def _tempe(part: str) -> Item | None:
+    link = re.search(r'href="([^"]+/News/News/[^"]+)"', part)
+    found = re.match(r"Critical Incident Briefing ([\d/]+)\s+(.+?)\s+\d+/\d+/\d{4}", text_of(part))
+    return (found[1], f"Critical incident, {found[2]}", found[2], link[1]) if link and found else None
+
+
+_ROW = r"(?=<tr\b)"
+_LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
+    "maryland_ag": (_ROW, _maryland),
+    "los_angeles": (_ROW, _los_angeles),
+    "san_diego": (_ROW, _san_diego),
+    "san_jose": (_ROW, _san_jose),
+    "jacksonville": (_ROW, _jacksonville),
+    "las_vegas": (r"(?=<h3\b)", _las_vegas),
+    "bakersfield": (r"(?=<li\b)", _bakersfield),
+    "mesa": (r"(?=<iframe\b)", _mesa),
+    "anchorage": (r"(?=<article\b)", _anchorage),
+    "denver": (r"(?<![\d/])(?=\d{1,2}/\d{1,2}/\d{4}\s*(?:&nbsp;|\s)*(?:[-\u2013]|&ndash;))", _denver),
+    "glendale": (r"(?=<article\b)", _glendale),
+    "colorado_springs": (r"(?=<h[2-4]\b)", _colorado_springs),
+    "minneapolis": (r"(?=<a\b)", _minneapolis),
+    "sacramento": (r"(?=<a\b)", _sacramento),
+    "tempe": (r"(?=<a\b)", _tempe),
+}
+
+
+# Some lists link to a page per incident, and not every page has footage.
+_MUST_HAVE = {"minneapolis": re.compile(r"youtube\.com/embed/|youtu\.be/"), "sacramento": _POLICE_CAMERA}
+
+
+def _when(text: str) -> date | None:
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", text):
+        try:
+            return date.fromisoformat(text)
+        except ValueError:
+            return None
+    return incident_date(text, "", datetime.now(timezone.utc))
+
+
+def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
+    split, rule = _LISTS[name]
+    must_have = _MUST_HAVE.get(name)
+
+    def read(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+        found, seen = False, set(known)
+        for page_url in url.split():
+            page = re.sub(r"<(script|style)\b.*?</\1>", "", get(page_url), flags=re.S)
+            for part in re.split(split, page)[1:]:
+                item = rule(part)
+                incident = _when(item[0]) if item else None
+                if not item or not incident:
+                    continue
+                found = True
+                _, title, place, link = item
+                video = youtube_id(link)
+                link = urljoin(page_url, link)
+                key = f"yt:{video}" if video else f"link:{link}"
+                if key in seen:
+                    continue
+                seen.add(key)
+                bodycam = True
+                if must_have:
+                    try:
+                        bodycam = bool(must_have.search(get(link)))
+                    except FeedError:
+                        continue  # tried again at the next check
+                yield Upload(
+                    id=key,
+                    title=title,
+                    description="",
+                    url=page_url if video else link,
+                    published=_midnight(incident),
+                    youtube_id=video,
+                    dated=False,  # These lists give the incident's date, not the release's.
+                    incident=incident,
+                    place=place,
+                    bodycam=bodycam,
+                )
+        if not found:
+            raise FeedError("no footage found on the page; its layout may have changed")
+
+    return read
+
+
+READERS = {
+    "new_york": new_york,
+    "dc_police": dc_police,
+    "chicago_copa": chicago_copa,
+    **{name: _list_reader(name) for name in _LISTS},
+}

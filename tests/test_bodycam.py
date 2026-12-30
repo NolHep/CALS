@@ -1,16 +1,18 @@
+import json
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from bodycam import pages
 from bodycam.app import create_app
 from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
-    FeedError, Fetcher, parse_page, parse_rss,
+    Fetcher, parse_page, parse_rss, parse_youtube_page,
 )
-from bodycam.models import youtube_id
-from bodycam.sites import chicago_copa, dc_police, new_york
+from bodycam.models import FeedError, youtube_id
+from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york
 from bodycam.places import find_city
 from bodycam.poller import poll_agency
 from bodycam.registry import Agency, load
@@ -37,7 +39,7 @@ def feed(*entries):
 
 def agency(**kw):
     base = dict(id="x", name="X Police", city="Austin", state="TX", lat=30.0, lon=-97.0,
-                kind="youtube", source="@x", home="https://example.com")
+                kind="youtube", source="UUx", home="https://example.com")
     return Agency(**{**base, **kw})
 
 
@@ -50,6 +52,7 @@ def store(tmp_path):
 
 def fetcher(handler, **kw):
     kw.setdefault("youtube_key", "k")
+    kw.setdefault("pause", 0)
     return Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), **kw)
 
 
@@ -59,6 +62,9 @@ def fetcher(handler, **kw):
     ("Harbor Area OIS 11/23/25 (NRF052-25)", True),
     ("Bodycam: deputies pull driver from burning car", True),
     ("We are now hiring! Bodycam ride-along", False),
+    ("Officer Involved Shooting: 911 call audio", False),
+    ("Chief's statement on the OIS 3300 Leopard St.", False),
+    ("Press Conference: OIS Body-Worn Camera Footage Release", True),
     ("New body-worn camera program announced", False),
     ("Holiday message from the Chief", False),
     ("Trois fois en danger", False),
@@ -134,9 +140,75 @@ def test_poll_keeps_footage_and_records_failures(store):
     assert len(store.search()) == 1
 
 
-def test_youtube_without_a_key_says_so(store):
-    poll_agency(agency(), fetcher(lambda r: httpx.Response(500), youtube_key=None), store)
-    assert "YOUTUBE_API_KEY" in store.polls()["x"]["error"]
+def playlist_page(*videos, start="<script>var ytInitialData = "):
+    items = [{"lockupViewModel": {
+        "contentId": vid, "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+        "metadata": {"lockupMetadataViewModel": {"title": {"content": title}, "metadata": {
+            "metadataRows": [{"metadataParts": [{"text": {"content": "3 minutes with"}}]},
+                             {"metadataParts": [{"text": {"content": "13K"}}, {"text": {"content": age}}]}]}}},
+    }} for vid, title, age in videos]
+    return start + json.dumps({"contents": [{"deep": items}]}) + ";</script>"
+
+
+@pytest.mark.parametrize("age,days,dated", [
+    ("5h ago", 0, True), ("2d ago", 2, True), ("3 days ago", 3, True), ("Streamed 40min ago", 0, True),
+    ("2w ago", 17, False), ("1mo ago", 45, False), ("2 months ago", 76, False), ("3y ago", 1278, False),
+])
+def test_playlist_page_ages(age, days, dated):
+    (u,) = parse_youtube_page(playlist_page(("a" * 11, "Bodycam: crash", age)), NOW)
+    assert abs((NOW - u.published).days - days) <= 1 and u.dated is dated and u.youtube_id == "a" * 11
+
+
+def test_playlist_page_release_is_never_before_the_incident():
+    title = f"Officer Involved Shooting {NOW - timedelta(days=35):%B %d, %Y}"
+    (u,) = parse_youtube_page(playlist_page(("a" * 11, title, "1mo ago")), NOW)
+    assert u.published.date() == u.incident == (NOW - timedelta(days=35)).date()
+
+
+def test_playlist_page_skips_private_videos_and_reports_a_new_layout():
+    assert parse_youtube_page(playlist_page(("a" * 11, "[Private video]", "")), NOW) == []
+    with pytest.raises(FeedError):
+        parse_youtube_page("<html>Before you continue</html>", NOW)
+
+
+def test_youtube_without_a_key_reads_the_public_page(store):
+    page = playlist_page(("a" * 11, "Bodycam: crash", "2d ago"), ("b" * 11, "Holiday show", "3d ago"))
+
+    def answer(request):
+        assert request.url.host == "www.youtube.com" and request.url.path == "/playlist"
+        return httpx.Response(200, text=page)
+    assert poll_agency(agency(), fetcher(answer, youtube_key=None), store) == 1
+    # A playlist picked for its footage keeps everything in it.
+    assert poll_agency(agency(id="y", source="UUx PLx"), fetcher(answer, youtube_key=None), store) == 1
+    assert {v["agency_id"] for v in store.search()} == {"x", "y"}
+
+
+def test_later_playlists_are_read_once_a_day():
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.params["list"])
+        return httpx.Response(200, text=playlist_page())
+    f = fetcher(answer, youtube_key=None)
+    for _ in range(3):
+        list(f.fetch(agency(source="UUx PLx")))
+    assert asked == ["UUx", "PLx", "UUx", "UUx"]
+
+
+@pytest.mark.parametrize("no", [
+    httpx.Response(429), httpx.Response(403), httpx.Response(302, headers={"location": "https://consent.example/"}),
+])
+def test_youtube_is_left_alone_after_it_says_no(store, no):
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.host)
+        return no if request.url.host == "www.youtube.com" else httpx.Response(200, text="Consent")
+    f = Fetcher(httpx.Client(transport=httpx.MockTransport(answer), follow_redirects=True), pause=0)
+    poll_agency(agency(), f, store)
+    poll_agency(agency(id="y"), f, store)
+    assert asked.count("www.youtube.com") == 1
+    assert "turned" in store.polls()["y"]["error"]
 
 
 def test_api_key_never_reaches_an_error(store):
@@ -311,6 +383,104 @@ def test_copa_reader():
     assert [u.id for u in chicago_copa(f"{site}/case-portal", pages.__getitem__, known)] == ["copa-archive"]
 
 
+YT = "https://youtu.be/" + "v" * 11
+LISTS = {
+    "maryland_ag": (
+        f'<tr><td>09/30/2025</td><td>Prince Georges County</td><td>Cheverly Police Department</td><td>Fatal Shooting</td>'
+        f'<td>Pat Doe, 45</td><td><a href="{YT}">Body-worn Camera footage\u200b</a></td></tr>',
+        "Fatal Shooting of Pat Doe: Cheverly Police Department", "Prince George's County", date(2025, 9, 30)),
+    "los_angeles": (
+        f'<tr><td>44</td><td>11/5/26</td><td>O.I.S./H</td><td>Olympic</td><td>Berendo St.</td><td>N/A</td><td>NRF</td><td><a href="{YT}">VID</a></td></tr>',
+        "Officer-involved shooting, Berendo St.", "Berendo St.", date(2026, 11, 5)),
+    "san_diego": (
+        f'<tr><td>9/16/2026</td><td>Mid-City</td><td>4000 Block of 30th St.</td><td><a href="{YT}">Watch</a></td></tr>',
+        "Critical incident, 4000 Block of 30th St.", "4000 Block of 30th St.", date(2026, 9, 16)),
+    "san_jose": (
+        f'<tr><td><a href="{YT}">Video</a></td><td>10/19/2026</td><td>26-292-0082</td><td>Withheld</td></tr>',
+        "Critical incident, case 26-292-0082", None, date(2026, 10, 19)),
+    "jacksonville": (
+        f"<tr><td>11/01/2026</td><td>1</td><td>Assault</td><td>13000 Broxton Bay Drive<br>Jacksonville, Florida</td><td><a href='{YT}'>Briefing</a></td></tr>",
+        "Assault, 13000 Broxton Bay Drive", "13000 Broxton Bay Drive", date(2026, 11, 1)),
+    "las_vegas": (
+        f'<h3>August 4, 2026- 5100 Block of Boulder Highway, Las Vegas, NV 89122- LLV26</h3><a href="https://youtu.be/{"x" * 11}">Video: Initial Briefing</a>'
+        f'<a href="{YT}">Video: Media Briefing</a>',
+        "Use of deadly force, 5100 Block of Boulder Highway", "5100 Block of Boulder Highway", date(2026, 8, 4)),
+    "bakersfield": (
+        f'<li><a href="{YT}">July 3, 2025: Officer Involved Shooting on Gosford Road</a></li>',
+        "Officer Involved Shooting on Gosford Road", None, date(2025, 7, 3)),
+    "mesa": (
+        f'<iframe src="https://www.youtube-nocookie.com/embed/{"v" * 11}?si=1" title="September 18, 2025 - Pasadena"></iframe>',
+        "Critical incident, Pasadena", "Pasadena", date(2025, 9, 18)),
+    "anchorage": (
+        f'<article><h1>Body Worn Camera Video OIS - June 1, 2024 - APD Case</h1><a href="{YT}">Video 1 of 2</a></article>',
+        "Officer-involved shooting", None, date(2024, 6, 1)),
+    "denver": (
+        '<p>8/30/2020 - 100 block E. Colfax Avenue - Arrest</p><a href="https://drive.google.com/drive/folders/1">Audio/Video Files</a>',
+        "Arrest, 100 block E. Colfax Avenue", "100 block E. Colfax Avenue", date(2020, 8, 30)),
+    "glendale": (
+        '<article><a href="/x/09162026-Critical-Incident-Briefing"></a>It began near the 61-hundred block of West Bloomfield Road.</article>',
+        "Critical incident, 61-hundred block of West Bloomfield Road", "61-hundred block of West Bloomfield Road", date(2026, 9, 16)),
+    "colorado_springs": (
+        '<h3>Significant Event Briefing: Officer-Involved Shooting, April 4, 2026</h3><a href="/significant-event-briefing-1">Watch</a>',
+        "Officer-Involved Shooting", None, date(2026, 4, 4)),
+    "minneapolis": (
+        '<a href="/x/critical-incidents/june/">June 12, 2024 - Officer-involved shooting</a>',
+        "Officer-involved shooting", None, date(2024, 6, 12)),
+    "sacramento": (
+        '<a href="/x/officer-involved-shootings/1">2026-03-10: 3100 block of Northstead Drive</a>',
+        "Officer-involved shooting, 3100 block of Northstead Drive", "3100 block of Northstead Drive", date(2026, 3, 10)),
+    "tempe": (
+        '<a href="/x/News/News/1">Critical Incident Briefing 12/13/24</a> Lamplighter Lane 5/5/2026 4:00:00 PM',
+        "Critical incident, Lamplighter Lane", "Lamplighter Lane", date(2024, 12, 13)),
+}
+
+
+def test_every_list_reader_has_a_sample():
+    assert set(LISTS) == set(_LISTS)
+
+
+@pytest.mark.parametrize("name", LISTS)
+def test_list_readers(name):
+    page, title, place, incident = LISTS[name]
+    pages = lambda url: page if url == "https://list/" else "a body-worn camera video https://www.youtube.com/embed/x"
+    (upload,) = READERS[name]("https://list/", pages, set())
+    assert (upload.title, upload.place, upload.incident) == (title, place, incident)
+    assert upload.bodycam and not upload.dated and upload.url.startswith("https://")
+    assert upload.youtube_id in (None, "v" * 11)
+    assert list(READERS[name]("https://list/", pages, set()))  # a second read still finds the list
+    assert not [u for u in READERS[name]("https://list/", pages, {upload.id})]
+
+
+def test_linked_pages_without_footage_are_left_out():
+    page = LISTS["minneapolis"][0]
+    (upload,) = READERS["minneapolis"]("https://list/", lambda u: page if u == "https://list/" else "no video", set())
+    assert upload.bodycam is False
+
+
+def test_channels_stop_at_a_familiar_page_but_playlists_do_not():
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.params["playlistId"])
+        return httpx.Response(200, json={**feed(("a" * 11, "Bodycam: shooting", NOW, "")), "nextPageToken": "n"})
+
+    known = {"yt:" + "a" * 11}
+    for source in ("UUx", "PLx"):
+        list(fetcher(answer).fetch(agency(source=source), known))
+    assert asked.count("UUx") == 1 and asked.count("PLx") > 1
+
+
+def test_channels_can_be_watched_without_a_key(client):
+    page = client.get("/channel?id=x").text
+    assert "https://www.youtube-nocookie.com/embed/videoseries?list=UUx" in page
+    assert client.get("/channel?id=nyag").status_code == 404
+    assert "list=PLx" in pages.channel(agency(source="UUx PLx"))
+    assert "list=UUx" in pages.channel(agency(source="UUx PLx PLy"))
+    assert "/channel?id=x" in client.get("/?location=Austin, TX").text
+    assert "/channel?id=x" not in client.get("/?location=NY").text
+    assert [c["city"] for c in client.get("/api/places").json()["channels"]] == ["Austin"]
+
+
 def test_a_changed_layout_is_reported(store):
     a = agency(kind="new_york", source="https://ag.ny.gov/list")
     poll_agency(a, fetcher(lambda r: httpx.Response(200, text="<p>new site</p>")), store)
@@ -320,4 +490,9 @@ def test_a_changed_layout_is_reported(store):
 def test_shipped_registry_loads():
     for a in load():
         if a.kind == "youtube":
-            assert a.source.startswith("@") and a.group == "official youtube"
+            assert a.source.startswith(("UU", "PL")) and a.group == "official youtube"
+
+
+@pytest.mark.parametrize("title", ["OIS 2025-12-01 at Greens Rd", "OIS 12.01.25", "OIS 12-1-2025", "OIS December 1, 2025"])
+def test_incident_date_shapes(title):
+    assert incident_date(title, "", datetime(2026, 12, 1, tzinfo=timezone.utc)) == date(2025, 12, 1)

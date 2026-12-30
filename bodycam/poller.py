@@ -18,12 +18,12 @@ log = logging.getLogger(__name__)
 
 
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
-    verdict = classify(u.title, u.description, curated=agency.curated)
+    verdict = classify(u.title, u.description, curated=agency.curated or u.curated)
     if not (verdict.keep and u.bodycam):
         store.skip(agency.id, u.id)
         return False
     happened = u.incident or incident_date(u.title, u.description, u.published)
-    spot = locate(agency, u.title, u.description)
+    spot = locate(agency, u.title, f"in {u.place}\n{u.description}" if u.place else u.description)
     return store.add(
         {
             "id": u.id,

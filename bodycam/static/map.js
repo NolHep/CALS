@@ -38,7 +38,13 @@
   const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
   const pins = L.layerGroup().addTo(map);
   const nameOf = (p) => (p.located ? `${p.city}, ${p.state}` : p.state);
-  let places = [];
+  let places = [], channels = [];
+
+  function go(place) {
+    params.set("location", place);
+    params.delete("page");
+    location.search = params;
+  }
 
   // Pins that would overlap at this zoom become one. Places come biggest first.
   function draw() {
@@ -64,12 +70,16 @@
       }).on("click", () => {
         if (names.length > 1 && map.getZoom() < map.getMaxZoom()) {
           map.fitBounds(group.map((p) => p.at), { padding: [60, 60] });
-          return;
-        }
-        params.set("location", names[0]);
-        params.delete("page");
-        location.search = params;
+        } else go(names[0]);
       }).addTo(pins);
+    }
+    for (const c of channels) {
+      const at = map.latLngToLayerPoint(c.at);
+      if (groups.some((g) => g.at.distanceTo(at) < 26)) continue;
+      const title = `${c.city}, ${c.state}`;
+      L.marker(c.at, {
+        title, alt: title, zIndexOffset: -1000, icon: L.divIcon({ html: '<div class="dot"></div>', className: "", iconSize: [20, 20] }),
+      }).on("click", () => go(title)).addTo(pins);
     }
   }
   map.on("zoomend", draw);
@@ -82,9 +92,10 @@
       coordsToLatLng: ([lon, lat]) => flat(lon, lat),
     }).addTo(map));
   get("/api/places" + location.search).then((body) => {
-    places = body.places.map((p) => ({ ...p, at: flat(p.lon, p.lat) }));
-    if (places.length && params.get("location")) {
-      map.fitBounds(places.map((p) => p.at), { maxZoom: map.getMinZoom() + 1.5, padding: [60, 60], animate: false });
+    [places, channels] = [body.places, body.channels].map((list) => list.map((p) => ({ ...p, at: flat(p.lon, p.lat) })));
+    const all = [...places, ...channels];
+    if (all.length && params.get("location")) {
+      map.fitBounds(all.map((p) => p.at), { maxZoom: map.getMinZoom() + 1.5, padding: [60, 60], animate: false });
     }
     draw();
   }).catch(() => {});

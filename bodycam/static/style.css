@@ -1,6 +1,9 @@
 :root { color-scheme: light dark; --quiet: light-dark(#6e6e73, #98989d); --line: light-dark(#d2d2d7, #3a3a3c); --link: light-dark(#0055cc, #5eaaff); }
 body { max-width: 780px; margin: 0 auto; padding: 48px 20px 64px; font: 17px/1.47 -apple-system, system-ui, sans-serif; }
 h1 { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 32px 0 8px; font-size: 20px; font-weight: 600; }
+ul { margin: 0; padding-left: 20px; }
+li { margin: 6px 0; }
 a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:visited { color: light-dark(#6b3fa0, #c4a2f5); }
 nav a:visited { color: var(--link); }
@@ -17,6 +20,7 @@ input, select, button { box-sizing: border-box; display: block; width: 100%; hei
 .leaflet-container { font: inherit; }
 .leaflet-container path { stroke: Canvas; stroke-width: 1; fill: light-dark(#e8e8ed, #2c2c2e); fill-opacity: 1; }
 .pin { display: grid; place-items: center; border-radius: 50%; background: var(--link); color: Canvas; box-shadow: 0 0 0 2px Canvas; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; margin: 6px; border-radius: 50%; background: var(--link); opacity: .55; }
 .leaflet-container .leaflet-control-zoom { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .leaflet-container .leaflet-control-zoom a { background: Canvas; color: CanvasText; border-color: var(--line); font-weight: 400; }
 .leaflet-container .leaflet-control-zoom a.leaflet-disabled { color: var(--line); }

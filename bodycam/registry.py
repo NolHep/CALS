@@ -1,7 +1,8 @@
 """The sources being watched. Edit agencies.json to add one.
 
 YouTube channels must be run by the agency itself. Channels that re-cut,
-compile or narrate other people's footage are not sources.
+compile or narrate other people's footage are not sources. A channel is given
+as the playlist of all its uploads: its ID with the leading UC changed to UU.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ class Agency:
     lat: float
     lon: float
     kind: str      # "youtube", "rss", "page", or a reader in sites.py
-    source: str    # @handle for youtube, URL for the others
+    source: str    # playlist IDs for youtube, URL for the others
     home: str      # where a person would go to look by hand
     group: str = "release page"  # shown to the reader; see GROUPS
     curated: bool = False    # source publishes incident releases and nothing else
