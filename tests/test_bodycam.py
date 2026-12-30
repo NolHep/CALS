@@ -277,6 +277,21 @@ def test_pages(client):
     assert {p["city"]: p["releases"] for p in client.get("/api/places").json()["places"]} == {"Austin": 2, "Rochester": 1}
 
 
+def test_views_are_counted_and_survive_a_reread(client, store):
+    video = {"id": "yt:" + "a" * 11}
+    assert '<dd id="views">0</dd>' in client.get("/release", params=video).text
+    assert "1 view" not in client.get("/").text
+    assert client.post("/api/view", params=video).json() == {"views": 1}
+    assert "<td>1 view</td>" in client.get("/").text
+    assert client.post("/api/view", params=video).json() == {"views": 2}
+    row = store.get(video["id"])
+    store.add(row)
+    assert '<dd id="views">2</dd>' in client.get("/release", params=video).text
+    assert [v["views"] for v in client.get("/api/videos").json()["videos"]].count(2) == 1
+    assert client.post("/api/view", params={"id": "nope"}).status_code == 404
+    assert client.get("/api/view", params=video).status_code == 405  # a crawler following links adds nothing
+
+
 NY_INDEX = """<table><tr><td><strong>Hilton Smith</strong></td><td>October 4, 2026</td>
 <td>Town of Gates Police Department</td><td>Monroe</td><td>
 <a href="https://ag.ny.gov/press-release/2026/x-releases-footage-y">Video announcement</a>

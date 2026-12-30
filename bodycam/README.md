@@ -45,6 +45,13 @@ a second apart, and reading stops for six hours if YouTube turns one down. Setti
 `YOUTUBE_API_KEY` uses YouTube's own Data API instead, which also gives exact
 dates and older videos.
 
+## View counts
+
+Opening a release's page counts as one view, once a day per browser. The count is
+of this site's visitors, not YouTube's. Only the number is stored: no addresses,
+no cookies. Because nothing about visitors is kept, someone who set out to inflate
+a count could.
+
 ## Settings
 
 | Variable | Default | Purpose |

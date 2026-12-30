@@ -182,6 +182,13 @@ def create_app(
         spots = {(a.city, a.state): {"city": a.city, "state": a.state, "lat": a.lat, "lon": a.lon} for a in channels_in(filters)}
         return {"places": [label(p) for p in store.places(**filters)], "channels": list(spots.values())}
 
+    @app.post("/api/view")
+    def view(id: str = Query(max_length=300)) -> dict:
+        views = store.view(id)
+        if views is None:
+            raise HTTPException(404, "Unknown release.")
+        return {"views": views}
+
     @app.get("/api/agencies")
     def list_agencies() -> dict:
         return {"agencies": status()}

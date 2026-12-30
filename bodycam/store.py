@@ -37,7 +37,10 @@ CREATE TABLE IF NOT EXISTS polls (
   ok_at TEXT,
   error TEXT
 );
+CREATE TABLE IF NOT EXISTS views (video_id TEXT PRIMARY KEY, count INTEGER NOT NULL);
 """
+
+_VIDEO = "SELECT *, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views FROM videos"
 
 
 def stamp(value: datetime) -> str:
@@ -130,8 +133,18 @@ class Store:
 
     def get(self, video_id: str) -> dict | None:
         with self._lock:
-            row = self._conn.execute("SELECT * FROM videos WHERE id = ?", (video_id,)).fetchone()
+            row = self._conn.execute(f"{_VIDEO} WHERE id = ?", (video_id,)).fetchone()
         return _row(row) if row else None
+
+    def view(self, video_id: str) -> int | None:
+        """Count one view and return the new total; None for an unknown video."""
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "INSERT INTO views SELECT id, 1 FROM videos WHERE id = ?"
+                " ON CONFLICT(video_id) DO UPDATE SET count = count + 1 RETURNING count",
+                (video_id,),
+            ).fetchone()
+        return row["count"] if row else None
 
     def record_poll(self, agency_id: str, when: datetime, error: str | None) -> None:
         with self._lock, self._conn:
@@ -151,7 +164,7 @@ class Store:
         where, args = _where(**filters)
         with self._lock:
             rows = self._conn.execute(
-                f"SELECT * FROM videos WHERE {where} ORDER BY published DESC, id LIMIT ? OFFSET ?",
+                f"{_VIDEO} WHERE {where} ORDER BY published DESC, id LIMIT ? OFFSET ?",
                 [*args, limit, offset],
             ).fetchall()
         return [_row(r) for r in rows]

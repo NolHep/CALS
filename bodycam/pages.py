@@ -37,6 +37,10 @@ def _where(v: dict) -> str:
     return f"{v['city']}, {v['state']}" if v["located"] else v["state"]
 
 
+def _views(n: int) -> str:
+    return f"{n:,} view{'' if n == 1 else 's'}" if n else ""
+
+
 def _page(title: str, body: str, head: str = "") -> str:
     return f"""<!doctype html>
 <html lang="en">
@@ -70,11 +74,11 @@ def index(query: dict, videos: list[dict], total: int, page: int, size: int, err
     rows = "\n".join(
         f"<tr><td>{_date(v)}</td>"
         f"<td class=\"main\">{_link('/release?' + urlencode({'id': v['id']}), v['title'])}</td>"
-        f"<td>{escape(_where(v))}</td></tr>"
+        f"<td>{escape(_where(v))}</td><td>{_views(v['views'])}</td></tr>"
         for v in videos
     )
     results = (
-        f"<table>\n<thead><tr><th>Date</th><th>Release</th><th>Place</th></tr></thead>\n"
+        f"<table>\n<thead><tr><th>Date</th><th>Release</th><th>Place</th><th>Views</th></tr></thead>\n"
         f"<tbody>\n{rows}\n</tbody>\n</table>"
         if videos
         else ""
@@ -147,8 +151,10 @@ def release(v: dict) -> str:
 <p>{_link(v['url'], 'Watch at the source' if not player else 'Source page')}</p>
 <dl>
 {details}
+<dt>Views</dt><dd id="views">{v['views']:,}</dd>
 </dl>
-<p>{escape(v['description'])}</p>""",
+<p>{escape(v['description'])}</p>
+<script src="/static/views.js"></script>""",
     )
 
 
