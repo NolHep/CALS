@@ -1,0 +1,47 @@
+"""The sources being watched. Edit agencies.json to add one.
+
+YouTube channels must be run by the agency itself. Channels that re-cut,
+compile or narrate other people's footage are not sources.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from .sites import READERS
+
+REGISTRY_PATH = Path(__file__).with_name("agencies.json")
+KINDS = {"youtube", "rss", "page", *READERS}
+GROUPS = {"oversight", "release page", "records request", "official youtube"}
+
+
+@dataclass(frozen=True)
+class Agency:
+    id: str
+    name: str
+    city: str
+    state: str
+    lat: float
+    lon: float
+    kind: str      # "youtube", "rss", "page", or a reader in sites.py
+    source: str    # @handle for youtube, URL for the others
+    home: str      # where a person would go to look by hand
+    group: str = "release page"  # shown to the reader; see GROUPS
+    curated: bool = False    # source publishes incident releases and nothing else
+    statewide: bool = False  # covers many cities, so each release is placed itself
+
+
+def load(path: Path = REGISTRY_PATH) -> list[Agency]:
+    agencies = [Agency(**row) for row in json.loads(path.read_text())]
+    seen: set[str] = set()
+    for a in agencies:
+        if a.id in seen:
+            raise ValueError(f"duplicate agency id {a.id!r}")
+        if a.kind not in KINDS:
+            raise ValueError(f"{a.id}: unknown kind {a.kind!r}")
+        if a.group not in GROUPS:
+            raise ValueError(f"{a.id}: unknown group {a.group!r}")
+        seen.add(a.id)
+    return agencies

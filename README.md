@@ -300,3 +300,8 @@ Sources that are **not** used, deliberately: the CBA National Class Action
 Database (`robots.txt` disallows automated access) and the Quebec Registre des
 actions collectives (bot challenge). Both are linked from the app for reading
 by hand.
+
+## Bodycam Map
+
+This repository also holds a separate app that maps published police body camera
+footage. See [bodycam/README.md](bodycam/README.md).

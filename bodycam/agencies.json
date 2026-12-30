@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ny-ag",
+    "name": "New York Attorney General, Office of Special Investigation",
+    "city": "Albany",
+    "state": "NY",
+    "lat": 42.653,
+    "lon": -73.756,
+    "kind": "new_york",
+    "source": "https://ag.ny.gov/office-special-investigation/investigative-reports",
+    "home": "https://ag.ny.gov/office-special-investigation/investigative-reports",
+    "group": "oversight",
+    "curated": true,
+    "statewide": true
+  },
+  {
+    "id": "dc-mpd",
+    "name": "Metropolitan Police Department, DC",
+    "city": "Washington",
+    "state": "DC",
+    "lat": 38.895,
+    "lon": -77.036,
+    "kind": "dc_police",
+    "source": "https://mpdc.dc.gov/page/community-briefing-videos",
+    "home": "https://mpdc.dc.gov/page/community-briefing-videos",
+    "group": "release page",
+    "curated": true
+  },
+  {
+    "id": "chicago-copa",
+    "name": "Chicago Civilian Office of Police Accountability",
+    "city": "Chicago",
+    "state": "IL",
+    "lat": 41.85,
+    "lon": -87.65,
+    "kind": "chicago_copa",
+    "source": "https://www.chicagocopa.org/press-sitemap.xml",
+    "home": "https://www.chicagocopa.org/data-cases/case-portal/",
+    "group": "oversight",
+    "curated": true
+  }
+]

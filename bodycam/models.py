@@ -1,0 +1,56 @@
+"""What a source yields, and the small helpers every reader shares."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from urllib.parse import parse_qs, urlparse
+
+
+class FeedError(RuntimeError):
+    """A source could not be read. The message is safe to show."""
+
+
+@dataclass(frozen=True)
+class Upload:
+    id: str
+    title: str
+    description: str
+    url: str
+    published: datetime
+    youtube_id: str | None = None
+    # False when the source gave no release date and ``published`` is an
+    # estimate (the incident date, or the moment we first saw it).
+    dated: bool = True
+    incident: date | None = None  # when the source states it outright
+    place: str | None = None      # street or block, when the source states it
+    bodycam: bool = True          # False when the release has no camera footage worn or in-car
+
+
+def as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def youtube_id(url: str) -> str | None:
+    """The video ID in any of YouTube's link shapes, or None."""
+    parts = urlparse(url)
+    host = (parts.hostname or "").removeprefix("www.").removeprefix("m.")
+    candidate = None
+    if host == "youtu.be":
+        candidate = parts.path.strip("/").split("/")[0]
+    elif host in {"youtube.com", "youtube-nocookie.com"}:
+        if parts.path == "/watch":
+            candidate = parse_qs(parts.query).get("v", [None])[0]
+        else:
+            m = re.match(r"/(?:embed|shorts|live|v)/([^/]+)", parts.path)
+            candidate = m.group(1) if m else None
+    if candidate and re.fullmatch(r"[\w-]{11}", candidate):
+        return candidate
+    return None
+
+
+def watch_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"

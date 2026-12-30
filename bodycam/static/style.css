@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; }
+body { max-width: 980px; margin: 40px auto; padding: 0 20px; font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+h1 { line-height: 1.15; }
+h1 a { color: inherit; text-decoration: none; }
+label { display: inline-block; margin: 0 12px 8px 0; }
+input, select, button { font: inherit; }
+#map { height: 440px; margin: 16px 0; background: Canvas; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 16px 6px 0; text-align: left; vertical-align: top; }
+td:first-child { white-space: nowrap; }
+iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+@media (max-width: 600px) { #map { height: 260px; } table { font-size: 15px; } }
+
+/* Leaflet */
+.leaflet-container { font: inherit; }
+.leaflet-container path { stroke: GrayText; stroke-width: .5; fill: CanvasText; fill-opacity: .05; }
+.pin { display: grid; place-items: center; border-radius: 50%; background: LinkText; color: Canvas; font-size: 13px; }
