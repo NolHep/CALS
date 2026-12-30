@@ -34,7 +34,7 @@
     "lat": 41.85,
     "lon": -87.65,
     "kind": "chicago_copa",
-    "source": "https://www.chicagocopa.org/press-sitemap.xml",
+    "source": "https://www.chicagocopa.org/case-portal",
     "home": "https://www.chicagocopa.org/data-cases/case-portal/",
     "group": "oversight",
     "curated": true

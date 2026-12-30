@@ -48,6 +48,8 @@ but YouTube's `robots.txt` disallows them.
   not the exact address.
 - DC does not say when it posted a video, so those are dated by incident.
 - Releases with only security camera or bystander video are left out.
+- Chicago cases whose clips are labelled only "Video Clip" are left out too,
+  because nothing says a police camera recorded them.
 - `/feed.xml` is an RSS feed and takes the same filters as the page.
 
 Town positions come from [GeoNames](https://www.geonames.org/) (CC BY 4.0).

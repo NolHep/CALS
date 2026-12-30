@@ -251,23 +251,64 @@ def test_dc_reader():
           <h4>October 17, 2025 // 3900 block of Benning Road, NE</h4>
           <iframe src="https://www.youtube.com/embed/M-dnYpqlOIk"></iframe></div>""",
     }
-    first, second = dc_police("https://dc/", pages.__getitem__, set())
+    first, second, marker = dc_police("https://dc/", pages.__getitem__, set())
+    assert marker.bodycam is False
     assert (first.title, first.place) == ("Officer Involved Death, 3200 block of 4th Street, SE", "3200 block of 4th Street, SE")
     assert second.title == "Use of force by another agency, 3900 block of Benning Road, NE"
 
 
-def test_copa_reader_ignores_court_order_dates():
-    link = "https://www.chicagocopa.org/press/copa-releases-video-near-x/"
+def test_dc_reader_takes_split_dates_and_files_not_on_youtube():
     pages = {
-        "map": f"<loc>{link}</loc><lastmod>2026-10-01</lastmod><loc>https://x/press/job-fair/</loc><lastmod>2026</lastmod>",
+        "https://dc/": '<a href="/2021">Community Briefing Videos 2021</a>',
+        "https://dc/2021": """<div class="field-name-body">
+          <h3>Community Briefing Video: Serious Use of Force</h3><p>October 5,&nbsp;<b>2021</b> // Unit Block of McDonald Place, NE</p>
+          <a href="https://app.box.com/s/abc">Community Briefing Video</a>
+          <h3>Community Briefing Video: Serious Use of Force</h3><p>October 20, 2021 // 7400 block of Georgia Avenue, NW</p>
+          <p>NOTE: This video has been removed at the request of next of kin.</p></div>""",
+    }
+    boxed, marker = dc_police("https://dc/", pages.__getitem__, set())
+    assert boxed.id == "mpd:2021-10-05:unit-block-of-mcdonald-place-ne" and boxed.youtube_id is None
+    assert boxed.incident == date(2021, 10, 5) and marker.bodycam is False
+
+
+def copa_row(log, released):
+    return f"""<tr><th><a href="https://www.chicagocopa.org/case/{log}/">{log}</a></th><td>04/07/2025 1:00 am</td>
+      <td>01</td><td>04/07/2025</td><td>{released}</td><td></td><td></td></tr>"""
+
+
+def test_copa_reader():
+    site = "https://www.chicagocopa.org"
+    link = f"{site}/press/copa-releases-video-near-x/"
+
+    def case(clips):
+        return f"<h1>Log</h1>Incident Type(s): Firearm Discharge, Body-Worn Camera Violation --> {clips} Toggle Search BWC"
+
+    pages = {
+        f"{site}/press-sitemap.xml": f"<loc>{link}</loc><lastmod>2026-10-01</lastmod><loc>{site}/press/job-fair/</loc><lastmod>2026</lastmod>",
         link: """<h1>COPA Releases Video &#038; Materials Related to Officer-Involved Shooting Near 30 E. Hubbard St</h1>
           <time class="entry-date published" datetime="2026-10-01T10:15:36-05:00">x</time>
           <p>Pursuant to a court order entered on May 29th, 2025, COPA was prohibited from releasing materials here. On April 7, 2025, CPD notified COPA of a shooting.</p>
-          <p>COPA has released body-worn camera video, which can be viewed at https://www.chicagocopa.org/case/2025-0001636/ by anyone.</p>""",
+          <p>COPA has released body-worn footage, which can be viewed at https://www.chicagocopa.org/case/2025-0001636/ by anyone.</p>""",
+        f"{site}/case-portal": copa_row("2025-1636", "10/01/2026") + copa_row("2025-0000002", "")
+        + '<a href="?sf_paged=2">2</a>',
+        f"{site}/case-portal?sf_paged=2": copa_row("2025-0000003", "06/06/2025") + copa_row("2025-0000004", "06/06/2025")
+        + copa_row("1085331-2", "07/31/2019"),
+        f"{site}/case/2025-0000003/": case("BWC 1 | Shows OIS"),
+        f"{site}/case/2025-0000004/": case("POD 1 | Shows OIS"),
+        f"{site}/case/1085331-2/": case("BWC 2"),
     }
-    [u] = chicago_copa("map", pages.__getitem__, set())
-    assert (u.title, u.place) == ("Officer-Involved Shooting Near 30 E. Hubbard St", "30 E. Hubbard St")
-    assert u.incident == date(2025, 4, 7) and u.bodycam and u.url.endswith("/2025-0001636/")
+    uploads = list(chicago_copa(f"{site}/case-portal", pages.__getitem__, set()))
+    press, listed, old = [u for u in uploads if u.bodycam]
+    assert old.id == "copa:1085331-2"
+    # The press release wins, and court order dates are not the incident's.
+    assert (press.title, press.place) == ("Officer-Involved Shooting Near 30 E. Hubbard St", "30 E. Hubbard St")
+    assert press.incident == date(2025, 4, 7) and press.url.endswith("/2025-0001636/")
+    assert listed.id == "copa:2025-3" and listed.published.date() == date(2025, 6, 6)
+
+    known = {u.id for u in uploads}
+    for url in (link, f"{site}/case/2025-0000003/", f"{site}/case/2025-0000004/", f"{site}/case/1085331-2/"):
+        del pages[url]
+    assert [u.id for u in chicago_copa(f"{site}/case-portal", pages.__getitem__, known)] == ["copa-archive"]
 
 
 def test_a_changed_layout_is_reported(store):
