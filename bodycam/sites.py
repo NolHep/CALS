@@ -7,10 +7,13 @@ releases newest first. Pages for releases already stored are not fetched again.
 from __future__ import annotations
 
 import html
+import json
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
-from urllib.parse import urljoin
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlencode, urljoin
 
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
@@ -424,6 +427,31 @@ def _tempe(part: str) -> Item | None:
     return (found[1], f"Critical incident, {found[2]}", found[2], link[1]) if link and found else None
 
 
+def _springfield(part: str) -> Item | None:
+    heading = text_of(re.split(r"</h[1-6]>", part)[0])
+    video = _vimeo(part)
+    title = re.sub(r"\s*[-\u2013]?\s*(?:from )?\d\d/\d\d/\d{4}$|^[A-Z][a-z]+ \d+(?:st|nd|rd|th)?,? \d{4}\s*", "", heading)
+    title = title.replace("Juvenille", "Juvenile")
+    return (heading, title, None, video) if video and _when(heading) else None
+
+
+def _boulder(part: str) -> Item | None:
+    heading, video = text_of(part.split("</h3>")[0]), _vimeo(part)
+    found = re.match(r"Critical Incident: ([A-Z][a-z]+ \d+, \d{4}), (.+)", heading)
+    return (found[1], f"Critical incident, {found[2]}", None, video) if found and video else None
+
+
+def _orlando(part: str) -> Item | None:
+    day, clips = _when(text_of(part.split("</strong>")[0])), part.count(".box.com/s/")
+    return (day.isoformat(), f"2020 demonstrations, {clips} recordings", None, f"#{day}") if day and clips else None
+
+
+def _vimeo(fragment: str) -> str | None:
+    """The first Vimeo video, as a link a person can open."""
+    found = re.search(r"vimeo\.com/(?:video/)?(\d+)(?:(?:/|\?h=)([0-9a-f]{8,}))?", fragment)
+    return f"https://vimeo.com/{found[1]}" + (f"/{found[2]}" if found[2] else "") if found else None
+
+
 _ROW = r"(?=<tr\b)"
 _LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
     "maryland_ag": (_ROW, _maryland),
@@ -441,6 +469,9 @@ _LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
     "minneapolis": (r"(?=<a\b)", _minneapolis),
     "sacramento": (r"(?=<a\b)", _sacramento),
     "tempe": (r"(?=<a\b)", _tempe),
+    "springfield": (r"(?=<h[1-6]\b[^>]*>(?:(?!</h\d).)*\d{4})", _springfield),
+    "boulder": (r"(?=<h3\b)", _boulder),
+    "orlando": (r"(?=<strong>[A-Z][a-z]+ \d+, \d{4}</strong>)", _orlando),
 }
 
 
@@ -502,9 +533,106 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
     return read
 
 
+def customs(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """Customs and Border Protection: one table for the whole country.
+
+    ``#TX`` after the address takes that state's rows, and ``#-TX,AZ`` takes
+    everything but those.
+    """
+    url, _, states = source.partition("#")
+    listed = set(states.lstrip("-").split(","))
+    rows = 0
+    for row in re.findall(r"<tr\b.*?</tr>", get(url), re.S):
+        cells = [text_of(c) for c in re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", row, re.S)]
+        video = re.search(r"dvidshub\.net/video/(?:embed/)?(\d+)", row)
+        incident = _when(cells[0]) if cells else None
+        if len(cells) < 3 or not (video and incident):
+            continue
+        rows += 1
+        place = cells[1]
+        if (place[-2:] in listed) == states.startswith("-") or f"dvids:{video[1]}" in known:
+            continue
+        # Older rows link to a headline. Newer ones hold a standard paragraph.
+        title = "Use of force" if len(cells[2]) > 200 else cells[2]
+        yield Upload(
+            id=f"dvids:{video[1]}",
+            title=f"{title}, {place}",
+            description=f"Recorded in {place}." + (f" {cells[2]}" if len(cells[2]) > 200 else ""),
+            url=f"https://www.dvidshub.net/video/{video[1]}",
+            published=_midnight(incident),
+            dated=False,
+            incident=incident,
+        )
+    if not rows:
+        raise FeedError("cbp.gov: no videos found; the page layout may have changed")
+
+
+_ARCHIVE_WORDS = (
+    "bodycam", "body cam", "body camera", "body worn", "dashcam", "dash cam", "critical incident",
+    "officer involved", "use of force", "in custody",
+)
+
+
+def internet_archive(collection: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """The Internet Archive's copy of a city's own video channel.
+
+    It goes back further than the channel's page, which lists 100 videos.
+    """
+    words = " OR ".join(f'"{w}"' for w in _ARCHIVE_WORDS)
+    fields = ("identifier", "title", "description", "date", "youtube-id")
+    query = [("q", f"collection:{collection} AND mediatype:movies AND title:({words})"), ("rows", "500"),
+             ("sort[]", "date desc"), ("output", "json"), *(("fl[]", f) for f in fields)]
+    for item in json.loads(get(f"https://archive.org/advancedsearch.php?{urlencode(query)}"))["response"]["docs"]:
+        first = {k: v[0] if isinstance(v, list) else v for k, v in item.items()}
+        video = first.get("youtube-id")
+        if not (first.get("title") and first.get("date")):
+            continue
+        yield Upload(
+            id=f"yt:{video}" if video else f"archive:{first['identifier']}",
+            title=first["title"].strip(),
+            description=text_of(first.get("description", "")),
+            url=f"https://archive.org/details/{first['identifier']}",
+            published=as_utc(datetime.fromisoformat(first["date"].replace("Z", "+00:00"))),
+            youtube_id=video,
+        )
+
+
+@lru_cache(maxsize=1)
+def _single_releases() -> dict[str, list[dict]]:
+    return json.loads(Path(__file__).with_name("single_releases.json").read_text())
+
+
+def single_releases(agency_id: str) -> Iterator[Upload]:
+    """Releases an agency put on a page of their own, listed by hand."""
+    for row in _single_releases().get(agency_id, []):
+        incident = date.fromisoformat(row["incident"]) if row.get("incident") else None
+        released = date.fromisoformat(row["released"]) if row.get("released") else None
+        video = youtube_id(row.get("video", ""))
+        yield Upload(
+            id=f"yt:{video}" if video else f"link:{row['url']}",
+            title=row["title"],
+            description=row.get("description", ""),
+            url=row["url"],
+            published=_midnight(released or incident),
+            youtube_id=video,
+            dated=released is not None,
+            incident=incident,
+            place=row.get("place"),
+            curated=True,
+        )
+
+
+def nothing_else(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """For an agency whose releases are all in single_releases.json."""
+    yield from ()
+
+
 READERS = {
     "new_york": new_york,
     "dc_police": dc_police,
     "chicago_copa": chicago_copa,
+    "customs": customs,
+    "internet_archive": internet_archive,
+    "single": nothing_else,
     **{name: _list_reader(name) for name in _LISTS},
 }

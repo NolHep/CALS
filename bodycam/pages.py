@@ -174,6 +174,9 @@ def channel(a) -> str:
     )
 
 
+READ_FROM = {"youtube": "YouTube", "internet_archive": "Internet Archive"}
+
+
 def sources(agencies: list[dict]) -> str:
     def row(a: dict) -> str:
         watch = a["kind"] == "youtube"
@@ -186,14 +189,14 @@ def sources(agencies: list[dict]) -> str:
             checked = "Not yet"
         problem = f'<br><span class="quiet">{escape(a["error"])}</span>' if a["error"] else ""
         state = escape(STATE_NAMES.get(a["state"], a["state"]))
-        return f'<tr><td class="main">{_link(href, a["name"])}{problem}</td><td>{"YouTube" if watch else "Website"}</td><td>{state}</td><td>{checked}</td></tr>'
+        return f'<tr><td class="main">{_link(href, a["name"])}{problem}</td><td>{READ_FROM.get(a["kind"], "Website")}</td><td>{state}</td><td>{checked}</td></tr>'
 
     rows = "\n".join(row(a) for a in agencies)
     return _page(
         "Sources",
         f"""{_header()}
 <h1>Sources</h1>
-<p>Every source is run by a public agency. Channels that re-cut or narrate footage are not used.</p>
+<p>Footage comes from public agencies, plus a few court exhibits, records-request releases and archive copies of city channels. Channels that re-cut or narrate footage are not used.</p>
 <table>
 <thead><tr><th>Agency</th><th>Read from</th><th>State</th><th>Last checked</th></tr></thead>
 <tbody>

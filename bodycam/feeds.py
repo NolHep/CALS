@@ -25,7 +25,7 @@ import httpx
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 from .registry import Agency
-from .sites import READERS
+from .sites import READERS, single_releases
 
 YOUTUBE_API = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_PLAYLIST = "https://www.youtube.com/playlist"
@@ -232,6 +232,7 @@ class Fetcher:
 
     def fetch(self, agency: Agency, known: set[str] = frozenset()) -> Iterator[Upload]:
         """Yield releases as they are read, so a late failure keeps the early ones."""
+        yield from single_releases(agency.id)
         if agency.kind == "youtube":
             read = self._youtube_api if self._key else self._youtube_page
             for n, playlist in enumerate(agency.source.split()):
@@ -250,8 +251,12 @@ class Fetcher:
         elif agency.kind == "page":
             body = self._get(agency.source).content
             yield from parse_page(body, agency.source, datetime.now(timezone.utc))
+        elif agency.kind == "internet_archive" and time.monotonic() < self._reread.get(agency.source, 0):
+            return  # Copies arrive slowly, so once a day is enough.
         else:
             yield from READERS[agency.kind](agency.source, lambda u: self._get(u).text, known)
+            if agency.kind == "internet_archive":
+                self._reread[agency.source] = time.monotonic() + 86400
 
     def _youtube_page(self, playlist: str, known: set[str]) -> list[Upload]:
         # One page at a time with a pause between, and none for six hours once

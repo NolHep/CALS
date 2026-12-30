@@ -1,0 +1,312 @@
+{
+  "springfield-il-pd": [
+    {
+      "title": "Death of Earl Moore Jr., officer 1 body camera",
+      "incident": "2022-12-18",
+      "url": "https://springfield.il.us/Departments/PoliceDepartment/PoliceDefault.aspx?CriticalIncidents=",
+      "video": "https://youtu.be/7X4Pz9Msgk0"
+    },
+    {
+      "title": "Death of Earl Moore Jr., officer 2 body camera",
+      "incident": "2022-12-18",
+      "url": "https://springfield.il.us/Departments/PoliceDepartment/PoliceDefault.aspx?CriticalIncidents=",
+      "video": "https://youtu.be/RxPoVMyOS7M"
+    },
+    {
+      "title": "Death of Earl Moore Jr., officer 3 body camera",
+      "incident": "2022-12-18",
+      "url": "https://springfield.il.us/Departments/PoliceDepartment/PoliceDefault.aspx?CriticalIncidents=",
+      "video": "https://youtu.be/C_TYCgE6j3A"
+    }
+  ],
+  "duluth-pd": [
+    {
+      "title": "Officer-involved shooting of Zachary Shogren",
+      "incident": "2023-02-24",
+      "released": "2023-08-23",
+      "url": "https://duluthmn.gov/web-subscriptions/View-press-release/?prid=7518"
+    }
+  ],
+  "south-portland-pd": [
+    {
+      "title": "Search and arrest warrant near Deering High School, body and dash camera",
+      "incident": "2025-05-13",
+      "released": "2025-08-06",
+      "place": "Orkney Street, Portland",
+      "url": "https://southportland.gov/m/newsflash/home/detail/366"
+    }
+  ],
+  "yt-idahofallspolicedepartment": [
+    {
+      "title": "Officer-involved shooting, body camera and 911 call",
+      "incident": "2025-12-22",
+      "released": "2026-01-08",
+      "url": "https://www.idahofallsidaho.gov/m/newsflash/Home/Detail/2899"
+    }
+  ],
+  "shelby-county-da": [
+    {
+      "title": "National Guard shooting of Tyrin Johnson, downtown Memphis",
+      "incident": "2026-07-05",
+      "released": "2026-11-02",
+      "url": "https://www.scdag.com/news-releases/shelby-county-das-office-releases-video-in-ois-shooting-death-of-tyrin-johnson"
+    }
+  ],
+  "providence-pd": [
+    {
+      "title": "Brown University shooting, first officer's body camera",
+      "incident": "2025-12-13",
+      "url": "https://www.providenceri.gov/brown-shooting-apra/"
+    },
+    {
+      "title": "Moped crash on Elmwood Avenue, body camera 1",
+      "incident": "2020-10-18",
+      "place": "Elmwood Avenue",
+      "url": "https://ppd.providenceri.gov/video-10-18/",
+      "video": "https://youtu.be/vAFMGGvnJQE"
+    },
+    {
+      "title": "Moped crash on Elmwood Avenue, body camera 2",
+      "incident": "2020-10-18",
+      "place": "Elmwood Avenue",
+      "url": "https://ppd.providenceri.gov/video-10-18/",
+      "video": "https://youtu.be/4bA6CHw-9mE"
+    },
+    {
+      "title": "Moped crash on Elmwood Avenue, body camera 3",
+      "incident": "2020-10-18",
+      "place": "Elmwood Avenue",
+      "url": "https://ppd.providenceri.gov/video-10-18/",
+      "video": "https://youtu.be/XIr_BzWrYE8"
+    },
+    {
+      "title": "Moped crash on Elmwood Avenue, body camera 4",
+      "incident": "2020-10-18",
+      "place": "Elmwood Avenue",
+      "url": "https://ppd.providenceri.gov/video-10-18/",
+      "video": "https://youtu.be/cRKjjTo40J0"
+    },
+    {
+      "title": "Moped crash on Elmwood Avenue, body camera 5",
+      "incident": "2020-10-18",
+      "place": "Elmwood Avenue",
+      "url": "https://ppd.providenceri.gov/video-10-18/",
+      "video": "https://youtu.be/yZKFSuF9pjg"
+    }
+  ],
+  "westminster-co-pd": [
+    {
+      "title": "Officer-involved shooting, 88th Avenue at Lamar Street",
+      "incident": "2023-07-25",
+      "released": "2023-08-16",
+      "place": "88th Avenue",
+      "url": "https://www.westminsterco.gov/873/Critical-Incidents"
+    },
+    {
+      "title": "Patrol car crash, Sheridan Boulevard",
+      "incident": "2023-07-04",
+      "released": "2023-08-28",
+      "place": "Sheridan Boulevard",
+      "url": "https://www.westminsterco.gov/873/Critical-Incidents#2023-12787"
+    }
+  ],
+  "cedar-rapids-pd": [
+    {
+      "title": "Officer-involved shooting and standoff, Chelsea Apartments",
+      "incident": "2025-02-19",
+      "released": "2025-04-17",
+      "place": "Valor Way SW",
+      "url": "https://www.cedar-rapids.org/news_detail_T6_R2226.php",
+      "video": "https://youtu.be/PtCwSxCrooE"
+    }
+  ],
+  "winston-salem-pd": [
+    {
+      "title": "Officer-involved shooting of Edward McCrae, body camera",
+      "incident": "2018-03-30",
+      "url": "https://www.cityofws.org/2183/Edward-McCrea",
+      "video": "https://youtu.be/OknKnRxjBbY"
+    }
+  ],
+  "delaware-doj": [
+    {
+      "title": "Officer-involved shooting of Kadir Skinner in Wilmington, officer 1",
+      "incident": "2026-06-24",
+      "released": "2026-07-16",
+      "place": "24th and Carter Streets",
+      "url": "https://news.delaware.gov/2026/07/16/ag-jennings-mayor-carney-and-chief-campos-release-body-worn-camera-footage/",
+      "video": "https://youtu.be/jrkSgAurBLM"
+    },
+    {
+      "title": "Officer-involved shooting of Kadir Skinner in Wilmington, officer 2",
+      "incident": "2026-06-24",
+      "released": "2026-07-16",
+      "place": "24th and Carter Streets",
+      "url": "https://news.delaware.gov/2026/07/16/ag-jennings-mayor-carney-and-chief-campos-release-body-worn-camera-footage/",
+      "video": "https://youtu.be/WxkzPCk35Uo"
+    },
+    {
+      "title": "Officer-involved shooting of Kadir Skinner in Wilmington, officer 3",
+      "incident": "2026-06-24",
+      "released": "2026-07-16",
+      "place": "24th and Carter Streets",
+      "url": "https://news.delaware.gov/2026/07/16/ag-jennings-mayor-carney-and-chief-campos-release-body-worn-camera-footage/",
+      "video": "https://youtu.be/bpUQDAbCH5k"
+    }
+  ],
+  "bart-pd": [
+    {
+      "title": "Officer-involved shooting at Union City Station",
+      "incident": "2024-11-18",
+      "url": "https://www.bart.gov/news/articles/2024/news20241213",
+      "video": "https://youtu.be/eSGnU9yxT-w",
+      "released": "2024-12-13"
+    }
+  ],
+  "richmond-ca-pd": [
+    {
+      "title": "Officer-involved shooting, video summary",
+      "incident": "2025-08-04",
+      "url": "https://www.ci.richmond.ca.us/4881/OIS-Press-Release-8-4-25",
+      "video": "https://youtu.be/117GCj1UNi4"
+    },
+    {
+      "title": "Officer-involved shooting, Officer Remick's body camera",
+      "incident": "2025-08-04",
+      "url": "https://www.ci.richmond.ca.us/4881/OIS-Press-Release-8-4-25",
+      "video": "https://youtu.be/e_8vg8lr9GE"
+    },
+    {
+      "title": "Officer-involved shooting, Officer Stocking's body camera",
+      "incident": "2025-08-04",
+      "url": "https://www.ci.richmond.ca.us/4881/OIS-Press-Release-8-4-25",
+      "video": "https://youtu.be/k33cscTVH0g"
+    }
+  ],
+  "kentucky-state-police": [
+    {
+      "title": "Use of force by a former trooper in Carroll County",
+      "incident": "2023-07-28",
+      "released": "2026-03-19",
+      "url": "https://www.kentuckystatepolice.ky.gov/news/hq-3-19-2026",
+      "video": "https://youtu.be/x0_1mdUjJiU"
+    }
+  ],
+  "santa-monica-pd": [
+    {
+      "title": "Officer-involved shooting, Palisades Park",
+      "incident": "2026-08-22",
+      "place": "1400 block of Ocean Avenue",
+      "url": "https://www.santamonica.gov/press/2026/09/12/critical-incident-video-released-following-august-22-2026-officer-involved-shooting",
+      "released": "2026-09-12"
+    }
+  ],
+  "tustin-pd": [
+    {
+      "title": "Homicide and officer-involved shooting",
+      "incident": "2026-08-24",
+      "released": "2026-12-01",
+      "url": "https://www.tustinca.org/m/newsflash/Home/Detail/1026"
+    }
+  ],
+  "watsonville-pd": [
+    {
+      "title": "Officer-involved shooting outside the police station",
+      "incident": "2024-08-03",
+      "released": "2024-08-23",
+      "url": "https://www.watsonville.gov/m/newsflash/Archive/Item/2310?arcId=5110",
+      "video": "https://youtu.be/X99YeoLjFzA"
+    }
+  ],
+  "yt-tallahasseepolicedepartment": [
+    {
+      "title": "DUI arrest of Calvin Riley, initial stop",
+      "url": "https://www.talgov.com/publicsafety/News/5607",
+      "video": "https://youtu.be/K-gEPKb-CAU",
+      "released": "2024-04-09"
+    },
+    {
+      "title": "DUI arrest of Calvin Riley, supervisor",
+      "url": "https://www.talgov.com/publicsafety/News/5607",
+      "video": "https://youtu.be/wfRAUQq-mi8",
+      "released": "2024-04-09"
+    },
+    {
+      "title": "DUI arrest of Calvin Riley, transport",
+      "url": "https://www.talgov.com/publicsafety/News/5607",
+      "video": "https://youtu.be/4gMMkSs_9IU",
+      "released": "2024-04-09"
+    },
+    {
+      "title": "DUI arrest of Calvin Riley, second officer",
+      "url": "https://www.talgov.com/publicsafety/News/5607",
+      "video": "https://youtu.be/Y0iD5oVZn-A",
+      "released": "2024-04-09"
+    }
+  ],
+  "la-county-da": [
+    {
+      "title": "Officer-involved shooting of Anthony Lowe in Huntington Park, case briefing",
+      "incident": "2023-01-26",
+      "url": "https://da.lacounty.gov/media/news/district-attorneys-office-declines-file-charges-2023-fatal-shooting-knife-wielding",
+      "video": "https://youtu.be/pY48bIT8jCs"
+    }
+  ],
+  "huntsville-pd": [
+    {
+      "title": "Officer-involved shooting of Crystal Ragland",
+      "released": "2021-11-05",
+      "url": "https://www.huntsvilleal.gov/huntsville-police-release-body-worn-camera-footage-from-2019-officer-involved-shooting/"
+    }
+  ],
+  "judicial-watch": [
+    {
+      "title": "January 6, 2021 at the US Capitol: 1,627 body camera videos",
+      "description": "Over 1,000 hours recorded by DC Metropolitan Police officers.",
+      "incident": "2021-01-06",
+      "released": "2026-07-06",
+      "url": "https://www.judicialwatch.org/january6bodycam/"
+    }
+  ],
+  "chc-v-noem": [
+    {
+      "title": "Tear gas on Chicago's East Side, federal agent's body camera",
+      "incident": "2025-10-14",
+      "url": "https://www.loevy.com/wp-content/uploads/2025/11/05-120A-2025.10.14-East-Side-Bodycam-Footage-of-Tear-Gas-CPD.mp4"
+    }
+  ],
+  "american-fork-pd": [
+    {
+      "title": "Benjamin Schneider case, unredacted body and dash camera",
+      "description": "A copy of files the department put on its public Dropbox, kept by the Internet Archive.",
+      "released": "2026-06-03",
+      "url": "https://archive.org/details/american-fork-pd-unredacted-body-dashcam-6-3-26-220-pm"
+    }
+  ],
+  "sd-fla-court": [
+    {
+      "title": "Martin v. Duran, body camera video filed as an exhibit",
+      "description": "Case 1:20-cv-22107, docket entry 18.",
+      "incident": "2018-01-10",
+      "url": "https://archive.org/details/2018-01-10-02-50-18.-avi"
+    }
+  ],
+  "yt-hcsosheriff": [
+    {
+      "title": "Arrest of Angel Cuz-Choc, K9 deputy's body camera",
+      "incident": "2024-04-25",
+      "released": "2024-04-25",
+      "url": "https://teamhcso.com/News/PressRelease/e834c058-d1c4-4ab5-bed6-dc19e49413cf/24-91",
+      "video": "https://youtu.be/GO2bwt9FDfQ"
+    }
+  ],
+  "yt-arkansasstatepolice": [
+    {
+      "title": "Officer-involved shooting on I-49 in Rogers, dash camera",
+      "incident": "2024-07-27",
+      "released": "2024-09-18",
+      "url": "https://dps.arkansas.gov/news/dash-camera-video-released-from-july-officer-involved-shooting-on-i-49-in-rogers/",
+      "video": "https://youtu.be/oX69Ld_G46U"
+    }
+  ]
+}

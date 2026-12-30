@@ -28,7 +28,8 @@ _OIS = re.compile(r"\bOIS\b")
 _NOT_INCIDENT = re.compile(
     r"\brecruit|\bnow hiring\b|\bjoin (?:our|the) team\b|\bpodcast\b"
     r"|\bbody[\s-]*(?:worn)?[\s-]*cam(?:era)?s? (?:program|policy|policies|rollout|demo)"
-    r"|\bcommission meeting\b|\btown hall\b|\btraining\b|\bacademy\b",
+    r"|\b(?:commission|community|council|committee) meeting\b|\bforums?\b|\btown hall\b|\btraining\b|\bacademy\b"
+    r"|\bshooting dashboard\b|\bhow .*\bcameras? work|\bbody[\s-]*worn cameras$",
     re.I,
 )
 

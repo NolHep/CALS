@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -54,6 +55,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        # Uvicorn sets up its own logs only, so poll results would go unseen.
+        logging.basicConfig(format="%(levelname)s:     %(message)s")
+        logging.getLogger("bodycam").setLevel(logging.INFO)
         poller = Poller(agencies, fetcher, store, poll_minutes) if poll_minutes > 0 else None
         if poller:
             poller.start()

@@ -15,7 +15,7 @@ from .sites import READERS
 
 REGISTRY_PATH = Path(__file__).with_name("agencies.json")
 KINDS = {"youtube", "rss", "page", *READERS}
-GROUPS = {"oversight", "release page", "records request", "official youtube"}
+GROUPS = {"oversight", "release page", "records request", "court record", "official youtube"}
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class Agency:
     lat: float
     lon: float
     kind: str      # "youtube", "rss", "page", or a reader in sites.py
-    source: str    # playlist IDs for youtube, URL for the others
+    source: str    # playlist IDs for youtube, URL or collection for the others
     home: str      # where a person would go to look by hand
     group: str = "release page"  # shown to the reader; see GROUPS
     curated: bool = False    # source publishes incident releases and nothing else

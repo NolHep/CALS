@@ -1,5 +1,6 @@
 import json
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -12,7 +13,7 @@ from bodycam.feeds import (
     Fetcher, parse_page, parse_rss, parse_youtube_page,
 )
 from bodycam.models import FeedError, youtube_id
-from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york
+from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city
 from bodycam.poller import poll_agency
 from bodycam.registry import Agency, load
@@ -432,6 +433,17 @@ LISTS = {
     "tempe": (
         '<a href="/x/News/News/1">Critical Incident Briefing 12/13/24</a> Lamplighter Lane 5/5/2026 4:00:00 PM',
         "Critical incident, Lamplighter Lane", "Lamplighter Lane", date(2024, 12, 13)),
+    "springfield": (
+        '<h5>2026 Schedule</h5><h3><b>Use of Force Incident - 09/06/2025</b></h3><iframe src="https://player.vimeo.com/video/11?h=e75dfadc69&amp;title=0"></iframe>'
+        '<h5>Body camera</h5><a href="https://player.vimeo.com/video/12?h=e75dfadc69">Officer 1</a>',
+        "Use of Force Incident", None, date(2025, 9, 6)),
+    "boulder": (
+        '<h3><button>Critical Incident: December 17, 2023, officer-involved shooting</button></h3>'
+        '<iframe src="https://b.gov/media/oembed?url=https%3A//vimeo.com/923026465/e6a313c46b%3Fshare"></iframe>',
+        "Critical incident, officer-involved shooting", None, date(2023, 12, 17)),
+    "orlando": (
+        '<p><strong>May 31, 2020</strong></p><a href="https://x.box.com/s/1">Clip 1</a><a href="https://x.box.com/s/2">Clip 2</a>',
+        "2020 demonstrations, 2 recordings", None, date(2020, 5, 31)),
 }
 
 
@@ -479,6 +491,53 @@ def test_channels_can_be_watched_without_a_key(client):
     assert "/channel?id=x" in client.get("/?location=Austin, TX").text
     assert "/channel?id=x" not in client.get("/?location=NY").text
     assert [c["city"] for c in client.get("/api/places").json()["channels"]] == ["Austin"]
+
+
+def test_customs_rows_go_to_their_own_state(store):
+    row = '<tr><th>{}</th><td>{}</td><td>{}</td><td><iframe src="https://www.dvidshub.net/video/embed/{}"></iframe></td></tr>'
+    page = row.format("5/13/2025", "Brownsville, TX", "x" * 201, 1) + row.format("4/2/2023", "Blaine, WA", "Agent-involved shooting", 2)
+    read = lambda states: list(READERS["customs"](f"https://cbp/#{states}", lambda url: page, set()))
+    (texas,), (rest,) = read("TX"), read("-TX,AZ")
+    assert (texas.title, texas.id) == ("Use of force, Brownsville, TX", "dvids:1")
+    assert (rest.title, rest.incident) == ("Agent-involved shooting, Blaine, WA", date(2023, 4, 2))
+    assert read("NM") == []  # an empty state is not a changed layout
+    a = agency(kind="customs", state="TX", city="Laredo", source="https://cbp/#TX", statewide=True, curated=True)
+    poll_agency(a, fetcher(lambda r: httpx.Response(200, text=page)), store)
+    assert store.get("dvids:1")["city"] == "Brownsville"
+
+
+def test_internet_archive_copies_match_the_youtube_original():
+    docs = [
+        {"identifier": "a-1", "title": "Bodycam: arrest", "date": "2025-08-18T00:00:00Z", "youtube-id": "v" * 11},
+        {"identifier": "a-2", "title": ["Dashcam"], "date": "2025-08-17T00:00:00Z", "description": ["<b>x</b>"]},
+    ]
+    asked = []
+
+    def answer(request):
+        asked.append(request.url.params["q"])
+        return httpx.Response(200, json={"response": {"docs": docs}})
+
+    f, a = fetcher(answer), agency(kind="internet_archive", source="worma")
+    one, two = f.fetch(a)
+    assert (one.id, one.youtube_id, one.url) == ("yt:" + "v" * 11, "v" * 11, "https://archive.org/details/a-1")
+    assert (two.id, two.title, two.description) == ("archive:a-2", "Dashcam", "x")
+    assert list(f.fetch(a)) == [] and len(asked) == 1 and "collection:worma" in asked[0]
+
+
+def test_single_releases_belong_to_a_source_and_load():
+    ids = {a.id for a in load()}
+    rows = json.loads((Path(pages.__file__).parent / "single_releases.json").read_text())
+    assert set(rows) <= ids
+    assert {a.id for a in load() if a.kind == "single"} <= set(rows)
+    for agency_id in rows:
+        uploads = list(single_releases(agency_id))
+        assert len({u.id for u in uploads}) == len(rows[agency_id])
+        assert all(u.title and u.url.startswith("https://") and u.published for u in uploads)
+
+
+@pytest.mark.parametrize("title", ["APD Body-Worn Cameras", "How TPD's Body Worn Cameras Work", "Body Worn Cameras Community Meeting", "How to Use the Officer Involved Shooting Dashboard"])
+def test_talk_about_cameras_is_not_footage(title):
+    assert not classify(title).keep
 
 
 def test_a_changed_layout_is_reported(store):
