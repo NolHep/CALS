@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -49,7 +50,7 @@ KINDS = {
 _RANK = (
     r"(?:(?:Correction(?:al)?|Police|S\.?W\.?A\.?T\.?)\s+)?"
     r"(?:Officers?|Ofcs?|Offcrs?|Off(?=\. [A-Z])|Sergeants?|Sgts?|Detectives?|Dets?|Lieutenants?|Lts?|Corporals?|Cpls?|Deput(?:y|ies)|Deps?"
-    r"|Troopers?|Captains?|Capts?|Investigators?|Agents?|CSO|P\.?O|Recruits?|Supervisors?)\b\.?"
+    r"|Troopers?|Tprs?|Constables?|Patrol(?:wo)?m[ae]n|Ptlm|Captains?|Capts?|Investigators?|Agents?|CSO|P\.?O|Recruits?|Supervisors?)\b\.?"
 )
 _PERSON = re.compile(rf"\b{_RANK}\s*(?:#?\d+\b|(?!Involved\b)[A-Z])")
 # Sacramento begins every title with the case, the place and most with the day.
@@ -62,7 +63,7 @@ _DAY = re.compile(r"[A-Z][a-z]+ \d{1,2}, 20\d\d")
 _CAMERAS: tuple[tuple[str, str, str], ...] = (
     ("audio", "", r"\b(?:911|9-1-1)\b|\baudio\b(?! described)|\bradio ?\d*\b|\bdispatch(?:audio)?\b|\bvoice ?mail\b|\b(?:CNT|crisis negotiation team)\b|\b(?:phone|radio) calls?\b|\bOEMC\b"),
     ("body", "Body camera", BODY.pattern + r"|\bBWC(?=\d)|\bWC(?= Officer\b)|\bbody[\s-]*worn\b"),
-    ("car", "Car camera", r"\bICC\d*\b|\bin[\s-]?car\b(?:[\s-]*(?:cameras?|videos?))?|\bdash(?:board)?[\s-]*cam(?:era)?s?\b|\bVMC\b|\bsquad (?:car )?(?:camera|video)\b|\bfleet\b"),
+    ("car", "Car camera", r"\bICC\d*\b|\bMVRs?\b|\bmotor vehicle (?:recorder|recording|camera)s?\b|\bin[\s-]?car\b(?:[\s-]*(?:cameras?|videos?))?|\bdash(?:board)?[\s-]*cam(?:era)?s?\b|\bVMC\b|\bsquad (?:car )?(?:camera|video)\b|\bfleet\b"),
     ("air", "Drone", r"\bUAS\b|\bdrones?\b|\bun(?:crewed|manned) aerial (?:system|vehicle)s?\b"),
     ("air", "Helicopter", r"\bhelicopter\b|\bair ?(?:one|support|\d)\b"),
     ("phone", "Phone", r"\bcell ?phones?\b|\bbystander\b"),
@@ -247,7 +248,7 @@ def _people(text: str) -> str:
     text = re.sub(r"(?<=\w)\s+[-\u2013\u2014]\s*(?=\w)|(?<=\w)[-\u2013\u2014]\s+(?=\w)", ", ", text)
     text = re.sub(r"\b(?:NYPD|S\.?W\.?A\.?T\.?)\s+", "", _tidy(re.sub(rf"\b({_RANK})\s*#?(\d)", r"\1 \2", text)))
     for short, full in (("Ofc", "Officer"), ("Offcr", "Officer"), ("Off", "Officer"), (r"P\.?O", "Officer"), ("Sgt", "Sergeant"), ("Det", "Detective"), ("Lt", "Lieutenant"),
-                        ("Cpl", "Corporal"), ("Dep", "Deputy"), ("Capt", "Captain")):
+                        ("Cpl", "Corporal"), ("Dep", "Deputy"), ("Capt", "Captain"), ("Tpr", "Trooper"), ("Ptlm", "Patrolman")):
         text = re.sub(rf"\b{short}(s?)\b\.?", rf"{full}\1", text)
     return text
 
@@ -321,6 +322,25 @@ def _players(page: str) -> list[Recording]:
     return found
 
 
+_NUMBERED = re.compile(r"\s+-\s+(?:MPD\s+)?incident\s+[\d-]+$", re.I)
+
+
+def _minneapolis(page: str) -> list[Recording]:
+    """A player is named by the heading above it, a link by its own text."""
+    found, heading, below = [], "", 0
+    main = page[max(0, page.find("<main")):]
+    for m in re.finditer(r'<h2\b[^>]*>(.*?)</h2>|<iframe\b[^>]*?\bsrc="([^"]+)"|<a\b[^>]*?\bhref="([^"]+)"[^>]*>(.*?)</a>', main, re.S):
+        if m[1] is not None:
+            heading, below = _NUMBERED.sub("", _text(m[1])), m.end()
+        elif r := at(html.unescape(m[2] or m[3]).strip()):
+            # "Officer Walsh body-camera video analyzed" is the same video with remarks in it.
+            label = re.sub(r"\s+body-camera video analyzed$", ", analyzed", _text(m[4] or ""))
+            if camera(label)[0] == "other":  # "View the footage"
+                label = heading + ", edited" * ("has been edited" in _text(main[below : m.start()]))
+            found.append(replace(r, label=label))
+    return found
+
+
 def _san_francisco(page: str) -> list[Recording]:
     """The police put the raw video on Vimeo. The city's channel has the town
     hall, where shortened versions of it are shown. Older pages name each camera."""
@@ -338,6 +358,160 @@ def _san_francisco(page: str) -> list[Recording]:
     return list(found.values())
 
 
+_LINK = re.compile(r'<a\b[^>]*?\bhref="([^"]+)"[^>]*>(.*?)</a>', re.S)
+# What a report says about a recording ends at a bracket, a semicolon or the end
+# of the sentence, but not after "Lt." or an initial.
+_REMARK = re.compile(
+    r"[\[\];]|(?<!\b[A-Z]\.)(?<!\b(?:Dr|Jr|Sr|Mr|Ms|Lt)\.)(?<!\b(?:Sgt|Det|Mrs)\.)(?<!\b[ap]\.m\.)(?<=[.!?])[\"\u201d]?\s+(?=[\"\u201c(]?[A-Z\x02])"
+)
+_TO_SEE = re.compile(r"^.*?\bto (?:view|review|see|watch|hear|listen to|play)\s+", re.I | re.S)
+_DEVICES = [(name, re.compile(pattern, re.I)) for name, pattern in (
+    ("BWC", BODY.pattern + r"|\bbody[\s-]*worn\b"),
+    ("MVR", r"\bMVR|\bmotor vehicle (?:recorder|recording|camera)|\bdash[\s-]*(?:board[\s-]*)?cam|\bcruiser\b"),
+    ("drone", r"\bdrone\b"),
+    ("interview", r"\binterview\b|\brecorded (?:statement|comments)\b"),
+    ("phone call with negotiators", r"\bHNT\b"),
+    ("911 call", r"\b911\b"),
+    ("dispatch call", r"\bdispatch\b"),
+    ("police radio", r"\bradio\b|\btransmission\b"),
+    ("Instagram video", r"\bInstagram\b"),
+    ("video from an iPad", r"\biPad\b"),
+    ("bystander", r"\b(?:bystander|citizen|civilian|witness)\b"),
+    ("cell phone", r"\bcell ?phone\b"),
+)]
+_SHOWN = [(name, re.compile(pattern, re.I)) for name, pattern in (
+    ("frame by frame", r"\bframe[\s-]?by[\s-]?frame\b"), ("slow motion", r"\bslow[\s-]?motion\b"), ("wide angle", r"\bwide[\s-]angle\b"),
+)]
+_NO_NAME = rf"(?:{_RANK}|BWCs?|MVRs?|USSS|OIT|OIG|Body|Motor|Car|Cruiser|Dash|Vehicle|Camera|Video|On|In|At|The|And|As|He|She|When|After)\b"
+_RANKED = re.compile(
+    rf"\b({_RANK})\s+(?:First Class\s+)?((?:(?!{_NO_NAME})(?:[A-Z]\.\s?|[A-Z][\w-]+\s+)){{0,2}})(?!{_NO_NAME})((?:[A-Z]['\u2019])?[A-Z][\w-]+)"
+)
+
+
+@lru_cache(maxsize=2)
+def _report(page: str) -> tuple[dict[str, str], dict[str, str], list[Recording]]:
+    """What a report says where it links each recording, whom it names with a
+    rank, and the recordings."""
+    found: list[Recording] = []
+
+    def mark(m: re.Match) -> str:
+        r, words = at(m[1]), _text(m[2])
+        # An address that is written out is often only a source in a footnote.
+        if not r or r.youtube_id and words.startswith("http"):
+            return m[2]
+        words = "" if re.fullmatch(r"(?:click )?here\W*|http\S+", words, re.I) else words
+        found.append(r if r.youtube_id else replace(r, label=words))
+        return words + f"\x02{len(found) - 1}\x03"
+
+    text = _text(_LINK.sub(mark, page))
+    said: dict[str, str] = {}
+    cuts = [0, *(m.end() for m in _REMARK.finditer(text)), len(text)]
+    for start, end in zip(cuts, cuts[1:]):
+        for m in re.finditer(r"\x02(\d+)\x03", text[start:end]):
+            # "To view his BWC, click here" or "Click here to view his BWC".
+            before, after = (re.sub(r"\x02\d+\x03", "", part) for part in (text[start : start + m.start()][-300:], text[start + m.end() : end][:300]))
+            said.setdefault(found[int(m[1])].id, _TO_SEE.sub("", before if re.sub(r"(?i)\bclick\b|\band\b|\W", "", before) else after))
+    return said, _ranked(text), found
+
+
+def _ranked(text: str) -> dict[str, str]:
+    """Whom a text names with a rank: {"hebert": "Officer Hebert"}."""
+    ranks: dict[str, Counter] = {}
+    for m in _RANKED.finditer(text):
+        rank = _people(m[1].removeprefix("Police ").removesuffix("s"))
+        given = [w for w in m[2].split() if not w.endswith(".")][-1:]
+        for name in {m[3], " ".join([*given, m[3]])}:  # "Dos Santos" can be a first and a last name
+            ranks.setdefault(_letters(name), Counter())[f"{rank} {name}"] += 1
+    return {key: times.most_common(1)[0][0] for key, times in ranks.items()}
+
+
+def _letters(name: str) -> str:
+    return re.sub(r"[^a-z]", "", name.lower())
+
+
+def said_of(report: str) -> dict[str, str]:
+    """What a report says where it links each recording."""
+    return _report(report)[0]
+
+
+def _connecticut(page: str) -> list[Recording]:
+    """Reports of the inspector general say "To view Officer Hebert's BWC, click here"."""
+    return _report(page)[2]
+
+
+def _in_connecticut(r: Recording, page: str) -> str:
+    """What to call one of these recordings: "BWC Officer Hebert". The names they
+    have on YouTube ("Hebert_BWC2") say it best, and the report has the ranks."""
+    remarks, people, _ = _report(page)
+    said, title = remarks.get(r.id, ""), re.sub(r"[_+&]+", " ", r.label)
+    title = re.sub(r"(?<=BWC|MVR)(?=\d)|(?<=[a-z])(?=\d)", " ", title)
+
+    def devices(text: str) -> list[str]:
+        hits = [(m.start(), name) for name, pattern in _DEVICES if (m := pattern.search(text))]
+        return [name for _, name in sorted(hits)]
+
+    named = devices(title)
+    # A picture from the car with the sound of the body camera is still from the car.
+    device = "MVR" if "MVR" in named else (named or devices(said) or [""])[0]
+    aside = "".join(f" | {name}" for name, pattern in _SHOWN if pattern.search(f"{title} {said}"))
+    if not named and {"BWC", "MVR"} <= {*devices(said)} and re.search(r"\bside[\s-]by[\s-]side\b", said, re.I):
+        return "BWC | side by side with car camera"
+    if device in ("BWC", "MVR") or not named and any(_letters(w) in people for w in title.split()):
+        words = [w for w in title.split() if len(w) > 2 and not re.match(_NO_NAME, w, re.I)]
+        ranked, who = _RANKED.search(said), ""
+        for w in words:
+            initial = m[1] if (m := re.search(rf"\b([A-Z])(?: (?={re.escape(w)}\b)|(?=[A-Z][a-z]))", title)) and (w.startswith(m[1]) or m[0].endswith(" ")) else ""
+            if who := people.get(_letters(w)) or initial and people.get(_letters(w[1:]), ""):
+                if ranked and ranked[3].startswith(who.split()[-1] + "-"):  # "Rivera" for Officer Rivera-Colon
+                    who = f"{who.rsplit(maxsplit=1)[0]} {ranked[3]}"
+                elif initial:  # two officers with one surname
+                    who = who.replace(" ", f" {initial}. ", 1)
+                break
+        if not who and ranked:
+            who = _people(ranked[0])
+        if not who and (m := re.search(r"\b([A-Z][\w-]+)['\u2019](?:s\b|(?=\s))", said)):
+            who = people.get(_letters(m[1]), "")
+        if not who and device == "BWC":
+            who = next((w for w in words if re.fullmatch(r"[A-Z][\w'\u2019-]*[a-z]", w)), "")
+        if not who and (m := re.search(r"\b(?:back|inside|lockup)\b", title, re.I)):
+            who = m[0].lower()
+        return f"{device} {who}".strip() + aside
+    if device:
+        return device + aside
+    # What is left are cameras on buildings, named after the place.
+    place = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", title.replace("Cityof", "City of "))
+    place = " ".join(re.sub(r",.*|\b(?:Vid(?:eo)?|View|Trim|zoomed)\b|(?:\b|(?<=\d))Red(?:acted)?\b|(?<=\w) Cam(?:era)?\b", "", place, flags=re.I).split())
+    if not place or re.search(r"\d{6}|(?:\b\d+ ){3}|\b(?:fight|incident|episode)\b|\d[a-z]{3}", place, re.I):
+        return "Security camera"
+    return place[:1].upper() + place[1:] if re.search(r"\bcamera\b", place, re.I) else f"{place} camera"
+
+
+def _delaware(page: str) -> list[Recording]:
+    """Links like "Video: Body-worn camera footage from Ptlm. Cannon", or in older
+    reports a player with such a line below it."""
+    found, people = [], _ranked(_text(page))
+    for m in re.finditer(r'<a\b[^>]*?\bhref="([^"]+)"[^>]*>(.*?)</a>|<iframe\b[^>]*?\bsrc="([^"]+)"[^>]*>\s*</iframe>\s*<p>(.*?)</p>', page, re.S):
+        if r := at(m[1] or m[3]):
+            found.append(replace(r, label=_in_delaware(_text(m[2] or m[4]), people)))
+    return found
+
+
+def _in_delaware(label: str, people: dict[str, str]) -> str:
+    text = re.sub(r"\bcameral\b", "camera", re.sub(r"^Video:\s*|\.$|(?<=\d) o[fr] \d$", "", label))
+    kind = camera(text)[0]
+    if kind not in ("body", "car", "fixed") or not re.search(r"\bfootage\b|\bsurveillance\b", text, re.I):
+        return re.sub(r"\bfootage from V\d\b", "of a victim", re.sub(r"\bvehicle recorder footage$", "camera", re.sub(r"^Audio from ", "", text)))
+    # "Franck MVR Footage", "Body Worn Camera Footage: Schuele"
+    rest = re.sub(r"\(MVR\)|\b(?:body[\s-](?:worn )?cam(?:era)?|in-car camera|motor vehicle recorder|MVR|surveillance|video|footage|from)\b", " ", text, flags=re.I)
+    rest = " ".join(rest.split()).strip(" :\u2013-").removesuffix("\u2019s")
+    if kind == "fixed":
+        named = f"{rest} camera" if rest[:1].isupper() or rest[:1].isdigit() else f"Surveillance video | {rest}"
+        return named if camera(named)[0] == kind else "Security camera"
+    name = re.sub(r"\W*\d*$", "", rest)
+    who = "" if name.isupper() else rest.replace(name, people.get(_letters(name), name))  # "NCCPD" is nobody
+    return f"{'BWC' if kind == 'body' else 'MVR'} {who}".strip()
+
+
 _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "www.chicagocopa.org": _chicago,
     "ag.ny.gov": _new_york,
@@ -346,11 +520,22 @@ _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "coloradosprings.gov": _players,
     "southportland.gov": _players,
     "www.sanfranciscopolice.org": _san_francisco,
+    "www.minneapolismn.gov": _minneapolis,
+    "portal.ct.gov": _connecticut,
+    "attorneygeneral.delaware.gov": _delaware,
 }
+# Sites whose recordings are better named once YouTube's name for them is known.
+_CALLED: dict[str, Callable[[Recording, str], str]] = {"portal.ct.gov": _in_connecticut}
 
 
 def readable(url: str) -> bool:
     return urlparse(url).hostname in _SITES
+
+
+def called(url: str, page: str, r: Recording) -> str:
+    """What to call a recording of a release page."""
+    name = _CALLED.get(urlparse(url).hostname or "")
+    return name(r, page) if name else r.label
 
 
 def on_page(url: str, page: str) -> tuple[list[Recording], list[str]]:

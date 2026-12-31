@@ -206,6 +206,14 @@ class Store:
                 [(video, upload_id) for upload_id, video in videos.items()],
             )
 
+    def only_a_page(self, upload_id: str) -> None:
+        """Take back that a release is one video. Its page plays several, each with facts of its own."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE videos SET youtube_id = NULL, length = NULL, watched = NULL, plays = NULL, asked_at = NULL,"
+                " recorded = NULL, card = NULL, front = NULL, looked_at = NULL WHERE id = ?", (upload_id,),
+            )
+
     def record_checks(self, proofs: dict[str, str], when: datetime) -> None:
         """Keep what each check found. Proof is never replaced by a lack of it."""
         with self._lock, self._conn:
@@ -245,13 +253,15 @@ class Store:
     def to_open(self, now: datetime) -> list[dict]:
         """Releases whose page may play recordings, those never read first and those
         that failed last. Agencies add to a page for some weeks, and take
-        recordings down much later."""
+        recordings down much later. An older PDF is large and does not change."""
+        week, months, hours = (stamp(now - age) for age in (timedelta(days=7), timedelta(days=60), timedelta(hours=6)))
         with self._lock:
             rows = self._conn.execute(
-                f"{_VIDEO} WHERE part_of IS NULL AND youtube_id IS NULL AND (opened_at IS NULL OR opened_at < CASE WHEN published > ? THEN ? ELSE ? END)"
-                " AND (refused_at IS NULL OR refused_at < ?)"
+                f"{_VIDEO} WHERE part_of IS NULL AND youtube_id IS NULL"
+                " AND (opened_at IS NULL OR opened_at < :week AND published > :months OR opened_at < :months AND url NOT LIKE '%.pdf')"
+                " AND (refused_at IS NULL OR refused_at < :hours)"
                 " ORDER BY COALESCE(refused_at, '') > COALESCE(opened_at, ''), opened_at IS NOT NULL, published DESC, id",
-                (stamp(now - timedelta(days=60)), stamp(now - timedelta(days=7)), stamp(now - timedelta(days=60)), stamp(now - timedelta(hours=6))),
+                {"week": week, "months": months, "hours": hours},
             ).fetchall()
         return [dict(r) for r in rows]
 

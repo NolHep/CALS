@@ -21,15 +21,15 @@ _BORN = re.compile(
     re.I,
 )
 # A full stop after one of these, or after an initial, does not end a sentence.
-_SHORTENED = "St Ste Ave Blvd Rd Dr Mr Ms Mrs Sgt Lt Cpl Capt Ofc Det Dep Jr Sr No Jan Feb Aug Sept Oct Nov Dec approx vs a.m p.m".split()
+_SHORTENED = "St Ste Apt Ave Blvd Rd Dr Mr Ms Mrs Sgt Lt Cpl Capt Ofc Det Dep Jr Sr No Jan Feb Aug Sept Oct Nov Dec approx vs a.m p.m".split()
 _ENDS = re.compile(
     "".join(rf"(?<!\b{re.escape(word)}\.)" for word in _SHORTENED)
-    + r"(?<!\b[A-Z]\.)(?<=[.!?])[\"\u201d]?\s+(?=[\"\u201c]?[A-Z0-9])|(?<=[ap]\.m\.)\s+(?=The\b|On\b|At\b)|\n+"
+    + r"(?<!\b[A-Z]\.)(?:(?<=[.!?])|(?<=[.!?][\"\u201d]))\s+(?=[\"\u201c]?[A-Z0-9])|(?<=[ap]\.m\.)\s+(?=The\b|On\b|At\b)|\n+"
 )
-_WHO = r"(?:officers?|deput(?:y|ies)|troopers?|detectives?|police|sergeant|agents?|investigators?|dispatch\w*|communications|[A-Z]{1,5}PD|[A-Z]{1,4}SO|suspect|driver|man|woman|vehicle|individual|subject|caller|victim|motorist)"
+_WHO = r"(?:officers?|deput(?:y|ies)|troopers?|detectives?|police|sergeant|agents?|investigators?|dispatch\w*|communications|[A-Z]{0,5}PD|[A-Z]{1,4}SO|suspect|driver|man|woman|vehicle|individual|subject|caller|victim|motorist|911)"
 _DID = (
     r"(?:respond\w*|dispatched|called|attempt\w*|observ\w*|stopp\w*|locat\w*|conduct\w*|arriv\w*|encounter\w*|receiv\w*|saw|heard|spotted|tried"
-    r"|initiat\w*|pursu\w*|fled|chas\w*|crash\w*|collid\w*|struck|arrest\w*|shot|fir(?:ed|ing)|approach\w*|contact\w*|report\w*|notic\w*|pulled|rescu\w*|found|began|ran|refus\w*|stab\w*|barricad\w*|armed|threaten\w*)"
+    r"|initiat\w*|pursu\w*|fled|chas\w*|crash\w*|collid\w*|struck|arrest\w*|shot|fir(?:ed|ing)|approach\w*|contact\w*|report\w*|notic\w*|pulled|rescu\w*|found|began|ran|refus\w*|stab\w*|barricad\w*|armed|threaten\w*|applied|t(?:ook|aking) (?:\w+ ){1,4}into|discharged|wounded|killed|died|blocked|entered|stole)"
 )
 _STORY = re.compile(rf"\b{_WHO}\b.*\b{_DID}\b|\b{_DID}\b.*\b{_WHO}\b", re.I | re.S)
 _NOT_STORY = re.compile(
@@ -38,16 +38,17 @@ _NOT_STORY = re.compile(
     r"|\binvestigators? (?:immediately )?responded\b|\bplease\b|\b(?:began|commenced|opened|continues?) (?:the|an|its|their) investigation\b"
     r"|\badministrative\b|\breview(?:ed)? by\b|\bdistrict attorney\b|\bunder investigation\b|\bis investigating\b|\bwill (?:be|conduct)\b|\bpresumed innocent\b|\bcontact\b.*\btips?\b"
     r"|\bauthorized the\b|\bpress\b|\bnews release\b|\bin compliance\b|\bcopyright\b|\bcrime stoppers\b|\bmonitored\b|\bnot intended\b|\bpublic records\b"
-    r"|\buse[\s-]of[\s-]force investigations?\b|\bcan be found\b|\binformation regarding\b|\bindependent investigation\b|\bfuller picture\b|\bwould have been arrested\b",
+    r"|\buse[\s-]of[\s-]force investigations?\b|\bcan be found\b|\binformation regarding\b|\bindependent investigation\b|\bfuller picture\b|\bwould have been arrested\b|\bpresents itself as\b|\bwithheld\b|\bhas recommended\b|\bwhen you\b|\bmedia availability\b",
     re.I,
 )
 # "TAMPA, FL. (October 10, 2024) -- During the storm, ..."
 _OPENING = re.compile(
     r"^\W*(?:[A-Z][A-Z ,.'-]{2,40}(?::|\s[-\u2013\u2014]|\([\w ,]{4,25}\)\s*[-\u2013\u2014]{1,2})\s*)?"
-    r"(?:(?:Los Angeles|Synopsis|Summary|Background|Details|Description|Incident)\s*:\s*)?"
+    r"(?:(?:Los Angeles|Synopsis|Summary|Background|Details|Description|Incident|Preliminary report)\s*:\s*)?"
+    r"(?:Based on our investigation, the following facts have been preliminarily determined:\s*)?"
 )
 # Such a sentence needs the one before it.
-_MIDWAY = re.compile(r"(?:shortly |soon )?(?:thereafter|afterwards?|after that|then)\b|(?:the|an?|both|he|she|they)(?: [\w'\u2019-]+){0,3} then\b|this (?:page|post|incident involves)\b", re.I)
+_MIDWAY = re.compile(r"(?:shortly |soon |sometime )?(?:thereafter|afterwards?|after that|then)\b|(?:the|an?|both|he|she|they)(?: [\w'\u2019-]+){0,3} then\b|this (?:page|post|incident involves)\b", re.I)
 
 # One line that is all an agency wrote is the story, unless it is about the video.
 _ABOUT_VIDEO = re.compile(
@@ -73,6 +74,7 @@ def tidy(description: str) -> str:
 
 def _joined(text: str) -> str:
     """Undo line breaks in the middle of a sentence."""
+    text = re.sub(r"\b(in|at|on|of|the|to|and|for|with|from|near)[ \t]*\n(?=\w)", r"\1 ", text)
     return re.sub(r"(?<=[\w,;])[ \t]*\n(?=[a-z0-9(])", " ", text)
 
 

@@ -114,6 +114,25 @@ class _Sets:
             self._up[max(a, b)] = min(a, b)
 
 
+# Who looks into what other agencies' officers did.
+_INQUIRY = re.compile(r"\b(?:Attorney|Inspector General|Prosecutor|Department of Justice|Bureau of Investigation|Accountability)\b")
+_GRAVE = re.compile(r"shoot|\bshots?\b|\b[OP]IS\b|critical incident|custody|\bdeath\b|\bdied\b|\bforce\b|fatal", re.I)
+
+
+def _force(agency: str) -> re.Pattern | None:
+    """How a prosecutor names this police force: "Death of Pat Doe: Baltimore City Police"."""
+    name = agency.split(",")[0].replace("\u2019", "'")
+    if name.endswith(" State Police"):
+        said = rf"(?:{re.escape(name.removesuffix(' State Police'))} )?State Police"
+    elif m := re.fullmatch(r"(.+?)(?: City)? (?:(?:Department|Division|Bureau) of Police|Police(?: Department| Bureau| Division)?)", name) or re.fullmatch("City of (.+)", name):
+        said = rf"{re.escape(m[1])}(?: City)? (?:(?:Department|Division|Bureau) of )?Police"
+    elif m := re.fullmatch(r"(.+?) Sheriff(?:'s (?:Office|Department))?", name):
+        said = rf"{re.escape(m[1])} Sheriff"
+    else:
+        return None
+    return re.compile(rf"(?:^|[,:;(]|\b(?:an?|and|by|the|two|when|with))\s*{said}s?\b", re.I)
+
+
 def _far(a: str, b: str) -> bool:
     return abs(date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])) > NEAR
 
@@ -148,18 +167,22 @@ def _apart(a: str, b: str) -> bool:
     return abs(datetime.fromisoformat(a) - datetime.fromisoformat(b)) > timedelta(hours=18)
 
 
-def group(videos: list[dict], house: dict[str, str] | None = None, known: dict[str, dict] | None = None) -> list[list[dict]]:
+def group(
+    videos: list[dict], house: dict[str, str] | None = None, known: dict[str, dict] | None = None, joins: dict[str, str] | None = None,
+) -> list[list[dict]]:
     """``house`` names the agency behind a source: a city's website, its channel
     and the archive's copy of it all speak for the same police. ``known`` has the
     videos of well-known cases: one name and one day are one incident, even if
-    the police gave it two numbers."""
+    the police gave it two numbers. ``joins`` says which video of one agency
+    shows the same incident as another agency's."""
     house, sets, facts = house or {}, _Sets(), {}
     named, filed, dated, posted, told = (defaultdict(list) for _ in range(5))
     here = {v["id"] for v in videos}
     for v in videos:
         i, agency = v["id"], house.get(v["agency_id"], v["agency_id"])
-        if v.get("part_of") in here:
-            sets.join(v["part_of"], i)
+        for other in (v.get("part_of"), (joins or {}).get(i)):
+            if other in here:
+                sets.join(other, i)
         if v.get("recording"):
             continue  # its title names a camera, not an incident
         # One video may name the town where another only stands for the county.
@@ -236,6 +259,25 @@ def group(videos: list[dict], house: dict[str, str] | None = None, known: dict[s
                 days = (45 if len(said) > 1 else 7 if said else 2) if facts[a]["known"] and facts[b]["known"] else 400 if len(said) >= 4 else -1
                 if datetime.fromisoformat(now) - datetime.fromisoformat(then) <= timedelta(days=days) and not differ(a, b):
                     sets.join(a, b)
+
+    # An inquiry names the force whose shooting it looks into. If that force
+    # published one such incident of that day, it is this one.
+    days: dict[tuple, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    for v in videos:
+        for on in () if v.get("recording") else _days(v):
+            days[v.get("state"), on][house.get(v["agency_id"], v["agency_id"])].append(v)
+    for there in days.values():
+        for a, reports in there.items():
+            for b, own in there.items() if _INQUIRY.search(reports[0]["agency"]) else ():
+                if a == b or not (forces := [f for name in {v["agency"] for v in own} if (f := _force(name))]):
+                    continue
+                about = [v for v in reports if any(f.search(v["title"]) or f.search((v.get("description") or "")[:600]) for f in forces)]
+                grave = [v for v in own if _GRAVE.search(f"{v['title']} {(v.get('description') or '')[:600]}")]
+                grave = grave or [v for v in own if not v.get("description") and not topics(v["title"])]  # "BWC_1" says nothing else
+                if len({sets.of(v["id"]) for v in about}) == len({sets.of(v["id"]) for v in grave}) == 1:
+                    x, y = ({k for v in some for k in _kinds(v)} for some in (about, grave))
+                    if not (x and y) or x & y:
+                        sets.join(about[0]["id"], grave[0]["id"])
 
     together: dict[str, list[dict]] = defaultdict(list)
     for v in videos:

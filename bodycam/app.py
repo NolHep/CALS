@@ -226,7 +226,7 @@ def create_app(
             about = f"Police body camera footage of {len(cases)} well-known cases, listed by name."
             return listing(request, asked, page, title="Well-known cases", path="/", lead=pages.cases_lead(cases), about=about)
         shown = [i for i in now.incidents if i.confirmed]
-        lead = pages.home_lead(len(shown), sum(v["camera"] != "audio" for i in shown for v in i.videos), len({i.publisher.slug for i in shown}))
+        lead = pages.home_lead(len(shown), sum(v["camera"] != "audio" for i in shown for v in i.videos), len({p for i in shown for p in i.publishers}))
         return listing(request, asked, page, title="Bodycam Map", path="/", lead=lead, after=pages.states(Counter(i.state for i in shown)))
 
     def search(request: Request, asked: dict, page: int) -> HTMLResponse:
@@ -471,7 +471,7 @@ def create_app(
         shown = [i for i in catalog().incidents if i.confirmed]
         paths: dict[str, str] = {}
         for i in shown:
-            for path in ("/", *(["/?topic=known"] if i.named else []), f"/{i.state.lower()}", i.place_path, i.publisher.path, i.path):
+            for path in ("/", *(["/?topic=known"] if i.named else []), f"/{i.state.lower()}", i.place_path, *(f"/agency/{p}" for p in i.publishers), i.path):
                 paths[path] = max(paths.get(path, ""), i.published[:10])
         root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for path, changed_on in [*paths.items(), ("/about", ""), ("/sources", "")]:

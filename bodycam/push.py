@@ -109,7 +109,7 @@ def signature(own: ec.EllipticCurvePrivateKey, endpoint: str, site: str, now: fl
 
 def _about(i: Incident) -> set[str]:
     """What somebody can follow to hear of this incident."""
-    return {f"agency/{i.publisher.slug}", *(path[1:] for path in i.places)}
+    return {*(f"agency/{p}" for p in i.publishers), *(path[1:] for path in i.places)}
 
 
 def _message(catalog: Catalog, site: str, about: str, news: list[Incident]) -> dict:

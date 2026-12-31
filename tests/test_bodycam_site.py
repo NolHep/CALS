@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from xml.etree import ElementTree as ET
 
@@ -299,6 +300,41 @@ def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
     assert "Well-known" not in client.get("/").text
 
 
+def test_another_agencys_video_of_the_same_incident(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    names.write_text(json.dumps({f"yt:{CRASH}": {"joins": f"yt:{SHOT}"}, "yt:" + "z" * 11: {"joins": f"yt:{CHASE}"}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    now = Catalog(AGENCIES, store)
+    (one,) = [i for i in now.incidents if any(v["key"] == CRASH for v in i.videos)]
+    assert {v["key"] for v in one.videos} >= {CRASH, SHOT}
+    # It is listed with both, and both have followers who hear of it.
+    assert len(one.publishers) == 2 and all(one in now.find(agency=p) for p in one.publishers)
+    assert push._about(one) >= {f"agency/{p}" for p in one.publishers}
+
+
+def test_a_shared_incident_has_the_name_and_the_town_of_the_inquiry(store):
+    nypd = agency(id="nypd", name="New York City Police Department", city="New York City", state="NY", lat=40.71, lon=-74.01)
+    store.add(row("ny:2", "Death of Lee Roe: New York City Police Department", "nyag", days=3, youtube=None, incident_date="2026-09-01", city="Queens", lat=40.7, lon=-73.8))
+    store.add(row("n" * 11, "101st Precinct Officer-Involved Shooting September 1, 2026", "nypd", incident_date="2026-09-01", city="New York City", lat=40.71, lon=-74.01))
+    store.record_checks({"yt:" + "n" * 11: "overlay"}, NOW)
+    now = Catalog([*AGENCIES, nypd], store)
+    (one,) = [i for i in now.incidents if "Roe" in i.headline]
+    assert (one.headline, one.city, len(one.videos), one.confirmed) == ("Death of Lee Roe: New York City Police Department", "Queens", 2, True)
+    assert one.places == {"/ny", "/ny/queens", "/ny/new-york-city"}
+
+
+def test_a_city_that_hires_the_sheriff(store):
+    sheriff = agency(id="so", name="Volusia Sheriff's Office", city="Volusia County", state="FL", lat=29.02, lon=-81.21)
+    city = agency(id="deltona", name="City of Deltona", city="Deltona", state="FL", lat=28.90, lon=-81.26)
+    for n, source, title in (("S" * 11, "so", "Bodycam: Gas thieves"), ("D" * 11, "deltona", "Gas thieves caught")):
+        store.add(row(n, title, source, incident_date="2026-11-09", city={"so": "Volusia County"}.get(source, "Deltona")))
+        store.record_checks({f"yt:{n}": "overlay"}, NOW)
+    incidents = lambda city: [i for i in Catalog([*AGENCIES, sheriff, city], store).incidents if "thieves" in i.headline.lower()]
+    assert len(incidents(city)) == 2
+    (one,) = incidents(replace(city, police="so"))
+    assert one.city == "Deltona" and len(one.publishers) == 2
+
+
 def test_a_title_that_says_nothing_gives_way_to_the_text(store):
     store.add(row("e" * 11, "On Patrol #police", "hpd", description="K-9 Milo captures an armed suspect behind a store."))
     store.add(row("f" * 11, "On Patrol: Burglary", "hpd", days=9, description="K-9 Milo captures a burglar behind a store."))
@@ -469,6 +505,8 @@ def test_dates_are_only_as_exact_as_they_are_known(store):
 
 def test_zip_codes():
     assert round(miles(locate_zip("77002"), (29.76, -95.37))) <= 2 and locate_zip("00000") is None
+    # Those of the Northeast begin with a zero.
+    assert round(miles(locate_zip("02139"), (42.36, -71.10))) <= 2 and round(miles(locate_zip("07102"), (40.74, -74.17))) <= 2
 
 
 # What the server finds out by itself

@@ -72,8 +72,8 @@ def video(n, title, day=None, recorded=None, posted="2026-12-01T00:00:00Z", city
     }
 
 
-def together(*videos, house=None, known=None):
-    return sorted(sorted(v["id"][3:] for v in some) for some in group(list(videos), house, known))
+def together(*videos, house=None, known=None, joins=None):
+    return sorted(sorted(v["id"][3:] for v in some) for some in group(list(videos), house, known, joins))
 
 
 def test_one_address_on_one_day_is_one_incident():
@@ -304,6 +304,44 @@ def test_one_name_and_one_day_are_one_incident():
     assert together(*two, known={v["id"]: {"name": "Death of Douglas Claiborne", "happened": "2021-07-27"} for v in two}) == [["a", "b"]]
     # Without a day, a name can stand for several incidents.
     assert together(*two, known={v["id"]: {"name": "Shane Tamura", "happened": ""} for v in two}) == [["a"], ["b"]]
+
+
+def test_two_agencies_can_show_one_incident():
+    police, prosecutor = video("a", "Critical Incident 20-170112", agency="apd"), video("b", "Officer-involved shooting", "2020-11-13", agency="ocda")
+    assert together(police, prosecutor) == [["a"], ["b"]]
+    assert together(police, prosecutor, joins={"yt:b": "yt:a", "yt:c": "yt:a", "yt:a": "yt:gone"}) == [["a", "b"]]
+
+
+def by(agency, n, title, day="2026-10-04", state="MD", **more):
+    return {**video(n, title, day, agency=agency, **more), "agency": agency, "state": state}
+
+
+AG, BPD = "Maryland Attorney General, Independent Investigations Division", "Baltimore Police Department"
+
+
+@pytest.mark.parametrize("report,force,title,one", [
+    ("Death of Pat Doe: Baltimore City Police", BPD, "1800 Chilton Full video PIS", True),
+    ("Death of Pat Doe: Baltimore City Police", BPD, "BWC_1", True),  # says nothing else
+    ("Death of Pat Doe: Baltimore City Police", BPD, "Bodycam: Shoplifting suspect arrested", False),
+    ("Death of Pat Doe: Baltimore County Police", BPD, "Police-involved shooting", False),
+    ("Death of Pat Doe", BPD, "Police-involved shooting", False),
+    ("Fatal shooting of Pat Doe: Harford County Sheriffs Office", "Harford County Sheriff's Office", "Police Involved Shooting Doe Case", True),
+    ("Officer-involved shooting, West Hartford police", "Hartford Police Department", "Officer Involved Shooting", False),
+    ("Officer-involved shooting, State Police", "Connecticut State Police", "West Haven OIS", True),
+    ("Crash that killed Pat Doe: Montgomery County Police", "Montgomery County Department of Police", "Officer-involved shooting", False),
+])
+def test_an_inquiry_names_the_force_it_looks_into(report, force, title, one):
+    assert (together(by(AG, "a", report), by(force, "b", title)) == [["a", "b"]]) is one
+
+
+def test_an_inquiry_belongs_to_the_only_incident_of_that_day():
+    report, own = by(AG, "a", "Death of Pat Doe: Baltimore City Police"), by(BPD, "b", "Officer-involved shooting at 100 Main Street")
+    assert together(report, own, by(BPD, "c", "Officer-involved shooting at 9 Oak Avenue")) == [["a"], ["b"], ["c"]]
+    assert together(report, by(BPD, "b", "Officer-involved shooting", "2026-10-05")) == [["a"], ["b"]]
+    assert together(report, by(BPD, "b", "Officer-involved shooting", state="OH")) == [["a"], ["b"]]
+    # The camera's clock can stand in for a day that the title lacks. Only an inquiry is joined like this.
+    seen = by(BPD, "b", "Officer-involved shooting", None, recorded="2026-10-04T15:14:47")
+    assert together(report, seen) == [["a", "b"]] and together({**report, "agency": "Baltimore County Police Department"}, seen) == [["a"], ["b"]]
 
 
 def test_a_headline_says_what_most_titles_share():

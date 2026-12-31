@@ -60,7 +60,7 @@ _ROAD = re.compile(
     r"|creek|river|lake|bridge|school|hospital|mall|apartments|plaza)\b",
     re.I,
 )
-_FORCE = re.compile(r"\b(" + _NAME + r"{0,2})\s+(?:Police|PD)\b")
+_FORCE = re.compile(r"\b(" + _NAME + r"{0,2})\s+(?:Police\b|PD\b|police(?=\n|$))")
 _COUNTY = re.compile(r"\b(" + _NAME + r"{0,2}\s+(?:County|Parish))\b")
 
 

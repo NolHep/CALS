@@ -32,6 +32,7 @@ class Agency:
     group: str = "release page"  # shown to the reader; see GROUPS
     curated: bool = False    # source publishes incident releases and nothing else
     statewide: bool = False  # covers many cities, so each release is placed itself
+    police: str = ""         # for a city without a force of its own: the source of the one it hires
 
     @property
     def countywide(self) -> bool:
@@ -49,4 +50,6 @@ def load(path: Path = REGISTRY_PATH) -> list[Agency]:
         if a.group not in GROUPS:
             raise ValueError(f"{a.id}: unknown group {a.group!r}")
         seen.add(a.id)
+    if strange := {a.police for a in agencies} - seen - {""}:
+        raise ValueError(f"no such police: {strange}")
     return agencies

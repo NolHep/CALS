@@ -482,7 +482,7 @@ def _by_hand(i: Incident, v: dict) -> bool:
 def _facts(i: Incident, v: dict) -> str:
     # The place and the days stand above the video already.
     facts = []
-    if i.place and _plain(i.place) not in _plain(i.headline):
+    if i.place and _plain(i.place) not in _plain(f"{i.headline}\n{i.city}"):
         facts.append(("Place", escape(i.place)))
     if v["recorded"]:
         at = datetime.fromisoformat(v["recorded"])

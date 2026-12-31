@@ -26,7 +26,8 @@ import httpx
 from . import details
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
-from .recordings import Recording, on_page
+from .pdf import as_html
+from .recordings import Recording, called, on_page
 from .registry import Agency
 from .sites import READERS, single_releases
 
@@ -268,9 +269,15 @@ class Fetcher:
             raise FeedError(f"{host} answered HTTP {response.status_code}")
         return response
 
+    def _page(self, url: str) -> str:
+        """A page's HTML. Some agencies release a case as a PDF with links in it."""
+        answer = self._get(url)
+        return as_html(answer.content) if answer.content[:5] == b"%PDF-" else answer.text
+
     def fetch(self, agency: Agency, known: set[str] = frozenset()) -> Iterator[Upload]:
         """Yield releases as they are read, so a late failure keeps the early ones."""
-        yield from single_releases(agency.id)
+        entered = {u.id: u for u in single_releases(agency.id)}
+        yield from entered.values()
         if agency.kind == "youtube":
             read = self._youtube_api if self._key else self._youtube_page
             for n, playlist in enumerate(agency.source.split()):
@@ -282,7 +289,10 @@ class Fetcher:
                 # picked because they hold only incidents.
                 picked = not playlist.startswith("UU")
                 for upload in read(playlist, known):
-                    yield replace(upload, curated=picked, playlist=upload.playlist if picked else None)
+                    if by_hand := entered.get(upload.id):  # says more than the channel does
+                        yield replace(by_hand, length=upload.length, watched=upload.watched)
+                    else:
+                        yield replace(upload, curated=picked, playlist=upload.playlist if picked else None)
                 self._reread[playlist] = time.monotonic() + 86400
         elif agency.kind == "rss":
             yield from parse_rss(self._get(agency.source).content)
@@ -292,14 +302,15 @@ class Fetcher:
         elif agency.kind == "internet_archive" and time.monotonic() < self._reread.get(agency.source, 0):
             return  # Copies arrive slowly, so once a day is enough.
         else:
-            yield from READERS[agency.kind](agency.source, lambda u: self._get(u).text, known)
+            yield from READERS[agency.kind](agency.source, self._page, known)
             if agency.kind == "internet_archive":
                 self._reread[agency.source] = time.monotonic() + 86400
 
     def recordings(self, url: str, title: str = "") -> tuple[list[Recording], str]:
         """What a release page plays, and which of its YouTube playlists hold
         more than can be read: "PL123:358" has 358 videos."""
-        found, playlists = on_page(url, self._get(url).text)
+        page = self._page(url)
+        found, playlists = on_page(url, page)
         lists = [(p, self._playlist(p)) for p in playlists]
         read = {p: parse_youtube_page(body, datetime.now(timezone.utc)) for p, body in lists}
         # Sacramento put another incident's playlist on one page.
@@ -318,7 +329,8 @@ class Fetcher:
                 else:
                     have.add(u.id)
                     found.append(recording)
-        return [replace(r, label=self._title(r.youtube_id)) if r.youtube_id and not r.label else r for r in found], " ".join(cut)
+        named = (replace(r, label=self._title(r.youtube_id)) if r.youtube_id and not r.label else r for r in found)
+        return [replace(r, label=called(url, page, r)) for r in named], " ".join(cut)
 
     def _title(self, video_id: str) -> str:
         """What YouTube calls a video that a page shows without a name."""

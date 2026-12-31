@@ -123,6 +123,8 @@ def test_find_city(state, text, city):
     ("Critical Incident Video: Thousand Oaks, CA - July 24, 2025", "", "Thousand Oaks"),
     ("Deputy-Involved Shooting | Camarillo, California | April 10, 2025", "", "Camarillo"),
     ("Officer Involved Shooting - Oxnard PD", "", "Oxnard"),
+    ("Officer-involved shooting of Pat Doe, Simi Valley police", "", "Simi Valley"),
+    ("Deputies help Oxnard police look for a driver", "", "Ventura County"),
     ("Deputy-involved shooting in south Moorpark", "", "Moorpark"),
     ("Deputy-involved shooting", "It happened in the city of Fillmore.", "Fillmore"),
     ("Deputy-involved shooting", "Deputies went to a store near Oxnard Boulevard.", "Ventura County"),  # a street
@@ -465,6 +467,9 @@ LISTS = {
     "sacramento": (
         '<a href="/x/officer-involved-shootings/1">2026-03-10: 3100 block of Northstead Drive</a>',
         "Officer-involved shooting, 3100 block of Northstead Drive", "3100 block of Northstead Drive", date(2026, 3, 10)),
+    "vancouver": (
+        f'<tr><td>December 28, 2025</td><td>13200 Block of NE 46<sup>th</sup> St.</td><td><a href="{YT}">watch video</a></td></tr>',
+        "Critical incident, 13200 block of NE 46th St.", "13200 block of NE 46th St.", date(2025, 12, 28)),
     "tempe": (
         '<a href="/x/News/News/1">Critical Incident Briefing 12/13/24</a> Lamplighter Lane 5/5/2026 4:00:00 PM',
         "Critical incident, Lamplighter Lane", "Lamplighter Lane", date(2024, 12, 13)),
@@ -500,6 +505,19 @@ def test_list_readers(name):
     assert again in ([], [upload]) and asked == ["https://list/"]
 
 
+def test_an_incident_can_have_several_videos_on_the_page():
+    """Anchorage's channel does not list every one of them, and Las Vegas' page cuts words in two."""
+    a, b, c = "a" * 11, "b" * 11, "c" * 11
+    page = f"""<article><h1>Body Worn Camera Videos - OIS - August 13, 2024</h1><a href="https://youtu.be/{a}">Video 1 of 2</a>
+        <a href="https://youtu.be/{b}">Video 2 of 2</a><a href="https://youtu.be/{a}">again</a></article>"""
+    uploads = list(READERS["anchorage"]("https://list/", lambda url: page, set()))
+    assert [(u.youtube_id, u.incident) for u in uploads] == [(a, date(2024, 8, 13)), (b, date(2024, 8, 13))]
+    page = f"""<h3>March 29, 2018 - 2000 Paradise Road, Las Vegas, NV 89104 \u2013 LLV180329001891</h3><a href="https://youtu.be/{a}">Video: Initial Briefing</a>
+        <a href="https://youtu.be/{b}">Video: Media Briefin</a><a href="https://youtu.be/{b}">g</a><a href="https://youtu.be/{c}">Video: Media Briefing - 2</a>"""
+    uploads = list(READERS["las_vegas"]("https://list/", lambda url: page, set()))
+    assert [(u.youtube_id, u.title) for u in uploads] == [(b, "Use of deadly force, 2000 Paradise Road"), (c, "Use of deadly force, 2000 Paradise Road")]
+
+
 def test_a_list_can_have_several_folders_for_one_incident(store):
     drive = "https://drive.google.com/drive/folders/"
     page = f"""<h2>7/17/2022 - 20th Street and Larimer Street - Officer-Involved Shooting</h2><p><a href="/release.pdf">Officer-Involved Shooting Release (PDF, 502KB)</a></p>
@@ -528,6 +546,15 @@ def test_linked_pages_without_footage_are_left_out():
     page = LISTS["minneapolis"][0]
     (upload,) = READERS["minneapolis"]("https://list/", lambda u: page if u == "https://list/" else "no video", set())
     assert upload.bodycam is False
+
+
+def test_what_was_entered_by_hand_says_more_than_the_channel(monkeypatch):
+    kept = {"x": [{"title": "Officer-involved shooting of Pat Doe", "incident": "2026-03-04", "released": "2026-05-06", "url": "https://da.example/doe", "video": YT, "bodycam": None}]}
+    monkeypatch.setattr("bodycam.sites._single_releases", lambda: kept)
+    channel = lambda request: httpx.Response(200, json=feed(("v" * 11, "OIS Pat Doe FINAL", NOW, "No. 12"), ("w" * 11, "Bodycam: chase", NOW, "")))
+    entered, again, other = fetcher(channel).fetch(agency(source="UUx"))
+    assert entered == again and (again.title, again.incident, again.url) == ("Officer-involved shooting of Pat Doe", date(2026, 3, 4), "https://da.example/doe")
+    assert again.curated and not other.curated and other.title == "Bodycam: chase"
 
 
 def test_channels_stop_at_a_familiar_page_but_playlists_do_not():
@@ -642,7 +669,7 @@ def test_detail_pages_give_the_video_and_say_what_it_is():
         return upload.bodycam, upload.youtube_id
 
     video = '<iframe src="https://www.youtube.com/embed/eeeeeeeeeee"></iframe>'
-    assert read("minneapolis", "<p>Body-worn camera video - Officer A</p>" + video) == (True, "e" * 11)
+    assert read("minneapolis", "<p>Body-worn camera video - Officer A</p>" + video) == (True, None)  # one of several
     assert read("tempe", video) == (None, "e" * 11)
     assert read("sacramento", "<p>In-car camera</p>") == (None, None)
     assert read("sacramento", "<p>Radio traffic</p>") == (False, None)
@@ -974,6 +1001,15 @@ def test_shipped_registry_loads():
             assert a.source.startswith(("UU", "PL")) and a.group == "official youtube"
 
 
+def test_a_city_can_only_hire_police_that_are_a_source(tmp_path):
+    row = {"id": "x", "name": "City of X", "city": "Austin", "state": "TX", "lat": 30, "lon": -97, "kind": "rss", "source": "https://x.example", "home": "https://x.example"}
+    (tmp_path / "a.json").write_text(json.dumps([{**row, "police": "y"}]))
+    with pytest.raises(ValueError):
+        load(tmp_path / "a.json")
+    (tmp_path / "a.json").write_text(json.dumps([{**row, "police": "y"}, {**row, "id": "y"}]))
+    assert load(tmp_path / "a.json")[0].police == "y"
+
+
 @pytest.mark.parametrize("title", ["OIS 2025-12-01 at Greens Rd", "OIS 12.01.25", "OIS 12-1-2025", "OIS December 1, 2025"])
 def test_incident_date_shapes(title):
     assert incident_date(title, "", datetime(2026, 12, 1, tzinfo=timezone.utc)) == date(2025, 12, 1)
@@ -1062,3 +1098,43 @@ def test_a_title_card_gives_the_day_if_the_words_do_not(store):
     store.learn(video, card="CRITICALINCIDENT\nSEPT5,2026")
     store.record_checks({video: "title"}, NOW)
     assert [i.happened for i in Catalog(HERE, store).incidents] == ["2026-09-05"]
+
+
+# Reports on every case in a state
+
+CT_INDEX = """<p><a href="/dcj/-/media/dcj/other.pdf">Before the list</a></p><div id="mainContent">
+<p><a href="/dcj/-/media/dcj/inspector-general/reports/09022026-doe.pdf?rev=1">Report concerning the death of Pat Doe in Bristol on October 12, 2025, by the Bristol Police Department</a></p>
+<p><a href="/dcj/whats-news/2019---january">An older report on a page</a></p></div>"""
+CT_REPORT = """<time datetime="2026-09-03"></time>TABLE OF CONTENTS INTRODUCTION ..... 1\fINTRODUCTION On October 12, 2025, at approximately 10:30 p.m., Officer Alec Iurato of
+the Bristol Police Department shot Pat Doe on Redstone Hill Road. To view Officer Iurato's BWC, click <a href="https://youtu.be/iiiiiiiiiii">here</a>. Mr. Doe died the same night. """ + "The officers had been called to the house. " * 8
+
+
+def test_connecticut_reader():
+    base = "https://portal.ct.gov/dcj/reports"
+    link = "https://portal.ct.gov/dcj/-/media/dcj/inspector-general/reports/09022026-doe.pdf"
+    pages = {base: CT_INDEX, link: CT_REPORT}
+    (case,) = READERS["connecticut"](base, pages.__getitem__, set())
+    assert (case.id, case.title, case.place) == (f"link:{link}", "Officer-involved shooting, Bristol police", "Bristol")
+    assert case.incident == date(2025, 10, 12) and case.published.date() == date(2026, 9, 2) and case.bodycam
+    assert case.description.startswith("On October 12, 2025, at approximately 10:30 p.m., Officer Alec Iurato") and "click" not in case.description
+    del pages[link]  # a report that is known is not opened again
+    assert list(READERS["connecticut"](base, pages.__getitem__, {case.id})) == []
+    with pytest.raises(FeedError):
+        list(READERS["connecticut"](base, lambda url: "<p>A new layout</p>", set()))
+
+
+DE_INDEX = """<tr><td>{}</td><td>Cpl. Smith</td><td>Pat Doe</td><td>January 13, 2024</td><td><a href="/use-of-force/report-of-the-department-{}/">View</a></td></tr>"""
+DE_REPORT = """<script>{"datePublished":"2024-11-20T10:00:00"}</script><h2>Facts</h2><p>Cpl. Dana Smith fired her weapon<sup>1</sup> on 11<sup>th</sup> Street.</p><h2>Conclusion</h2>
+<p>The force was justified.</p><a href="https://youtu.be/ddddddddddd">Video: Body-worn camera footage from Cpl. Smith</a>"""
+
+
+def test_delaware_reader():
+    base = "https://attorneygeneral.delaware.gov/use-of-force/"
+    pages = {base: DE_INDEX.format("Wilmington Police Department", 1) + DE_INDEX.format("Delaware State Police", 2)}
+    pages |= {f"{base}report-of-the-department-1/": DE_REPORT, f"{base}report-of-the-department-2/": DE_REPORT.replace("Video: Body-worn camera footage from Cpl. Smith", "Tesla camera")}
+    one, two = READERS["delaware"](base, pages.__getitem__, set())
+    assert (one.id, one.title, one.place) == ("dedoj:report-of-the-department-1", "Officer-involved shooting, Wilmington police", "Wilmington")
+    assert one.incident == date(2024, 1, 13) and one.published.date() == date(2024, 11, 20) and one.dated and one.bodycam
+    assert one.description == "Cpl. Dana Smith fired her weapon on 11th Street."
+    assert two.title.endswith(", State Police") and two.place is None and two.bodycam is False  # nobody's body camera
+    assert list(READERS["delaware"](base, pages.__getitem__, {one.id, two.id})) == []

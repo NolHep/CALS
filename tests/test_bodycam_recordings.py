@@ -13,8 +13,9 @@ from bodycam.app import create_app
 from bodycam.catalog import Catalog, key_of
 from bodycam.feeds import Fetcher, videos_in
 from bodycam.models import FeedError
+from bodycam.pdf import as_html
 from bodycam.poller import attach, check_stored, read_pages, take_in
-from bodycam.recordings import at, camera, on_page, readable
+from bodycam.recordings import at, called, camera, on_page, readable
 from bodycam.registry import Agency, load
 from bodycam.store import Store, stamp
 
@@ -52,8 +53,20 @@ TOWN_HALL = """<a href="https://vimeo.com/1">Before the page itself</a><main><p>
 OLD_TOWN_HALL = """<main><p><a href="https://vimeo.com/246339603">Surveillance Video</a> <a href="https://vimeo.com/246324533">Body Worn Camera Video</a>
 <a href="https://vimeo.com/483297036">Town Hall Meeting</a> <a href="https://vimeo.com/413384920/5bdffd2228">Video presentation</a></p></main>"""
 
+MINNEAPOLIS = """<h2>Before the page itself</h2><main><h2>Body-worn camera video - Officer Michnowski</h2><a href="https://youtu.be/mmmmmmmmmmm">View the footage</a>
+<iframe title="player" src="https://www.youtube.com/embed/mmmmmmmmmmm?si=1"></iframe><h2>Body-worn cameras - MPD incident 26-253580</h2><p>This video has been edited to provide background.</p>
+<iframe src="https://www.youtube.com/embed/eeeeeeeeeee"></iframe><h2>Camera footage</h2><a href="https://youtu.be/wwwwwwwwwww">Officer Walsh body-camera video</a>
+<a href="https://youtu.be/aaaaaaaaaaa">Officer Walsh body-camera video analyzed</a><a href="/report.pdf">Officer Walsh</a></main>"""
+CONNECTICUT = """Officer Ann Hebert and Sergeant Lee Prignano came first. To view Officer Hebert\u2019s BWC, click <a href="https://vimeo.com/382612749">here</a>.
+To view the dash cam of Sgt. Prignano\u2019s car, click <a href="https://vimeo.com/382612731">here</a>. The policy is at <a href="https://youtu.be/ppppppppppp">https://youtu.be/ppppppppppp</a>."""
+DELAWARE = """<p>Ptlm. Dana Cannon and Cpl. Lee Franck fired.</p><a href="https://youtu.be/ccccccccccc">Video: Body-worn camera footage from Ptlm. Cannon</a>
+<iframe src="https://www.youtube.com/embed/fffffffffff"></iframe><p>Franck MVR Footage</p><a href="https://youtu.be/sssssssssss">Surveillance video from 100 East Market Street</a>"""
+
 
 @pytest.mark.parametrize("url,page,ids,labels", [
+    ("https://www.minneapolismn.gov/critical-incidents/1/", MINNEAPOLIS, ["yt:mmmmmmmmmmm", "yt:eeeeeeeeeee", "yt:wwwwwwwwwww", "yt:aaaaaaaaaaa"],
+     ["Body-worn camera video - Officer Michnowski", "Body-worn cameras, edited", "Officer Walsh body-camera video", "Officer Walsh, analyzed"]),
+    ("https://attorneygeneral.delaware.gov/report-1/", DELAWARE, ["yt:ccccccccccc", "yt:fffffffffff", "yt:sssssssssss"], ["BWC Ptlm. Cannon", "MVR Corporal Franck", "100 East Market Street camera"]),
     (SF, TOWN_HALL, ["vimeo:714373070", "yt:qR3Pezr1gyc", "vimeo:714373071"], ["Raw video", "Town hall", "Raw video"]),
     (SF, OLD_TOWN_HALL, ["vimeo:246339603", "vimeo:246324533", "vimeo:483297036", "vimeo:413384920"], ["Surveillance Video", "Body Worn Camera Video", "Town hall", "Briefing"]),
     (COPA, CHICAGO, ["vimeo:465082977", "vimeo:465083616"], ["BWC 1 | Shooting officer 1 | Captures OIS", "3rd Party 2 | Bystander video"]),
@@ -67,6 +80,34 @@ def test_recordings_on_a_page(url, page, ids, labels):
     assert ([r.id for r in found], [r.label for r in found]) == (ids, labels)
     assert lists == (["PLcase", "PLwrong"] if url == SAC else [])
     assert readable(url) and on_page(url, "<html>A new layout</html>") == ([], [])
+
+
+def test_a_report_names_its_recordings():
+    url = "https://portal.ct.gov/dcj/-/media/report.pdf"
+    found, _ = on_page(url, CONNECTICUT)
+    assert [(r.id, called(url, CONNECTICUT, r)) for r in found] == [("vimeo:382612749", "BWC Officer Hebert"), ("vimeo:382612731", "MVR Sergeant Prignano")]
+    # What a video is called on YouTube says it best.
+    named = lambda title: called(url, CONNECTICUT, at("https://youtu.be/" + "q" * 11, title))
+    assert named("Prignano_BWC2") == "BWC Sergeant Prignano" and named("WolcottStreet Cam_Red") == "Wolcott Street camera"
+
+
+def a_pdf(address: str) -> bytes:
+    text = b"BT /F1 12 Tf 72 700 Td (To view Officer Hebert's BWC, click) Tj ET BT /F1 12 Tf 300 700 Td (here) Tj ET BT /F1 12 Tf 330 700 Td (now.) Tj ET"
+    parts = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+             b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>/Annots[6 0 R]>>",
+             b"<</Length %d>>stream\n%s\nendstream" % (len(text), text), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+             b"<</Type/Annot/Subtype/Link/Rect[298 696 326 712]/A<</S/URI/URI(%s)>>>>" % address.encode(), b"<</ModDate(D:20260902101010-04'00')>>"]
+    return b"%PDF-1.4\n" + b"\n".join(b"%d 0 obj%s endobj" % (n, part) for n, part in enumerate(parts, 1)) + b"\ntrailer<</Root 1 0 R/Info 7 0 R/Size 8>>\n%%EOF"
+
+
+def test_a_report_can_be_a_pdf():
+    url, report = "https://portal.ct.gov/dcj/-/media/report.pdf", a_pdf("https://vimeo.com/382612749")
+    page = as_html(report)
+    assert page.startswith('<time datetime="2026-09-02"></time>') and '<a href="https://vimeo.com/382612749">here</a>' in page
+    (recording,), _ = Fetcher(httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=report)))).recordings(url)
+    assert (recording.id, camera(recording.label)) == ("vimeo:382612749", ("body", "Officer Hebert"))
+    with pytest.raises(FeedError):
+        as_html(b"%PDF-1.4 and nothing else")
 
 
 def test_the_address_of_a_recording_has_its_key():
@@ -290,6 +331,29 @@ def test_a_page_that_fails_does_not_hold_up_the_others_of_its_site(store):
     reader.refuse = ()
     read_pages(reader, store)
     assert reader.asked[5:] == [COPA] and paper(store)["opened_at"]
+
+
+def test_an_old_report_is_read_once(store):
+    for name, days in (("new.pdf", 30), ("old.pdf", 90), ("old", 90)):
+        store.add(page_row(f"link:{name}", f"https://portal.ct.gov/{name}", "Report", days=days))
+    waiting = lambda: {r["id"] for r in store.to_open(NOW) if r["id"].startswith("link:")}
+    assert waiting() == {"link:new.pdf", "link:old.pdf", "link:old"}
+    for r in store.all():
+        store.learn(r["id"], opened_at=stamp(NOW - timedelta(days=70)))
+    assert waiting() == {"link:new.pdf", "link:old"}  # a large file that does not change
+
+
+def test_a_page_once_taken_for_its_first_video(store, tmp_path, monkeypatch):
+    store.add({**page_row("link:mpls", "https://www.minneapolismn.gov/1/", "Critical incident", days=9), "youtube_id": "m" * 11})
+    store.learn("link:mpls", length=61, recorded="2026-09-02T10:00:00")
+    recordings = [{"address": f"https://youtu.be/{x * 11}", "label": f"Body-worn camera video - Officer {x.upper()}"} for x in "mw"]
+    (tmp_path / "r.json").write_text(json.dumps({"when": stamp(NOW), "pages": {"link:mpls": {"more_on": "", "recordings": recordings, "known": {}}}}))
+    monkeypatch.setattr(poller, "RECORDED", tmp_path / "r.json")
+    for _ in range(2):
+        check_stored(AGENCIES, store)
+        rows = {r["id"]: r for r in store.all()}
+        assert (rows["link:mpls"]["youtube_id"], rows["link:mpls"]["length"], rows["link:mpls"]["recorded"]) == (None, None, None)
+        assert [rows["yt:" + x * 11]["part_of"] for x in "mw"] == ["link:mpls"] * 2
 
 
 def test_what_was_shipped_is_added_once(store, tmp_path, monkeypatch):

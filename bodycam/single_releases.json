@@ -153,6 +153,12 @@
       "place": "24th and Carter Streets",
       "url": "https://news.delaware.gov/2026/07/16/ag-jennings-mayor-carney-and-chief-campos-release-body-worn-camera-footage/",
       "video": "https://youtu.be/bpUQDAbCH5k"
+    },
+    {
+      "title": "Officer-involved shooting of Jonathan Wiseman after a pursuit through New Castle County",
+      "incident": "2022-12-02",
+      "released": "2024-09-16",
+      "url": "https://attorneygeneral.delaware.gov/executive/use-of-force-investigations/32357-2/"
     }
   ],
   "bart-pd": [
@@ -1768,6 +1774,384 @@
       "released": "2026-10-30",
       "place": "Forest Grove police station",
       "url": "https://www.forestgrove-or.gov/m/newsflash/Home/Detail/193"
+    }
+  ],
+  "yt-orangecountyda": [
+    {
+      "title": "Officer-involved shooting of Osman Brown, Anaheim police",
+      "incident": "2022-03-03",
+      "released": "2023-07-20",
+      "place": "600 block of South Resh Street",
+      "description": "Anaheim officers went to a house where Brown's former girlfriend said he had threatened to kill her. He died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-osman-brown/",
+      "video": "https://youtu.be/-X4H21dTIms",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Randolph Valendino Aguirre, La Habra police",
+      "incident": "2019-09-26",
+      "released": "2020-12-01",
+      "place": "200 block of South Alpine Street",
+      "description": "La Habra officers answered a call at night about people taking a car apart. After a standoff of twenty minutes Aguirre drove toward the street, and officers fired. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-randolph-valendino-aguirre/",
+      "video": "https://youtu.be/05fURkLaYcc",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Anaheim police",
+      "incident": "2020-11-13",
+      "released": "2023-07-18",
+      "place": "Adams Way",
+      "description": "Anaheim officers were looking for a man reported to have waved a gun near Beach Boulevard and Lincoln Avenue. He survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-raul-sanchez/",
+      "video": "https://youtu.be/8mfhxmo8cL4",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Jesus Estrada, Fullerton police",
+      "incident": "2020-05-03",
+      "released": "2021-05-28",
+      "description": "Fullerton officers were called to a fight over the keys to a truck. Estrada had tried to stab his cousin, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-jesus-estrada/",
+      "video": "https://youtu.be/AQL7NUjS8xc",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Alejandro Sanchez Montes Jr., Santa Ana police",
+      "incident": "2022-11-16",
+      "released": "2023-10-13",
+      "place": "100 block of South McClay Street",
+      "description": "Santa Ana officers had stopped a car with expired tags in front of the Department of Motor Vehicles. Sanchez Montes died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-alejandro-sanchez-montes/",
+      "video": "https://youtu.be/B5KzBbXR2D4",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Westminster police",
+      "incident": "2022-12-24",
+      "released": "2024-03-15",
+      "place": "9100 block of Bolsa Avenue",
+      "description": "A Westminster officer answered a report of vandalism at a shop shortly before one in the morning. The man survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-officer-involved-shooting-report-khang-chi-to/",
+      "video": "https://youtu.be/DmRtfF2KWso",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Michael Bernard Emch Jr., Seal Beach police",
+      "incident": "2023-01-16",
+      "released": "2023-12-28",
+      "description": "A woman at home with two small children told Seal Beach police that a stranger was kicking her door. Emch died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-officer-involved-shooting-report-michael-bernard-emch-jr/",
+      "video": "https://youtu.be/KdsaDvym7w8",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Miguel Segura Mercado in Fountain Valley, Santa Ana police",
+      "incident": "2020-01-20",
+      "released": "2020-10-23",
+      "place": "La Hacienda Avenue",
+      "description": "Santa Ana officers had come to an apartment to arrest Mercado. He drew a gun, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-miguel-segura-mercado/",
+      "video": "https://youtu.be/NZ_N5C16LWE",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Christopher Alvarez, Santa Ana police",
+      "incident": "2020-03-01",
+      "released": "2021-03-15",
+      "place": "1100 South Center Street",
+      "description": "Alvarez fired a handgun inside a church, and a Santa Ana officer shot him, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-christopher-alvarez/",
+      "video": "https://youtu.be/NsFSWBAB22E",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Tho Xuan Ngo, Westminster police",
+      "incident": "2020-11-14",
+      "released": "2022-03-22",
+      "place": "15800 block of Las Nubes Street",
+      "description": "Ngo's daughter told Westminster police that he had struck her sister and threatened to kill her. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-tho-xuan-ngo/",
+      "video": "https://youtu.be/P-JFK2EvAGI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Tustin police",
+      "incident": "2019-07-09",
+      "released": "2020-04-29",
+      "place": "Armstrong Avenue",
+      "description": "Tustin officers were searching a building of the former Marine Corps air station after a report of a trespasser. The man survived.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-freddie-martinez-jr/",
+      "video": "https://youtu.be/P5ajUKAyX4A",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Matthew-Tuan Anh Tran, La Habra police",
+      "incident": "2021-08-06",
+      "released": "2022-12-20",
+      "description": "A driver called La Habra police because a car was following her. Tran shot an officer, who recovered, and another officer fired at him, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-matthew-tuan-ahn-tran/",
+      "video": "https://youtu.be/PEqVtC1Yn4k",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Dillan Tabares, Huntington Beach police",
+      "incident": "2017-09-22",
+      "released": "2018-01-03",
+      "place": "6012 Edinger Avenue",
+      "description": "A Huntington Beach officer shot Tabares outside a 7-Eleven. He died.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-dillan-tabares-officer-involved-shooting-investigation/",
+      "video": "https://youtu.be/Q0NaQ1NH9e8",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Costa Mesa police",
+      "incident": "2022-07-13",
+      "released": "2023-08-31",
+      "place": "2211 Newport Boulevard",
+      "description": "Costa Mesa officers answered a burglar alarm at a boat service shop and saw a man inside with a knife. He survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-hugo-vargas/",
+      "video": "https://youtu.be/QM3rJCuCz_0",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of David Patrick Sullivan in Fullerton, Buena Park police",
+      "incident": "2019-08-19",
+      "released": "2020-07-23",
+      "description": "Buena Park officers stopped a stolen car. Sullivan ran toward one of them, the district attorney's letter says, and the officer fired. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-david-patrick-sullivan/",
+      "video": "https://youtu.be/Qm-fjoTtxpc",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Hector Hernandez, Fullerton police",
+      "incident": "2020-05-27",
+      "released": "2021-08-04",
+      "place": "3600 block of West Avenue",
+      "description": "A family called Fullerton police about a fight at home. Hernandez stabbed a police dog and an officer shot him, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-hector-hernandez/",
+      "video": "https://youtu.be/TouOkdy-ytQ",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Daniel Ramirez III, Anaheim police",
+      "incident": "2019-04-04",
+      "released": "2020-09-09",
+      "place": "500 block of North Harcourt Street",
+      "description": "Irvine detectives came to search a house, and Ramirez hid in the attic of the garage. Anaheim officers were called in. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-daniel-ramirez-iii/",
+      "video": "https://youtu.be/UdGkz9_-92w",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Rafael Chavez-Franco in Westminster, Garden Grove police",
+      "incident": "2019-08-22",
+      "released": "2020-10-29",
+      "description": "During an undercover operation Chavez-Franco drove at a police car, the district attorney's letter says, and Garden Grove officers fired. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-rafael-chavez-franco/",
+      "video": "https://youtu.be/VsoFJkEGAeI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Jose David Valdez, Costa Mesa police",
+      "incident": "2021-02-19",
+      "released": "2022-11-30",
+      "place": "1515 South Coast Drive",
+      "description": "Costa Mesa officers found Valdez slumped over the wheel in a motel's parking lot. They fired as the car moved. He died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-jose-david-valdez/",
+      "video": "https://youtu.be/YEzm8dyxOMI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Taveonte Art Emmanuel, Anaheim police",
+      "incident": "2019-12-12",
+      "released": "2021-03-17",
+      "place": "North West Street",
+      "description": "A neighbor called about a man trying to get into her apartment. He got hold of an Anaheim officer's gun in a struggle, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-taveonte-art-emmanuel/",
+      "video": "https://youtu.be/afWLVtYWDXM",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Eliuth Penaloza Nava, Anaheim police",
+      "incident": "2018-07-21",
+      "released": "2019-05-09",
+      "description": "Anaheim officers fired from their car while they followed Nava's truck. He had pointed an air pistol at them, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/eliuth-nava/",
+      "video": "https://youtu.be/blBjSoexoDw",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Lake Forest, Orange County Sheriff",
+      "incident": "2022-02-10",
+      "released": "2023-12-08",
+      "description": "The district attorney's report on a shooting by Orange County Sheriff's deputies.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-hunter-tice/",
+      "video": "https://youtu.be/c_bpcXSP6EI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Jesse Nava, Anaheim police",
+      "incident": "2020-08-29",
+      "released": "2021-11-23",
+      "description": "Anaheim officers had come to arrest Nava on a warrant. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-nava-jess/",
+      "video": "https://youtu.be/dgD3d_I_wI4",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Laguna Beach police",
+      "incident": "2021-03-11",
+      "released": "2023-10-30",
+      "place": "Pacific Coast Highway",
+      "description": "A Laguna Beach officer tried to stop a Mercedes that had been reported stolen. The driver survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-tobiah-paul-steinmetz/",
+      "video": "https://youtu.be/eF51P_XNql0",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Anaheim police",
+      "incident": "2019-03-15",
+      "released": "2023-12-28",
+      "place": "800 block of North Harbor Boulevard",
+      "description": "It began when sheriff's deputies were told of two men trying to get into parked cars. One of them was shot by Anaheim officers and survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-officer-involved-shooting-rickey-howard-felix-rodrigues/",
+      "video": "https://youtu.be/l9q4IS9cMsI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting at a 7-Eleven, Costa Mesa police",
+      "incident": "2021-03-11",
+      "released": "2022-07-28",
+      "place": "2244 Fairview Road",
+      "description": "Costa Mesa officers were called because a man was attacking the clerk. The man survived.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-gabriel-paniagua-tamayo/",
+      "video": "https://youtu.be/ohlAk_0eXGM",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Clemente De Garay Mejia, Tustin police",
+      "incident": "2023-01-08",
+      "released": "2024-01-26",
+      "description": "Callers reported a man walking in the street with a large knife. He ran at Tustin officers, the district attorney's letter says, and they fired. He died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-officer-involved-shooting-report-michael-bernard-emch-jr-2/",
+      "video": "https://youtu.be/sDMtt564DWw",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Arturo Padilla, Santa Ana police",
+      "incident": "2018-08-23",
+      "released": "2020-02-26",
+      "place": "202 East 1st Street",
+      "description": "Santa Ana detectives had tracked Padilla, who was wanted for murder, to a car wash. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-issues-officer-involved-shooting-report-arturo-padilla/",
+      "video": "https://youtu.be/tpqKsmQ8hjc",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting in Irvine, Anaheim police",
+      "incident": "2018-03-27",
+      "released": "2020-04-30",
+      "place": "Von Karman Avenue",
+      "description": "Anaheim detectives were after another man, whose car crashed in Irvine. The man they shot there survived.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-kenneth-john-yamashita-magarro/",
+      "video": "https://youtu.be/vEJjs7aNWXg",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of a minor in Anaheim, Fullerton police",
+      "incident": "2019-07-05",
+      "released": "2020-07-15",
+      "place": "State Route 91",
+      "description": "A speeding car ran into the car of a Fullerton officer on the freeway. The girl who had driven it pointed a BB pistol at him, the district attorney's letter says. She died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-minor-jane-doe/",
+      "video": "https://youtu.be/wFkNIl5YNX4",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Costa Mesa police",
+      "incident": "2021-05-21",
+      "released": "2022-03-17",
+      "place": "521 West 19th Street",
+      "description": "A Costa Mesa officer followed a pickup truck into a shopping center for a traffic stop. The man survived.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-keith-alan-riggert-ii/",
+      "video": "https://youtu.be/w_K-D-xCFjA",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Edwin Fuentes, Tustin police",
+      "incident": "2017-05-16",
+      "released": "2018-06-20",
+      "description": "Fuentes had gone to his college with a handgun after he was dismissed from his course. He died.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-edwin-fuentes-officer-involved-shooting-investigation/",
+      "video": "https://youtu.be/yplf9wwQL6M",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Miguel Chavez, Santa Ana police",
+      "incident": "2022-09-13",
+      "released": "2024-04-11",
+      "place": "1300 block of North Flower Street",
+      "description": "A Santa Ana officer stopped Chavez's damaged van. He died two days later.",
+      "url": "https://ocdistrictattorney.gov/reports/custodial-death-reports/ocda-issues-custodial-death-report-miguel-chavez/",
+      "video": "https://youtu.be/H0LCoZhefhQ",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Ozzy Tuaila, Garden Grove police",
+      "incident": "2021-09-01",
+      "released": "2023-10-13",
+      "place": "9901 Chapman Avenue",
+      "description": "Garden Grove officers held down Tuaila, who had been banging on the doors of a supermarket. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/custodial-death-reports/ocda-issues-custodial-death-report-ozzy-tuaila/",
+      "video": "https://youtu.be/V7SAN36OnsM",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Guadalupe Garcia Tinoco, Garden Grove police",
+      "incident": "2020-10-24",
+      "released": "2022-05-05",
+      "description": "Garden Grove officers were called to a house where residents were holding down a woman who they said had broken in. She died.",
+      "url": "https://ocdistrictattorney.gov/reports/custodial-death-reports/ocda-issues-custodial-death-report-guadalupe-garcia-tinoco/",
+      "video": "https://youtu.be/UlPlwDNOFtU",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Steven Joshua Ford, Santa Ana police",
+      "incident": "2019-12-08",
+      "released": "2020-10-23",
+      "place": "1501 North Harbor Boulevard",
+      "description": "Santa Ana officers arrested Ford at a motel. He was found unresponsive in a police car and died three days later.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-custodial-death-report-steven-joshua-ford/",
+      "video": "https://youtu.be/NDMmHh5whDY",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of James Salazar, Garden Grove police",
+      "incident": "2020-02-26",
+      "released": "2021-06-16",
+      "place": "Trask Avenue and Harbor Boulevard",
+      "description": "A Garden Grove officer came across a car that had just been stolen. Salazar died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/ocda-report-officer-involved-shooting-james-salazar/",
+      "video": "https://youtu.be/0Jj7JUbRZks",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Matthew Wong, Placentia police",
+      "incident": "2021-05-29",
+      "released": "2023-01-19",
+      "place": "860 North Rose Drive",
+      "description": "A Placentia officer on patrol came across a car parked behind a supermarket. Wong died.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-matthew-wong/",
+      "video": "https://youtu.be/Kqf-FJti5A4",
+      "bodycam": null
+    }
+  ],
+  "ct-inspector-general": [
+    {
+      "title": "Officer-involved shooting of Alphonso Zaporta, Hartford police",
+      "incident": "2019-07-26",
+      "url": "https://portal.ct.gov/dcj/whats-news/reports-on-the-use-of-force-by-peace-officers/2019---july---alphonso-zaporta---hartford?archived=true"
     }
   ]
 }

@@ -255,6 +255,8 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     store.record_checks({i: proof for i, proof in proofs.items() if i in ours}, now)
     for row in store.all():
         if row["id"] in recorded["pages"] and not row["opened_at"]:
+            if row["youtube_id"]:  # An earlier version took the page for the first of its videos.
+                store.only_a_page(row["id"])
             shipped = recorded["pages"][row["id"]]
             found = [at(**r) for r in shipped["recordings"]]
             attach(store, row, found, now, shipped["known"])

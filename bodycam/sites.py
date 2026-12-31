@@ -10,6 +10,7 @@ import html
 import json
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,8 @@ from urllib.parse import urlencode, urljoin
 from .classify import incident_date
 from .evidence import BODY, says_so
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
+from .pdf import PAGE_ENDS
+from .recordings import called, camera, on_page, said_of
 
 Get = Callable[[str], str]
 
@@ -320,16 +323,21 @@ Item = tuple[str, str, str | None, str]
 
 
 def _cells(row: str) -> list[str]:
+    row = re.sub(r"</?sup\b[^>]*>", "", row)  # 46<sup>th</sup> Street
     return [text_of(c) for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
 
 
-def _video(fragment: str, label: str = "") -> str | None:
-    """The first YouTube link, or the first whose text matches ``label``."""
+def _videos(fragment: str, label: str = "") -> list[str]:
+    """The YouTube links, or those whose text matches ``label``."""
     if not label:
         urls = [html.unescape(u) for u in re.findall(r"""(?:src|href)=["']([^"']+)""", fragment)]
     else:
         urls = [href for href, text in _links(fragment) if re.search(label, text, re.I)]
-    return next((u for u in urls if youtube_id(u)), None)
+    return [u for u in urls if youtube_id(u)]
+
+
+def _video(fragment: str) -> str | None:
+    return next(iter(_videos(fragment)), None)
 
 
 def _maryland(row: str) -> Item | None:
@@ -373,11 +381,12 @@ def _jacksonville(row: str) -> Item | None:
     return cells[0], f"{cells[2]}, {place}", place, video
 
 
-def _las_vegas(part: str) -> Item | None:
+def _las_vegas(part: str) -> list[Item]:
     # The "initial briefing" is a statement at the scene. The later one shows the footage.
-    video = _video(part, r"media briefing|body")
+    # Some links are cut in two: "Media Briefin", "g".
+    videos = _videos(part, r"media briefin|body")
     found = re.match(r"([A-Z][a-z]+ \d+, \d{4})\s*[-\u2013]\s*(.+?)(?:, (?:North )?Las Vegas\b|, NV\b|\s*[-\u2013]\s*LLV)", text_of(part))
-    return (found[1], f"Use of deadly force, {found[2]}", found[2], video) if found and video else None
+    return [(found[1], f"Use of deadly force, {found[2]}", found[2], v) for v in videos] if found else []
 
 
 def _bakersfield(part: str) -> Item | None:
@@ -395,10 +404,9 @@ def _mesa(part: str) -> Item | None:
     return found[0], f"Critical incident, {place}", place, video
 
 
-def _anchorage(part: str) -> Item | None:
-    video = _video(part)
+def _anchorage(part: str) -> list[Item]:
     found = re.search(r"-\s+([A-Z][a-z]+ \d+, \d{4})", text_of(part))
-    return (found[1], "Officer-involved shooting", None, video) if found and video else None
+    return [(found[1], "Officer-involved shooting", None, v) for v in _videos(part)] if found else []
 
 
 def _denver(part: str) -> list[Item]:
@@ -427,6 +435,14 @@ def _minneapolis(part: str) -> Item | None:
     link = re.search(r'href="([^"]+/critical-incidents/\w[^"]*)"', part)
     found = re.match(r"([A-Z][a-z]+ \d+, \d{4})\s*-?\s*(.+)", text_of(part.split("</a>")[0]))
     return (found[1], found[2], None, link[1]) if link and found else None
+
+
+def _vancouver(row: str) -> Item | None:
+    cells, video = _cells(row), _video(row)
+    if not video or len(cells) < 2:
+        return None
+    place = cells[1].replace(" Block ", " block ")
+    return cells[0], f"Critical incident, {place}", place, video
 
 
 def _sacramento(part: str) -> Item | None:
@@ -467,7 +483,7 @@ def _vimeo(fragment: str) -> str | None:
 
 
 _ROW = r"(?=<tr\b)"
-_LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
+_LISTS: dict[str, tuple[str, Callable[[str], Item | list[Item] | None]]] = {
     "maryland_ag": (_ROW, _maryland),
     "los_angeles": (_ROW, _los_angeles),
     "san_diego": (_ROW, _san_diego),
@@ -482,6 +498,7 @@ _LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
     "colorado_springs": (r"(?=<h[2-4]\b)", _colorado_springs),
     "minneapolis": (r"(?=<a\b)", _minneapolis),
     "sacramento": (r"(?=<a\b)", _sacramento),
+    "vancouver": (_ROW, _vancouver),
     "tempe": (r"(?=<a\b)", _tempe),
     "springfield": (r"(?=<h[1-6]\b[^>]*>(?:(?!</h\d).)*\d{4})", _springfield),
     "boulder": (r"(?=<h3\b)", _boulder),
@@ -498,8 +515,8 @@ def _embedded(page: str) -> str | None:
 # Lists whose items link to a page of their own. Each rule reads that page and
 # gives (what Upload.bodycam should say, its YouTube video).
 _DETAILS: dict[str, Callable[[str], tuple[bool | None, str | None]]] = {
-    # Some pages hold documents only.
-    "minneapolis": lambda page: (_worn(text_of(page), BODY.search), v) if (v := _embedded(page)) else (False, None),
+    # Some pages hold documents only. The others can hold a video from every officer.
+    "minneapolis": lambda page: (_worn(text_of(page), BODY.search) if _embedded(page) else False, None),
     "sacramento": lambda page: (_worn(text_of(page), BODY.search), None),
     "tempe": lambda page: (None, _embedded(page)),
     "glendale": lambda page: (None, _embedded(page)),
@@ -738,6 +755,198 @@ def orange_county(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
         yield _marker(name, link)
 
 
+# The list has pending cases as "October 16, 2026 - Bristol - Bristol Police
+# Department - Investigation by ...", completed ones by the title of the report.
+_PENDING = re.compile(r"([A-Z][a-z]+ \d{1,2}, 20\d\d) - (.+?) - (?:(.+?) - )?Investigation by\b")
+_NAME = r"[A-Z][a-z]+(?: (?!Police)[A-Z][a-z]+)*"
+_CT_TOWN = [re.compile(pattern) for pattern in (
+    rf"\bin (?:the Town of )?({_NAME})(?= on [A-Z])", r"\bat the ([A-Z][a-z]+)/", rf"\bin ({_NAME})(?=,|$| -)", rf"\bthe ({_NAME}) Police Department",
+)]
+_CT_AT = re.compile(rf", ({_NAME}),? (?:Connecticut|CT)\b|\bin ({_NAME})\b")  # "at 197 Gifford Lane, Bozrah, Connecticut"
+_CT_FORCE = re.compile(rf"\b((?!United |Connecticut ){_NAME}(?: and {_NAME})?) Police Departments?\b")
+_SHOTS = re.compile(r"\b(?:fired|shot|shoots?|gunfire|discharg\w+ (?:from )?(?:his|her|their|its|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\w+ rounds?|\w+ shots?)\b)")
+_ACCOUNT_STARTS = re.compile(
+    r"\bAccording to our preliminary investigation,|\bfollowing facts have been preliminarily determined:|\bBased (?:up)?on (?:my|our) preliminary investigation,"
+    r"|(?=\bThe Office of (?:the )?Inspector General(?: \(OIG\))?,? (?:is|are|together|has|was)\b)"
+)
+_ACCOUNT_ENDS = re.compile(r"\n\s*[A-Z][A-Z ]{8,}\n|M\.E\. CASE NUMBER|\bOur investigation (?:is ongoing|remains)|\bA copy of the OCME")
+_TO_VIEW = re.compile(r"\[[^\]]*(?:\bclick\b|\bWARNING\b|\bscreen ?shots?\b)[^\]]*\]|\bTo (?:view|see|watch|hear|listen)\b[^.]*?\bclick\s+here\b\.?", re.I)
+
+
+def _account(page: str) -> str:
+    """What happened, in the words of one of the inspector general's reports."""
+    text, note = html.unescape(re.sub(r"<[^>]+>", "", page)), 1
+    sheets = []
+    for sheet in text.split(PAGE_ENDS):
+        sheet = re.sub(r"^\s*(?:[A-Z][a-z]+ \d{1,2}, 20\d\d\s*\n\s*Page \d+|\d{1,3})\s*\n|\n\s*\d{1,3}\s*$", "\n", sheet)
+        # "Officer Magnano1" points to a line "1 Magnano is a white male" at the foot
+        # of the page. Some files have the numbers on lines of their own.
+        mark = (
+            r"(?:(?<=[A-Za-z][A-Za-z.,;:)\"\u2019\u201d])|(?<=[.,][\"\u201d])|(?<=\d{{4}}[.,])|(?<=\(\d\))){0}(?=[\s.,;]|$)"
+            r"|(?<=[A-Za-z)\u201d][.,;])\s+{0}\s+(?=[A-Za-z])|(?<=[A-Za-z])\s*\n\s*{0}\s*\n(?=[a-z])"
+        )
+        line = r"(?:^\s*|(?<=[.)\u201d]) ){}\s+(?=[A-Z\u201c\u00a7])"
+        for n in range(note, note + 4):
+            here = re.search(mark.format(n), sheet)
+            if feet := here and list(re.compile(line.format(n), re.M).finditer(sheet, here.end())):
+                sheet, notes = sheet[: feet[-1].start()], sheet[feet[-1].start() :]
+                while re.search(line.format(n), notes, re.M):
+                    sheet, n = re.sub(mark.format(n), lambda m: " " if m[0][0].isspace() else "", sheet, count=1), n + 1
+                note = n
+                break
+        sheets.append(sheet)
+    text = "\n".join(sheets)
+    heads = [m.end() for m in re.finditer(r"\bINTRODUCTION\b", text)][:2]  # The first is in the table of contents.
+    start = heads[-1] if heads else m.end() if (m := _ACCOUNT_STARTS.search(text)) else 0
+    text = _TO_VIEW.sub(" ", text[start:])
+    if end := _ACCOUNT_ENDS.search(text, 200):
+        text = text[: end.start()]
+    text = re.sub(r" (?=[,.;](?:\s|$))", "", " ".join(text.split()))
+    return text[:1].upper() + text[1:]
+
+
+def _use_of_force(account: str) -> str:
+    return "Officer-involved shooting" if _SHOTS.search(account) else "Use of deadly force"
+
+
+def _shortened(account: str) -> str:
+    """Up to the end of a sentence."""
+    if len(account) <= 2000:
+        return account
+    ends = [m.end() for m in re.finditer(r"(?<=[\w)][\w)])(?<!\b[A-Z][a-z])[.\u201d]+(?= [A-Z\u201c])", account[:2000])]
+    return account[: ends[-1] if ends else 2000] + " \u2026"
+
+
+def connecticut(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """Inspector General: a report on every case in which police used deadly
+    force or somebody died in custody. The recordings open from the reports,
+    which are PDFs. The oldest ones are web pages and are not read."""
+    page = get(url)
+    rows = re.findall(r"<p\b[^>]*>(.*?)</p>", page[max(0, page.find('id="mainContent"')) :], re.S)
+    failed, found = None, False
+    for row in rows:
+        words, link = text_of(row), next((urljoin(url, href) for href, _ in _links(row) if "/dcj/" in href), "")
+        name = f"ct-report:{_slug(link)}"
+        if name in known or not (".pdf" in link or "/press-releases/inspector-general/" in link):
+            continue
+        found, cover = True, ""
+        try:
+            if ".pdf" not in link:  # a page that has nothing but a link to the report
+                cover = link
+                link = next((h for h, _ in _links(get(cover)) if "/dcj/-/media/" in h and ".pdf" in h), "")
+            link = link.split("?")[0]
+            if link and f"link:{link}" not in known:
+                yield _connecticut_case(words, link, get(link), get)
+            if link and cover:
+                yield _marker(name, cover)
+        except FeedError as exc:
+            failed = exc  # tried again at the next check
+    if not found and not any(k.startswith("link:https://portal.ct.gov/") for k in known):
+        raise FeedError("portal.ct.gov: no reports found; the page layout may have changed")
+    if failed:
+        raise failed
+
+
+def _connecticut_case(words: str, link: str, report: str, get: Get) -> Upload:
+    pending, account = _PENDING.match(words), _account(report)
+    if pending:
+        town, force = pending[2], pending[3] or ""
+    else:
+        town, force = next((m[1] for pattern in _CT_TOWN if (m := pattern.search(words))), ""), words
+        if not town and (m := _CT_AT.search(account[:700])):
+            town = m[1] or m[2]
+    if forces := _CT_FORCE.findall(force):
+        force = f"{' and '.join(dict.fromkeys(forces))} police"
+    elif "State Police" in force:
+        force = "State Police"
+    elif "Marshals" in force:
+        force = "U.S. Marshals Service"
+    elif m := re.search(r"\bby the ([A-Z][\w ]+ (?:SWAT Team|Task Force))\b", force):
+        force = m[1]
+    elif "Correction" in (force or town):
+        force = "Department of Correction"
+    else:
+        force = ""
+    if re.search(r"\bcustody\b|\bCorrectional\b", words, re.I):
+        what = "In-custody death"
+    else:
+        what = _use_of_force(account)
+    today = datetime.now(timezone.utc)
+    incident = incident_date(words, "", today) or incident_date("", account, today)
+    made, named = re.search(r'<time datetime="([^"]+)"', report), re.match(r"(\d\d)(\d\d)(20\d\d)", _slug(link))
+    released = _when(f"{named[3]}-{named[1]}-{named[2]}") if named else None
+    released = released or (date.fromisoformat(made[1]) if made else None)
+    if released and incident and released < incident:
+        released = None
+    account = _shortened(account)
+    return Upload(
+        id=f"link:{link}",
+        title=f"{what}, {force}" if force else what,
+        description=f"Preliminary report: {account}" if pending else account,
+        url=link,
+        published=_midnight(released or incident or today.date()),
+        dated=released is not None,
+        incident=incident,
+        place=town if town and "Correction" not in f"{town} {force}" else None,
+        bodycam=_shows_body_camera(link, report, get),
+    )
+
+
+def _shows_body_camera(link: str, report: str, get: Get) -> bool | None:
+    """Whether one of a report's recordings is from a body camera, as the report
+    says or else the recording's name. None if a name cannot be read."""
+    recordings, remarks = on_page(link, report)[0], said_of(report)
+    if any(BODY.search(remarks.get(r.id, "")) for r in recordings):
+        return True
+    unread = False
+    for r in recordings:
+        try:
+            about = json.loads(get(f"https://www.youtube.com/oembed?format=json&url={r.url}")) if r.youtube_id else {}
+        except (FeedError, ValueError):
+            unread = True
+            continue
+        if camera(called(link, report, replace(r, label=about.get("title", ""))))[0] in ("body", "person"):
+            return True
+    return None if unread else False
+
+
+def delaware(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """Department of Justice: a report on every case in which police used deadly
+    force, with the recordings at its end. Those before 2019 are PDFs without any."""
+    rows = [(row, link) for row in re.findall(r"<tr\b.*?</tr>", get(url), re.S) for href, _ in _links(row) if "report-of-the-" in (link := urljoin(url, href))]
+    if not rows:
+        raise FeedError("attorneygeneral.delaware.gov: no reports found; the page layout may have changed")
+    failed = None
+    for row, link in rows:
+        cells = [text_of(c) for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
+        if f"dedoj:{_slug(link)}" in known or len(cells) < 5 or not (incident := _when(cells[3])):
+            continue
+        try:
+            report = get(link)
+        except FeedError as exc:
+            failed = exc  # tried again at the next check
+            continue
+        force = re.sub(r"^Delaware (?=State)| Department\b.*| Task Force$", "", cells[0])
+        facts = re.search(r"<h\d[^>]*>(?:\s|<[^>]+>)*Facts\b.*?</h\d>(.*?)(?=<h\d\b)", report, re.S)
+        # Footnotes, but not the "th" of "11th Street"
+        account = text_of(re.sub(r"<sup\b[^>]*>\s*(?:<[^>]+>\s*)*\W?\d+\W?\s*(?:<[^>]+>\s*)*</sup>|</?sup\b[^>]*>|\[(?:\d+|[ivx]+)\]", "", facts[1])) if facts else ""
+        released = re.search(r'"datePublished":"(\d{4}-\d\d-\d\d)', report)
+        town = re.fullmatch(rf"({_NAME}) Police", force)
+        yield Upload(
+            id=f"dedoj:{_slug(link)}",
+            title=f"{_use_of_force(account)}, {force if 'State' in force else force.replace(' Police', ' police')}",
+            description=_shortened(account),
+            url=link,
+            published=_midnight(date.fromisoformat(released[1]) if released else incident),
+            dated=released is not None,
+            incident=incident,
+            place=town[1] if town and not re.search(r"\b(?:County|State)$", town[1]) else None,
+            bodycam=any(camera(r.label)[0] == "body" for r in on_page(link, report)[0]),
+        )
+    if failed:
+        raise failed
+
+
 def nothing_else(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
     """For an agency whose releases are all in single_releases.json."""
     yield from ()
@@ -751,6 +960,8 @@ READERS = {
     "internet_archive": internet_archive,
     "san_francisco": san_francisco,
     "orange_county": orange_county,
+    "connecticut": connecticut,
+    "delaware": delaware,
     "single": nothing_else,
     **{name: _list_reader(name) for name in _LISTS},
 }
