@@ -203,6 +203,11 @@ class Store:
                 [(video_id, proof, stamp(when)) for video_id, proof in proofs.items()],
             )
 
+    def withdraw(self, video_id: str) -> None:
+        """Take back a proof that no longer counts as one. Its stills are looked at again."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM checks WHERE video_id = ?", (video_id,))
+
     def unchecked(self, now: datetime) -> list[dict]:
         """Releases to look at, newest first. YouTube can take days to make its
         stills, so a new release without proof is looked at daily for a week."""

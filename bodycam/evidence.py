@@ -79,11 +79,18 @@ _TALK = re.compile(
 )
 
 
-_PLAYED = re.compile(r"\b(?:contain|includ|show|play|portion)\w*|\bBWC \d", re.I)
+_PLAYED = re.compile(r"\b(?:contain|includ|show|play|portion)\w*", re.I)
+# "#bodycam" is there to be found by. Television crews' films carry it too.
+_HASHTAG = re.compile(r"#\w+")
+# Released with footage, which the text goes on to describe.
+_CALL = re.compile(r"\b9-?1-?1\s*(?:calls?|audio)\b", re.I)
 
 
 def in_words(title: str, description: str) -> str | None:
     """Proof in what the agency wrote."""
+    title, description = _HASHTAG.sub(" ", title), _HASHTAG.sub(" ", description)
+    if _CALL.search(title) and not says_so(title):
+        return None
     if _TALK.search(title):
         return "description" if any(_PLAYED.search(s) and says_so(s) for s in _SENTENCE.split(description)) else None
     if says_so(title):
@@ -134,7 +141,10 @@ _NO_LABEL = re.compile(
     r"(?:NOT|WITHOUT|NEVER|PROHIBITS)[A-Z]{0,30}(?:BODYWORN|BODYCAM|BWC)"
     r"|BODYWORNCAMERAS?(?:THATARE|SELFACTIV|ARE)"  # stock text on how the cameras work
     r"|(?:BODYWORN|BODYCAM|BWC)[A-Z]{0,40}(?:NOTACT|NOTREC|NOTEQU|WASNOT|WERENOT|DIDNOT|UNAVAIL|MALFUNC|POLICY|PROGRAM)"
+    r"|EQUIPPEDWITH[A-Z]{0,9}(?:BODYWORN|BODYCAM|BWC)"  # said, and written below the picture
 )
+# "Body Worn Cameras" on a slide is what the talk is about.
+_CAMERAS_ONLY = re.compile(r"^\W*(?:\w+(?:\s\w+)?'s\s+)?b[o0]dy[\s-]*w[o0]rn\s*cameras\b(?!.*(?:footage|video|clip|record))", re.I)
 
 
 def in_picture(frames: list[list[str]]) -> str | None:
@@ -145,7 +155,7 @@ def in_picture(frames: list[list[str]]) -> str | None:
     for frame in frames:
         if any(_UTILITY.search(_squash(line)) for line in frame) and any(map(_DATE.search, frame)):
             return "overlay"
-        text = _squash(" ".join(frame))
+        text = _squash(" ".join(line for line in frame if not _CAMERAS_ONLY.search(line)))
         if _LABEL.search(text) and not _NO_LABEL.search(text):
             return "caption"
     return None

@@ -202,6 +202,8 @@ def take_in(agencies: list[Agency], store: Store) -> None:
     now, found = datetime.now(timezone.utc), json.loads(FOUND.read_text())
     here = {row["id"] for row in store.all() if row["proof"] or not row["unsure"]}
     for agency in agencies:
+        for video in found["not_footage"].get(agency.id, "").split():  # Somebody looked.
+            store.drop(agency.id, f"yt:{video}")
         store.skip(agency.id, *({f"yt:{v}" for v in found["nothing"].get(agency.id, "").split()} - here))
         for video, facts in found["videos"].get(agency.id, {}).items():
             if f"yt:{video}" in here:
@@ -234,8 +236,9 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     for row in store.all():
         if row["part_of"]:
             continue
-        if row["agency_id"] == "denver-pd" and "Briefing Video" in row["title"]:
-            store.forget({row["id"]})  # Misread by an earlier version. The next poll lists it with its own title.
+        # Misread by an earlier version: folders without their own title, and a playlist taken for a video.
+        if row["agency_id"] == "denver-pd" and "Briefing Video" in row["title"] or row["youtube_id"] == "videoseries":
+            store.forget({row["id"]})
             continue
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
         said = facts.pop("description", "")
@@ -263,6 +266,8 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
                 store.learn(row["id"], recorded=when)
         if not row["unsure"] and (proof := in_words(row["title"], text)):
             proofs[row["id"]] = proof
+        elif row["proof"] in ("title", "description"):
+            store.withdraw(row["id"])  # The words are the same, but they no longer count as proof.
     store.record_checks(proofs, now)
 
 

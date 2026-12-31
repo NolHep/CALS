@@ -586,6 +586,19 @@ def test_written_proof(text, yes):
 def test_a_press_conference_is_not_footage():
     assert evidence.in_words("Press Conference: Body-Worn Camera Footage Release", "") is None
     assert evidence.in_words("Press Conference: Shooting", "The video includes body-worn camera footage.") == "description"
+    assert evidence.in_words("PRESS CONFERENCE: 35th and Elm", "Links to the body-worn footage can be found here. BWC 1 - OIS 35th and Elm BWC 1") is None
+
+
+def test_a_911_call_is_not_footage():
+    said = "Today the department is releasing body-worn camera footage of the incident."
+    assert evidence.in_words("9-1-1Call From August 14, 2022 Officer Involved Critical Incident", said) is None
+    assert evidence.in_words("Officer Involved Critical Incident", said) == "description"
+    assert evidence.in_words("Body Worn Camera and 911 Call", "") == "title"
+
+
+def test_a_hashtag_is_not_proof():
+    assert evidence.in_words("Traffic Tuesday Ep. 14 - Grandma Can Wait #trafficstop #bodycam", "#bwc") is None
+    assert evidence.in_words("Bodycam: Grandma Can Wait #trafficstop", "") == "title"
 
 
 @pytest.mark.parametrize("lines,proof", [
@@ -599,6 +612,9 @@ def test_a_press_conference_is_not_footage():
     (["2020/06/27 18:04:53 GMT-6", "LE5-010018"], "overlay"),
     (["04-04-2025 22:37:05", "O.UTILITY"], "overlay"),
     (["PUBLIC UTILITY COMMISSION", "04-04-2025"], None),
+    (["Metro Police Department's", "Body Worn Cameras Part 2"], None),  # a talk about them
+    (["Body Worn Cameras: footage of two officers"], "caption"),
+    (["the officers who responded were equipped with body worn"], None),  # subtitles
     (["The police use body-worn cameras that are designed to self-activate"], None),
     (["State law prohibits the release of body-worn camera video taken inside a home"], None),
     (["Press conference", "Chief of Police"], None),
@@ -718,7 +734,7 @@ def test_only_so_many_are_looked_into_at_once(store):
 
 def test_what_was_found_before_is_listed_but_is_not_news(store, tmp_path, monkeypatch):
     found, video = tmp_path / "found.json", "yt:" + "a" * 11
-    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {"x": f"{'b' * 11} {'c' * 11}"}, "videos": {"x": {"a" * 11: {
+    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {"x": f"{'b' * 11} {'c' * 11}"}, "not_footage": {}, "videos": {"x": {"a" * 11: {
         "title": "Suspect hides in a dumpster", "said": "On March 3, 2019, officers in the 1200 block of Main Street\u2026",
         "published": "2019-07-01T00:00:00+00:00", "length": 61, "proof": "overlay", "plays": "age",
     }}}}))
@@ -742,9 +758,20 @@ def test_what_was_found_before_is_listed_but_is_not_news(store, tmp_path, monkey
     assert store.description(video).endswith("found him.")
 
 
+def test_what_somebody_saw_is_no_footage_is_taken_out_for_good(store, tmp_path, monkeypatch):
+    found, video = tmp_path / "found.json", "yt:" + "a" * 11
+    store.add(video_row(video, "Bodycam: Halloween at the jail", "a" * 11))
+    store.record_checks({video: "title"}, NOW)
+    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "not_footage": {"x": "a" * 11}, "videos": {}}))
+    monkeypatch.setattr("bodycam.poller.FOUND", found)
+    take_in(HERE, store)
+    poll_agency(agency(), quiet_channel(), store)
+    assert video not in {v["id"] for v in store.all()} and video in store.known("x")
+
+
 def test_what_was_found_says_how_well_it_is_known(store, tmp_path, monkeypatch):
     found, facts = tmp_path / "found.json", {"title": "Critical Incident Video", "length": 61}
-    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "videos": {"x": {
+    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "not_footage": {}, "videos": {"x": {
         "a" * 11: facts | {"published": "2019-07-01T00:00:00Z"},  # Only the year is known.
         "b" * 11: facts | {"published": "2019-03-20T10:00:00Z", "by_month": 1, "proof": "overlay"},
         "c" * 11: facts | {"published": "2026-11-20T10:00:00Z", "dated": 1, "proof": "caption", "recorded": "2026-11-02T03:04:05"},
@@ -789,6 +816,17 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     store.learn(p, plays="yes", length=62)
     check_stored(HERE, store)
     assert [(v["plays"], v["length"]) for v in store.all() if v["id"] == p] == [("yes", 62)]
+
+
+def test_what_earlier_versions_took_for_proof_or_for_a_video_is_taken_back(store):
+    p, q = "yt:" + "p" * 11, "yt:" + "q" * 11
+    store.add(video_row(p, "Traffic Tuesday #trafficstop #bodycam", "p" * 11))
+    store.add(video_row(q, "Traffic stop", "q" * 11))
+    store.add(video_row("yt:videoseries", "Redacted BWC Video, 5000 block of Connecticut Avenue, NW", "videoseries"))
+    store.record_checks({p: "title", q: "overlay", "yt:videoseries": "title"}, NOW)
+    check_stored(HERE, store)
+    assert {v["id"]: v["proof"] for v in store.all()} == {p: "", q: "overlay"}
+    assert p in {r["id"] for r in store.unchecked(NOW)}  # Its stills may still prove it.
 
 
 @pytest.mark.parametrize("title", [
