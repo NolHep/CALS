@@ -17,6 +17,7 @@ from .catalog import SORTS, Incident, Place, Publisher, _plain, miles, player
 from .classify import TOPICS
 from .evidence import PROOFS
 from .recordings import KINDS
+from .sites import kept_by_hand
 from .story import tidy
 
 STATIC_DIR = Path(__file__).with_name("static")
@@ -379,7 +380,8 @@ def agency_lead(p: Publisher, place: Place | None) -> str:
 
     where = _link(place.path, place.name) if place else _link(f"/{p.state.lower()}", STATE_NAMES[p.state])
     sources = ", ".join(_link(home, called(home, kind)) for home, kind in homes.items())
-    return f"<h1>{escape(p.name)}</h1>\n<p>{where} \u00b7 {sources}</p>"
+    by_hand = '\n<p class="quiet">Its releases are added by hand, so a new one can be missing here.</p>' if set(homes.values()) == {"single"} else ""
+    return f"<h1>{escape(p.name)}</h1>\n<p>{where} \u00b7 {sources}</p>{by_hand}"
 
 
 def channel(p: Publisher) -> str:
@@ -406,6 +408,8 @@ def _screen(i: Incident, v: dict) -> str:
         # Vimeo says only to the visitor's browser whether a video plays here.
         there = _page_of(i, v)
         away = f'<p class="quiet">If it does not play here, {_link(there, f"watch it on {_host(there)}")}.</p>' if "vimeo.com" in source else ""
+        if source.endswith(".mp4"):
+            return f'<video class="player" src="{escape(source)}" title="{escape(v["title"])}" controls playsinline preload="metadata"></video>'
         return (
             f'<iframe class="player" src="{escape(source)}" title="{escape(v["title"])}" allow="fullscreen; picture-in-picture; encrypted-media"'
             f' allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>{away}'
@@ -470,6 +474,11 @@ def _rest(i: Incident) -> str:
     return f'<p class="quiet">Not every recording is listed here. The rest are in the agency\'s {links} on YouTube.</p>' if cut else ""
 
 
+def _by_hand(i: Incident, v: dict) -> bool:
+    """Whether the release was listed by hand, so that its words are not the agency's."""
+    return v["id"] in kept_by_hand() or any(p["id"] in kept_by_hand() for p in i.papers if p["id"] == v["part_of"])
+
+
 def _facts(i: Incident, v: dict) -> str:
     # The place and the days stand above the video already.
     facts = []
@@ -494,14 +503,16 @@ def _facts(i: Incident, v: dict) -> str:
     facts.append(("Views", f'<span id="views">{v["views"]:,}</span> here{watched}'))
     if i.papers:
         facts.append(("Release page", "<br>".join(_link(p["url"], p["title"]) for p in i.papers)))
-    if not v.get("recording") or v["title"] not in [p["title"] for p in i.papers]:
+    if _by_hand(i, v):
+        facts.append(("Source", _link(_page_of(i, v), _host(_page_of(i, v)))))
+    elif not v.get("recording") or v["title"] not in [p["title"] for p in i.papers]:
         facts.append(("Agency's title", _link(_page_of(i, v), v["title"])))
     return "<dl>\n" + "\n".join(f"<dt>{k}</dt><dd>{x}</dd>" for k, x in facts) + "\n</dl>"
 
 
 def watch(i: Incident, v: dict, head: Head, more: list[tuple[str, str, list[Incident]]]) -> str:
-    about = tidy(v["description"]) or next((tidy(x["description"]) for x in [*i.papers, *i.videos] if x["description"].strip()), "")
-    said = f'<h2>What the agency wrote</h2>\n<p class="said">{escape(about)}</p>' if about else ""
+    about, whose = next(((text, x) for x in [v, *i.papers, *i.videos] if (text := tidy(x["description"]))), ("", v))
+    said = f'<h2>{"About this release" if _by_hand(i, whose) else "What the agency wrote"}</h2>\n<p class="said">{escape(about)}</p>' if about else ""
     others = "\n".join(f"<h2>{_link(href, title)}</h2>\n{rows(some, here=i.where if href == i.place_path else '')}" for title, href, some in more if some)
     follow = i.place_path[1:]
     return _page(
@@ -587,7 +598,7 @@ def about(head: Head, numbers: dict) -> str:
         f"""<main class="text">
 <h1>About</h1>
 <p>Police departments, sheriffs, prosecutors and oversight offices put a good deal of body camera footage online themselves. It is spread over hundreds of channels and web pages. This site finds it, puts every video of one incident together and shows where it happened.</p>
-<p>Nobody has to file a records request to see any of it. Channels that cut, narrate or compile other people's footage are not used. The <a href="/sources">{numbers['sources']:,} sources</a> are channels and pages run by the agencies, checked every hour, copies of them at the Internet Archive, checked daily, and a few pages that put out footage once.</p>
+<p>Nobody has to file a records request to see any of it. Channels that cut, narrate or compile other people's footage are not used. The <a href="/sources">{numbers['sources']:,} sources</a> are channels and pages run by the agencies, checked every hour, copies of them at the Internet Archive, checked daily, and {numbers['by_hand']} pages that are looked through by hand, because they rarely put out footage or do not let a program read them.</p>
 <p>Many agencies never mention the camera in a title. So every new video on their channels is looked into, and one that shows a body camera's stamp is listed even if its title says only "Burglary arrest".</p>
 
 <h2>What "confirmed" means</h2>
@@ -631,12 +642,12 @@ def about(head: Head, numbers: dict) -> str:
     )
 
 
-READ_FROM = {"youtube": "YouTube", "internet_archive": "Internet Archive"}
+READ_FROM = {"youtube": "YouTube", "internet_archive": "Internet Archive", "single": "Website, by hand"}
 
 
 def sources(agencies: list[dict], head: Head) -> str:
     def row(a: dict) -> str:
-        checked = "Failed" if a["error"] else _day(a["checked_at"]) if a["checked_at"] else "Not yet"
+        checked = "Failed" if a["error"] else "" if a["kind"] == "single" else _day(a["checked_at"]) if a["checked_at"] else "Not yet"
         problem = f'<br><span class="quiet">{escape(a["error"])}</span>' if a["error"] else ""
         return (
             f'<tr><td class="main">{_link(a["path"], a["name"])}{problem}</td><td>{READ_FROM.get(a["kind"], "Website")}</td>'

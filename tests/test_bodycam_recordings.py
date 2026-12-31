@@ -13,9 +13,9 @@ from bodycam.app import create_app
 from bodycam.catalog import Catalog, key_of
 from bodycam.feeds import Fetcher, videos_in
 from bodycam.models import FeedError
-from bodycam.poller import attach, check_stored, read_pages
+from bodycam.poller import attach, check_stored, read_pages, take_in
 from bodycam.recordings import at, camera, on_page, readable
-from bodycam.registry import Agency
+from bodycam.registry import Agency, load
 from bodycam.store import Store, stamp
 
 NOW = datetime.now(timezone.utc)
@@ -46,9 +46,16 @@ SACRAMENTO = """
 <iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe>
 <iframe src="https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLwrong"></iframe>
 """
+SF = "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-may-19-officer-involved"
+TOWN_HALL = """<a href="https://vimeo.com/1">Before the page itself</a><main><p>To view the raw video, click <a href="https://vimeo.com/714373070 ">here</a>.</p>
+<p><a href="https://www.youtube.com/watch?v=qR3Pezr1gyc">Watch the town hall</a>, <a href="https://vimeo.com/714373070">again</a></p><iframe src="https://player.vimeo.com/video/714373071"></iframe></main>"""
+OLD_TOWN_HALL = """<main><p><a href="https://vimeo.com/246339603">Surveillance Video</a> <a href="https://vimeo.com/246324533">Body Worn Camera Video</a>
+<a href="https://vimeo.com/483297036">Town Hall Meeting</a> <a href="https://vimeo.com/413384920/5bdffd2228">Video presentation</a></p></main>"""
 
 
 @pytest.mark.parametrize("url,page,ids,labels", [
+    (SF, TOWN_HALL, ["vimeo:714373070", "yt:qR3Pezr1gyc", "vimeo:714373071"], ["Raw video", "Town hall", "Raw video"]),
+    (SF, OLD_TOWN_HALL, ["vimeo:246339603", "vimeo:246324533", "vimeo:483297036", "vimeo:413384920"], ["Surveillance Video", "Body Worn Camera Video", "Town hall", "Briefing"]),
     (COPA, CHICAGO, ["vimeo:465082977", "vimeo:465083616"], ["BWC 1 | Shooting officer 1 | Captures OIS", "3rd Party 2 | Bystander video"]),
     ("https://ag.ny.gov/osi/footage/win-rozario", NEW_YORK, ["vimeo:938791835", "vimeo:938791999"], ["Officer Cianfrocco", "Officer Alongi"]),
     ("https://www.judicialwatch.org/january6bodycam/", JUDICIAL_WATCH, ["vimeo:1206539980"], ["20210106-RIOTOUS_ACTS-US_CAPITOL_COMPLEX-2 (10)"]),
@@ -203,6 +210,8 @@ def test_a_recording_has_the_place_and_day_of_its_page(store):
     ([""], "page", ["page"]),  # nothing but one video without a name
     ([""], "", [""]),
     (["", "Interview"], "page", ["", ""]),
+    (["Raw video", "Town hall", "911 Call 1"], "page", ["page", "page", ""]),  # what the page says of its briefing
+    (["Raw video", "BWC 1"], "https://news.example/a", ["https://news.example/a", "title"]),  # and a report that describes it
 ])
 def test_what_proves_a_recording(tmp_path, labels, said, found):
     s = Store(str(tmp_path / "p.sqlite3"))
@@ -371,6 +380,36 @@ def test_names_that_repeat_are_numbered(store):
 def test_an_incident_opens_with_the_closest_camera(store):
     attach(store, paper(store), [recording(1, "POD 1 | Captures OIS"), recording(2, "BWC 1 | Arrives after OIS"), recording(3, "BWC 2 | Shooting officer | Captures OIS")], NOW)
     assert Catalog(AGENCIES, store).by_id["copa:1"] == key_of("vimeo:1000003")
+
+
+def test_an_incident_does_not_open_with_talk(store):
+    attach(store, paper(store), [at("https://youtu.be/aaaaaaaaaaa", "Town hall"), recording(1, "Raw video")], NOW)
+    store.record_checks({"yt:aaaaaaaaaaa": "page", "vimeo:1000001": "page"}, NOW)
+    assert Catalog(AGENCIES, store).by_id["copa:1"] == key_of("vimeo:1000001")
+
+
+ARCHES = "https://www.nps.gov/arch/learn/news/nps-releases-2021-body-cam-footage.htm"
+
+
+def test_a_release_kept_by_hand_is_complete_from_the_start(tmp_path):
+    s, agencies = Store(str(tmp_path / "hand.sqlite3")), [a for a in load() if a.id in ("nps-arches", "san-francisco-pd")]
+    take_in(agencies, s)
+    check_stored(agencies, s)
+    rows = {r["id"]: r for r in s.all()}
+    videos = [r for r in rows.values() if r["part_of"] == f"link:{ARCHES}"]
+    # Its title and labels are ours, so they prove nothing. Its source does.
+    assert len(videos) == 6 and {r["proof"] for r in (*videos, rows[f"link:{ARCHES}"])} == {"page"}
+    assert any((r["proof"] or "").startswith("https://missionlocal.org/") for r in rows.values())  # described in a report
+    take_in(agencies, s)
+    check_stored(agencies, s)
+    assert {i: r["proof"] for i, r in rows.items()} == {r["id"]: r["proof"] for r in s.all()}
+
+    site = TestClient(create_app(agencies, s, poll_minutes=0, site=SITE), follow_redirects=False)
+    page = watch(site, key_of(f"link:{ARCHES}")).text
+    assert re.search(r'<video class="player" src="https://www\.nps\.gov/[^"]+\.mp4" title="[^"]+" controls playsinline preload="metadata"></video>', page)
+    assert "added by hand" in site.get("/agency/national-park-service-ut").text and "added by hand" not in site.get("/agency/san-francisco-police-department-ca").text
+    assert f'<dt>Source</dt><dd><a href="{ARCHES}">nps.gov</a></dd>' in page and "Agency\u2019s title" not in page and "What the agency wrote" not in page
+    s.close()
 
 
 def test_a_stamp_in_the_picture_shows_what_an_unnamed_recording_is(store):

@@ -405,6 +405,11 @@ def test_birth_dates_are_not_repeated(text, left):
     assert tidy(text) == left
 
 
+@pytest.mark.parametrize("text", ["Description", ".", "via YouTube Capture", "Uploaded via YouTube Capture.", " \n- ", "Test"])
+def test_a_text_that_nobody_wrote_is_left_out(text):
+    assert tidy(text) == "" and tidy(f"{text} shows the arrest") != ""
+
+
 def test_kinds_come_from_the_title_first():
     assert topics("Foot chase ends in arrest", "A shooting was reported") == ("pursuit",)
     assert topics("Media release", "Officers responded to a burglary") == ("theft",)

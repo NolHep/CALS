@@ -64,6 +64,8 @@ def player(v: dict) -> str | None:
     # The Internet Archive plays its copy whatever became of the original.
     if m := re.match(r"https://archive\.org/details/([\w.-]+)$", v["url"]):
         return f"https://archive.org/embed/{m[1]}"
+    if v["url"].endswith(".mp4"):  # a file on the agency's own site
+        return v["url"]
     return None
 
 
@@ -218,9 +220,9 @@ _SAW = [re.compile(words, re.I) for words in (
 def _best(v: dict) -> tuple:
     """Open with proven body camera video that plays here, then with the camera
     that was closest, then with what most people watched. A press conference
-    is mostly talk, so it comes last."""
+    or a town hall is mostly talk, so it comes last."""
     saw = next((n for n, words in enumerate(_SAW) if words.search(v["label"])), len(_SAW)) if v.get("recording") else 0
-    return (not v["proof"], player(v) is None, "in Spanish" in v["label"], v["label"].startswith("Press conference"), saw, -(v["watched"] or 0), v["order"])
+    return (not v["proof"], player(v) is None, "in Spanish" in v["label"], v["label"].startswith(("Press conference", "Town hall")), saw, -(v["watched"] or 0), v["order"])
 
 
 def _told_apart(names: list[str]) -> list[str]:

@@ -401,5 +401,999 @@
       "released": "2024-07-25",
       "url": "https://www.grassley.senate.gov/news/news-releases/grassley-releases-additional-bodycam-footage-from-moments-after-trump-assassination-attempt"
     }
+  ],
+  "nj-ag": [
+    {
+      "title": "Officer-involved shooting of Shaun Murphy in Millville",
+      "incident": "2026-08-06",
+      "released": "2026-12-21",
+      "description": "Video from police body cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-police-body-worn-camera-footage-from-ongoing-investigation-of-fatal-police-involved-shooting-in-millville-n-j/"
+    },
+    {
+      "title": "Death of Donald Gardner during a police encounter in Atlantic City",
+      "incident": "2026-06-02",
+      "released": "2026-10-14",
+      "description": "Video from police body cameras, and police radio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-radio-transmissions-and-police-body-worn-camera-footage-from-ongoing-investigation-of-civilian-death-during-june-2-2026-police-encounter-in-atlantic-city/"
+    },
+    {
+      "title": "Officer-involved shooting of Susanne Clarke in Lacey",
+      "incident": "2026-03-16",
+      "released": "2026-07-14",
+      "description": "Video from four officers' body cameras, and police radio.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-footage-and-radio-recordings-from-march-16-2026-fatal-police-shooting-in-lacey-n-j/"
+    },
+    {
+      "title": "Death of Steven Fitzpatrick after a police encounter in Hunterdon County",
+      "incident": "2026-03-10",
+      "released": "2026-10-16",
+      "place": "Franklin Township",
+      "description": "Video from police body cameras, a 911 call and police radio.",
+      "url": "https://www.njoag.gov/update-911-call-radio-transmissions-and-police-body-worn-camera-footage-released-from-ongoing-investigation-into-death-following-march-10-2026-police-encounter-in-franklin-hunterdon-county/"
+    },
+    {
+      "title": "Officer-involved shooting of Wali Bey in Newark",
+      "incident": "2026-01-19",
+      "released": "2026-03-12",
+      "description": "Video from five body cameras, and police radio.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-footage-and-radio-recordings-from-january-19-2026-fatal-police-shooting-in-newark-n-j/"
+    },
+    {
+      "title": "Officer-involved shooting of Jordan Barnes in Piscataway",
+      "incident": "2026-01-05",
+      "released": "2026-03-04",
+      "description": "Video from five body cameras, 911 calls and police radio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-911-calls-radio-transmissions-and-video-footage-from-ongoing-investigation-of-january-5-2026-fatal-police-involved-shooting-in-piscataway/"
+    },
+    {
+      "title": "Officer-involved shooting of Teshawn Rogers in Jersey City",
+      "incident": "2025-10-21",
+      "released": "2026-02-06",
+      "description": "Video from police body cameras, and audio.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-the-identity-of-the-decedent-and-officer-involved-along-with-the-audio-and-video-footage-from-investigation-of-fatal-police-involved-shooting-in-jers/"
+    },
+    {
+      "title": "Fatal crash with a police car in North Bergen",
+      "incident": "2025-09-28",
+      "released": "2026-01-13",
+      "description": "Video and police radio. The announcement does not say which cameras recorded it.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-and-radio-communications-from-september-28-2025-fatal-crash-in-north-bergen-n-j/",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Steven B. Sanchez in Jersey City",
+      "incident": "2025-09-05",
+      "released": "2026-04-01",
+      "description": "Video from body cameras and surveillance cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-from-ongoing-investigation-of-fatal-police-involved-shooting-in-jersey-city/"
+    },
+    {
+      "title": "Officer-involved shooting of Deborah Terrell in New Brunswick",
+      "incident": "2025-08-08",
+      "released": "2025-09-03",
+      "description": "Video from police body cameras, and 911 calls.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-911-calls-from-ongoing-investigation-of-august-8-2025-fatal-police-involved-shooting-in-new-brunswick/"
+    },
+    {
+      "title": "Officer-involved shooting in West Berlin",
+      "incident": "2025-07-29",
+      "released": "2026-04-13",
+      "description": "Video from one body camera and from surveillance cameras.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-footage-from-july-29-2025-fatal-police-involved-shooting-in-west-berlin-n-j/"
+    },
+    {
+      "title": "Officer-involved shooting of Aamir Allen in Woodbridge",
+      "incident": "2025-05-29",
+      "released": "2026-04-06",
+      "description": "Video from body and dash cameras, and three 911 calls, released when a police sergeant was indicted.",
+      "url": "https://www.njoag.gov/state-grand-jury-indicts-woodbridge-police-sergeant-in-connection-with-may-2025-fatal-police-involved-shooting-in-woodbridge-township-n-j/"
+    },
+    {
+      "title": "Death of Brandon Lee Ortega during a foot chase in Guttenberg",
+      "incident": "2024-11-12",
+      "released": "2026-03-25",
+      "description": "Video from body cameras and surveillance cameras, released after a grand jury had looked into the case.",
+      "url": "https://www.njoag.gov/state-grand-jury-declines-to-criminally-charge-guttenberg-police-officer-in-connection-with-incident-in-guttenberg-n-j-on-november-12-2024/"
+    },
+    {
+      "title": "Officer-involved shooting in Haddon Township",
+      "incident": "2024-11-03",
+      "released": "2025-09-26",
+      "description": "Video from police body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-and-911-call-from-ongoing-investigation-of-fatal-police-involved-shooting-in-haddon-township/"
+    },
+    {
+      "title": "Officer-involved shooting of Marvin Taylor in Pemberton",
+      "incident": "2024-10-19",
+      "description": "Video from two body cameras, and 911 calls.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-911-calls-from-ongoing-investigation-of-pemberton-fatal-police-involved-shooting/"
+    },
+    {
+      "title": "Officer-involved shooting of a driver in Newark",
+      "incident": "2024-08-12",
+      "description": "Video from police body cameras. The driver survived.",
+      "url": "https://www.njoag.gov/ags-office-releases-body-worn-camera-footage-from-investigation-into-august-12-2024-non-fatal-police-involved-shooting-in-newark-n-j/"
+    },
+    {
+      "title": "Officer-involved shooting of Victoria Lee in Fort Lee",
+      "incident": "2024-07-28",
+      "released": "2024-08-16",
+      "description": "Video from four body cameras and a Taser camera, and two 911 calls.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-body-worn-camera-footage-from-investigation-into-july-28-2024-fatal-police-involved-shooting-in-fort-lee-n-j/"
+    },
+    {
+      "title": "Death of Omar Williams in East Orange after a police pursuit",
+      "incident": "2024-07-23",
+      "released": "2026-01-23",
+      "description": "Video from body cameras, dash cameras and others.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-names-and-video-from-a-death-in-east-orange-during-an-encounter-with-bloomfield-police-on-july-23-2024/"
+    },
+    {
+      "title": "Officer-involved shooting of Karl Gregory in Woodbridge",
+      "incident": "2024-06-13",
+      "description": "Video from three body cameras.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-from-a-fatal-police-involved-shooting-in-woodbridge-n-j-in-june-2024/"
+    },
+    {
+      "title": "Officer-involved shooting of Willem Roman in Keansburg",
+      "incident": "2024-05-27",
+      "description": "Video from two body cameras, released after a grand jury had looked into the case.",
+      "url": "https://www.njoag.gov/state-grand-jury-declines-to-criminally-charge-keansburg-officer-in-connection-with-fatal-police-involved-shooting-on-may-27-2024/"
+    },
+    {
+      "title": "Death of Robert Gotts during a police encounter in Brick",
+      "incident": "2024-05-09",
+      "released": "2025-09-10",
+      "description": "Video from police body cameras, released after a grand jury had looked into the case.",
+      "url": "https://www.njoag.gov/state-grand-jury-declines-to-criminally-charge-officers-in-connection-with-death-in-brick-township-on-may-9-2024/"
+    },
+    {
+      "title": "Death of John Cassidy after a police encounter in Toms River",
+      "incident": "2024-04-19",
+      "released": "2024-11-26",
+      "description": "Video from police body cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-identifies-decedent-and-police-officers-releases-videos-in-regard-to-april-19-2024-civilian-death-following-police-encounter-in-toms-river/"
+    },
+    {
+      "title": "Officer-involved shooting of Vincent Correa in Hamilton Township",
+      "incident": "2024-03-08",
+      "released": "2024-07-25",
+      "description": "Video from two body cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-from-ongoing-investigation-of-fatal-police-involved-shooting-in-hamilton-township/"
+    },
+    {
+      "title": "Death of Armond Anthony Avitable IV after an encounter with State Police in Knowlton",
+      "incident": "2024-02-12",
+      "description": "Video from body cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-from-ongoing-investigation-of-a-death-following-an-encounter-with-new-jersey-state-troopers-in-knowlton-n-j/"
+    },
+    {
+      "title": "Officer-involved shooting of Shamar Leggette in South Brunswick",
+      "incident": "2024-01-24",
+      "released": "2024-07-12",
+      "description": "Video from body cameras and surveillance cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-related-to-south-brunswick-fatal-officer-involved-shooting/"
+    },
+    {
+      "title": "Officer-involved shooting of Kevin Harlfinger on the Garden State Parkway in Woodbridge",
+      "incident": "2023-12-28",
+      "released": "2024-02-15",
+      "place": "Garden State Parkway",
+      "description": "Video from body and dash cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-from-ongoing-investigation-of-december-28-2023-fatal-police-involved-shooting-on-the-parkway-in-woodbridge-n-j/"
+    },
+    {
+      "title": "Officer-involved shooting of Shannon Rose in Manchester Township",
+      "incident": "2023-12-05",
+      "released": "2024-07-10",
+      "description": "Video from police body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-audio-of-911-call-related-to-fatal-police-involved-shooting-on-december-5-2023-in-manchester/"
+    },
+    {
+      "title": "Fatal crash with a police car in Atco",
+      "incident": "2023-11-23",
+      "description": "Video from police body cameras, and police radio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-body-worn-camera-footage-radio-transmissions-from-investigation-into-fatal-police-involved-crash-in-atco-n-j-on-november-23-2023/"
+    },
+    {
+      "title": "Officer-involved shooting of Andrew Washington in Jersey City",
+      "incident": "2023-08-27",
+      "released": "2023-09-22",
+      "description": "Video from police body cameras, a phone call and police radio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-phone-call-radio-transmissions-and-video-footage-related-to-fatal-police-involved-shooting-in-jersey-city/"
+    },
+    {
+      "title": "Fatal crash with a police car in Long Branch",
+      "incident": "2023-08-14",
+      "description": "Video from body and dash cameras, and audio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-identities-of-decedent-and-long-branch-police-officer-along-with-audio-and-video-related-to-fatal-crash-on-august-14-2023/"
+    },
+    {
+      "title": "Officer-involved shooting of Estiben Alegria-Hurtado in Elizabeth",
+      "incident": "2023-07-29",
+      "description": "Video from police body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-9-1-1-call-video-footage-related-to-fatal-police-involved-shooting-in-elizabeth/"
+    },
+    {
+      "title": "Death in custody at the State Police station in Bridgeton",
+      "incident": "2023-07-09",
+      "description": "Video from body and car cameras, a 911 call and police radio.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-radio-communications-911-call-from-ongoing-investigation-of-death-in-custody-at-njsp-bridgeton-station/"
+    },
+    {
+      "title": "Officer-involved shooting of Everett Rand in Newark",
+      "incident": "2023-05-03",
+      "description": "Video from four body cameras.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-body-worn-camera-footage-related-to-fatal-police-involved-shooting-that-occurred-may-3-2023-in-newark/"
+    },
+    {
+      "title": "Officer-involved shooting of Luke Mendez in Laurence Harbor",
+      "incident": "2023-04-24",
+      "released": "2023-07-11",
+      "description": "Video from police body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-9-1-1-call-related-to-fatal-police-involved-shooting-in-laurence-harbor/"
+    },
+    {
+      "title": "Fatal motorcycle crash during a police pursuit in Pemberton",
+      "incident": "2023-04-20",
+      "description": "Video from body and dash cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-identities-of-officer-and-decedent-along-with-911-call-and-video-footage-related-to-fatal-motorcycle-crash-during-pemberton-police-pursuit/"
+    },
+    {
+      "title": "Officer-involved shooting of Najee Seabrooks in Paterson",
+      "incident": "2023-03-03",
+      "released": "2023-03-16",
+      "description": "Video from police body cameras, and 911 calls.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-calls-and-video-footage-related-to-fatal-police-involved-shooting-in-paterson-on-march-3-2023/"
+    },
+    {
+      "title": "Officer-involved shooting of Mohamed Bounaouar in Fort Lee",
+      "incident": "2023-02-04",
+      "released": "2024-01-12",
+      "description": "Video from body cameras and a Taser camera, and 911 calls.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-911-calls-and-video-footage-related-to-fatal-police-involved-shooting-in-fort-lee-on-february-4-2023/"
+    },
+    {
+      "title": "Officer-involved shooting of Daniel Nevius Sr. in Deptford",
+      "incident": "2023-01-22",
+      "released": "2023-04-28",
+      "description": "Video from two body cameras and from surveillance cameras.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-related-to-fatality-that-occurred-during-police-encounter-in-deptford/"
+    },
+    {
+      "title": "Death of Raul L. DeJesus after a foot pursuit in Newark",
+      "incident": "2023-01-05",
+      "released": "2023-02-28",
+      "description": "Video from body cameras and surveillance cameras.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-footage-from-death-of-man-who-collapsed-while-being-pursued-on-foot-by-newark-police/"
+    },
+    {
+      "title": "Officer-involved shooting of James Allandale at a motel in Pine Brook",
+      "incident": "2022-12-31",
+      "released": "2023-02-09",
+      "description": "Video from police body cameras.",
+      "url": "https://www.njoag.gov/update-attorney-generals-office-releases-video-footage-from-fatal-police-involved-shooting-at-pine-brook-motel-on-new-years-eve/"
+    },
+    {
+      "title": "Fatal crash with a Port Authority police car in Fort Lee",
+      "released": "2023-02-01",
+      "description": "Video. The announcement does not say which cameras recorded it.",
+      "url": "https://www.njoag.gov/update-ags-office-releases-video-footage-related-to-fatality-that-occurred-during-police-encounter-in-fort-lee/",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Bernard Placide in Englewood",
+      "incident": "2022-09-03",
+      "description": "Video from three body cameras and a Taser camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-officer-involved-shooting-in-englewood-on-september-3-2022/"
+    },
+    {
+      "title": "Fatal crash after an attempted traffic stop in Neptune",
+      "incident": "2022-06-05",
+      "description": "Video from body, car and surveillance cameras.",
+      "url": "https://www.njoag.gov/attorney-generals-office-releases-additional-information-video-and-other-media-related-to-fatal-officer-involved-crash-in-neptune-on-june-5-2022/"
+    },
+    {
+      "title": "Officer-involved shooting of Kevin Colindres in West New York",
+      "incident": "2022-06-03",
+      "released": "2022-09-06",
+      "description": "Video from four body cameras and four surveillance cameras.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-officer-involved-shooting-in-west-new-york-on-june-3-2022/"
+    },
+    {
+      "title": "Officer-involved shooting in a hostage situation in Jersey City",
+      "incident": "2022-05-24",
+      "description": "Video from police body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-and-911-call-related-to-fatal-officer-involved-shooting-in-jersey-city-on-may-24-2022/"
+    },
+    {
+      "title": "Officer-involved shooting of Merrill Rambarose in Edison",
+      "incident": "2022-04-12",
+      "description": "Video from three body cameras.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-officer-involved-shooting-in-edison-on-april-12-2022/"
+    },
+    {
+      "title": "Officer-involved shooting of Atiba Lewis in Plainsboro",
+      "incident": "2022-02-16",
+      "description": "Video from four body cameras, two car cameras and two Taser cameras.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-police-involved-shooting-in-plainsboro-on-february-16-2022/"
+    },
+    {
+      "title": "Officer-involved shooting of Joshua Mathis in Hillsborough",
+      "incident": "2022-01-09",
+      "description": "Video from four body cameras and a Taser camera, 911 calls and police radio.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-calls-video-footage-and-radio-communications-related-to-fatal-police-involved-shooting-in-hillsborough-on-january-9-2022/"
+    },
+    {
+      "title": "Officer-involved shooting of Daniel Ackley in Millville",
+      "incident": "2022-01-04",
+      "description": "Video from two body cameras, 911 calls and police radio.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-calls-body-worn-camera-footage-and-police-radio-transmissions-related-to-fatal-police-involved-shooting-in-millville-on-january-4/"
+    },
+    {
+      "title": "Officer-involved shooting of Thelonious McKnight in Paterson",
+      "incident": "2021-12-29",
+      "description": "Video from one body camera and others, 911 calls and police radio.",
+      "url": "https://www.njoag.gov/ags-office-releases-videos-911-calls-and-radio-transmissions-related-to-fatal-police-involved-shooting-in-paterson-on-december-29-2021/"
+    },
+    {
+      "title": "Officer-involved shooting of Joshua Gonzalez in Vineland",
+      "incident": "2021-12-18",
+      "description": "Video from four body cameras, and 911 calls.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-calls-and-video-footage-related-to-fatal-police-involved-shooting-in-vineland-on-december-18-2021/"
+    },
+    {
+      "title": "Officer-involved shooting in Knowlton Township",
+      "incident": "2021-11-07",
+      "description": "Video from two body cameras and two car cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-call-and-video-footage-related-to-fatal-police-involved-shooting-in-knowlton-township-on-november-7/"
+    },
+    {
+      "title": "Officer-involved shooting of Mark D. Walker II in Long Branch",
+      "incident": "2021-11-06",
+      "description": "Video from two body cameras, a car camera and a home's camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-police-involved-shooting-in-long-branch-on-november-6/"
+    },
+    {
+      "title": "Death of Jose Gonzalez in Paterson",
+      "incident": "2021-10-02",
+      "released": "2021-11-17",
+      "description": "Video from one body camera, 911 calls and police radio.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-calls-radio-communications-and-video-from-body-worn-camera-related-to-death-of-man-in-paterson-on-october-2/"
+    },
+    {
+      "title": "Officer-involved shooting of Charles Sharp III in Mantua",
+      "incident": "2021-09-14",
+      "released": "2021-10-06",
+      "description": "Video from a body camera, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-call-and-video-from-body-worn-camera-related-to-fatal-police-involved-shooting-in-mantua-on-september-14/"
+    },
+    {
+      "title": "Officer-involved shooting of Gulia Dale III in Newton",
+      "incident": "2021-07-04",
+      "released": "2021-08-02",
+      "description": "Video from two body cameras and three car cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-911-call-and-identity-of-decedent-and-officers-in-investigation-of-fatal-police-involved-shooting-in-newton-n-j/"
+    },
+    {
+      "title": "Death of Zandra Baez, struck by a police car in Camden",
+      "incident": "2021-06-09",
+      "released": "2021-07-08",
+      "description": "Video from a body camera and a security camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-related-to-fatal-accident-in-which-police-vehicle-struck-pedestrian-in-camden/"
+    },
+    {
+      "title": "Officer-involved shooting in Bayonne",
+      "incident": "2021-06-07",
+      "description": "Video from three body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-and-911-call-related-to-fatal-police-involved-shooting-in-bayonne/"
+    },
+    {
+      "title": "Fatal crash after an attempted traffic stop in Camden",
+      "incident": "2021-02-06",
+      "description": "Video from seven body cameras and a street camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-from-body-worn-cameras-and-street-camera-related-to-fatal-accident-following-attempted-motor-vehicle-stop-in-camden/"
+    },
+    {
+      "title": "Fatal crash of Keron Roundtree after an attempted traffic stop in Bordentown Township",
+      "incident": "2020-10-27",
+      "description": "Video from a body camera and a car camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-video-footage-of-motor-vehicle-accident-that-fatally-injured-driver-who-fled-attempted-traffic-stop-in-bordentown-township/"
+    },
+    {
+      "title": "Death of Richard Belline following an arrest in Voorhees",
+      "incident": "2020-09-06",
+      "description": "Video from four body cameras, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-call-and-video-recordings-from-body-worn-cameras-in-connection-with-death-following-arrest-in-voorhees-on-september-6/"
+    },
+    {
+      "title": "Officer-involved shooting of Hasani Best in Asbury Park",
+      "incident": "2020-08-21",
+      "released": "2020-09-22",
+      "description": "Video from body cameras and a Taser camera, and a 911 call.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-recording-video-recordings-from-police-body-worn-cameras-taser-camera-in-fatal-police-shooting-in-asbury-park-on-aug-21st/"
+    },
+    {
+      "title": "Officer-involved shooting of Amir Johnson in Ventnor City",
+      "incident": "2020-08-06",
+      "released": "2020-09-25",
+      "description": "Video from three body cameras, and 911 calls.",
+      "url": "https://www.njoag.gov/ags-office-releases-911-audio-recording-and-video-recordings-from-police-body-worn-cameras-in-fatal-police-shooting-in-ventnor-on-august-6th/"
+    },
+    {
+      "title": "Death of Sergio Rodriguez following an arrest in Totowa",
+      "incident": "2020-06-27",
+      "description": "Video from two body cameras and a car camera.",
+      "url": "https://www.njoag.gov/ags-office-releases-recordings-from-body-worn-cameras-and-mobile-video-recorder-in-connection-with-death-following-arrest-in-totowa-on-june-27/"
+    },
+    {
+      "title": "Death of Stephen A. Dolceamore in custody in Trenton",
+      "incident": "2020-04-03",
+      "released": "2020-09-03",
+      "description": "Video from police body cameras.",
+      "url": "https://nj.gov/oag/newsreleases20/pr20200903b.html"
+    }
+  ],
+  "san-francisco-pd": [
+    {
+      "title": "Officer-involved shooting at a sandwich shop on Market Street",
+      "incident": "2017-05-03",
+      "released": "2017-05-10",
+      "place": "900 block of Market Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-officer-involved-shooting-tenderloin-district-town-hall"
+    },
+    {
+      "title": "Officer-involved shooting during a home invasion on Quesada Avenue",
+      "incident": "2017-05-21",
+      "released": "2017-06-01",
+      "place": "2100 block of Quesada Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/bayview-home-invasion-leads-officer-involved-shooting-update"
+    },
+    {
+      "title": "Officer-involved shooting of Keita O'Neil",
+      "incident": "2017-12-01",
+      "released": "2017-12-07",
+      "place": "Fitzgerald Avenue and Griffith Street",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-during-presentation-december-7th-2017-town-hall"
+    },
+    {
+      "title": "Officer-involved shooting at 23rd and Mission Streets",
+      "incident": "2019-12-07",
+      "released": "2019-12-17",
+      "place": "23rd and Mission Streets",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-presentation-december-17-2019-town-hall-address"
+    },
+    {
+      "title": "Officer-involved shooting and standoff on Jones Street",
+      "incident": "2020-04-21",
+      "released": "2020-04-30",
+      "place": "500 block of Jones Street",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-presentation-april-30-2020-town-hall-address"
+    },
+    {
+      "title": "Officer-involved shooting after an attempted carjacking, Otis and Brady Streets",
+      "incident": "2020-10-10",
+      "released": "2020-10-19",
+      "place": "Otis and Brady Streets",
+      "url": "https://www.sanfranciscopolice.org/news/call-attempted-carjacking-knife-leads-officer-involved-1"
+    },
+    {
+      "title": "Officer-involved shooting on Market Street, man with a knife",
+      "incident": "2020-11-17",
+      "released": "2020-11-24",
+      "place": "835 Market Street",
+      "url": "https://www.sanfranciscopolice.org/news/call-fight-involving-man-knife-leads-officer-involved-1"
+    },
+    {
+      "title": "Officer-involved shooting of Ajmal Amani on Folsom Street",
+      "incident": "2021-11-19",
+      "released": "2021-11-24",
+      "place": "900 block of Folsom Street",
+      "url": "https://www.sanfranciscopolice.org/news/911-call-regarding-man-knife-leads-officer-involved-shooting-0"
+    },
+    {
+      "title": "Officer-involved shooting of Nelson Szeto at San Francisco International Airport",
+      "incident": "2022-01-20",
+      "released": "2022-01-31",
+      "place": "International Terminal",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-jan-20-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting of Michael MacFhionghain and Rafael Mendoza",
+      "incident": "2022-05-19",
+      "released": "2022-05-27",
+      "place": "Mariposa and Owens Streets",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-may-19-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting at 18th and Shotwell Streets",
+      "incident": "2022-08-06",
+      "released": "2022-08-15",
+      "place": "18th and Shotwell Streets",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-august-6th-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting on Bosworth Street",
+      "incident": "2023-05-19",
+      "released": "2023-05-26",
+      "place": "100 block of Bosworth Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-may-19th-officer-involved",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting on 31st Avenue",
+      "incident": "2023-06-22",
+      "released": "2023-06-30",
+      "place": "700 block of 31st Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-june-22nd-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting on Catalina Street",
+      "incident": "2023-07-26",
+      "released": "2023-08-04",
+      "place": "Catalina Street and Fairfax Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-july-26th-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting on Jones Street, man with a knife",
+      "incident": "2023-08-28",
+      "released": "2023-09-07",
+      "place": "300 block of Jones Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-august-28th-officer",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting after a car crashed into the Chinese Consulate",
+      "incident": "2023-10-09",
+      "released": "2023-10-19",
+      "place": "Geary Boulevard and Laguna Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-commences-virtual-town-hall-october-9th-officer"
+    },
+    {
+      "title": "Officer-involved shooting at Jennings Street and Donner Avenue",
+      "incident": "2024-05-23",
+      "released": "2024-05-31",
+      "place": "Jennings Street and Donner Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-may-23rd-officer-involved"
+    },
+    {
+      "title": "Officer-involved shooting at Willow Street and Van Ness Avenue",
+      "incident": "2024-07-21",
+      "released": "2024-07-31",
+      "place": "Willow Street and Van Ness Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-july-21-2024-officer"
+    },
+    {
+      "title": "Officer-involved shooting at Powell Street BART station",
+      "incident": "2024-09-13",
+      "released": "2024-09-23",
+      "place": "Powell Street station",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-september-13-2024-officer",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of a driver who had hit pedestrians, Union Square",
+      "incident": "2024-12-20",
+      "released": "2024-12-30",
+      "place": "Grant Avenue and Post Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-december-20-2024-officer"
+    },
+    {
+      "title": "Officer-involved shooting at Mission and 9th Streets",
+      "incident": "2025-01-27",
+      "released": "2025-02-04",
+      "place": "Mission and 9th Streets",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-january-27-2025-officer"
+    },
+    {
+      "title": "Officer-involved shooting on 41st Avenue",
+      "incident": "2025-03-08",
+      "released": "2025-03-18",
+      "place": "1200 block of 41st Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-march-8-2025-officer"
+    },
+    {
+      "title": "Officer-involved shooting beside US 101 near Cesar Chavez Street",
+      "incident": "2025-09-04",
+      "released": "2025-09-12",
+      "place": "US 101 near Cesar Chavez Street",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-september-4-2025-officer"
+    },
+    {
+      "title": "Officer-involved shooting at Market and O'Farrell Streets",
+      "incident": "2025-11-09",
+      "released": "2025-11-18",
+      "place": "Market and O'Farrell Streets",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-november-9-2025-officer-0"
+    },
+    {
+      "title": "Officer-involved shooting at Bayshore Boulevard and Jerrold Avenue",
+      "incident": "2026-05-31",
+      "released": "2026-06-09",
+      "place": "Bayshore Boulevard and Jerrold Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-may-31-2026-officer"
+    },
+    {
+      "title": "Officer-involved shooting on Central Avenue",
+      "incident": "2026-12-11",
+      "released": "2026-12-21",
+      "place": "100 block of Central Avenue",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-december-11-2026-officer"
+    }
+  ],
+  "nps-arches": [
+    {
+      "title": "Traffic stop of Gabby Petito and Brian Laundrie near Moab",
+      "incident": "2021-08-12",
+      "released": "2024-03-18",
+      "description": "Body cameras of two park rangers who helped Moab police.",
+      "url": "https://www.nps.gov/arch/learn/news/nps-releases-2021-body-cam-footage.htm"
+    }
+  ],
+  "us-park-police": [
+    {
+      "title": "Officer-involved shooting of Dalaneo Martin",
+      "incident": "2023-03-18",
+      "released": "2023-04-04",
+      "place": "300 block of 36th Street NE",
+      "url": "https://www.nps.gov/subjects/uspp/uspp-releases-body-worn-camera-footage-from-march-2023-ois.htm"
+    },
+    {
+      "title": "Officer-involved shooting at 12th Street and Massachusetts Avenue NW",
+      "incident": "2023-11-22",
+      "released": "2023-12-18",
+      "place": "12th Street and Massachusetts Avenue NW",
+      "url": "https://www.nps.gov/subjects/uspp/uspp-releases-body-worn-camera-footage-from-nov-2023-ois.htm"
+    }
+  ],
+  "us-park-police-md": [
+    {
+      "title": "Officer-involved shooting after a pursuit in Suitland",
+      "incident": "2026-11-15",
+      "released": "2026-12-04",
+      "url": "https://www.nps.gov/subjects/uspp/community-briefing-video-nov-15-2026.htm"
+    }
+  ],
+  "nps-yellowstone": [
+    {
+      "title": "Officer-involved shooting at Canyon Village",
+      "incident": "2024-07-04",
+      "released": "2024-09-19",
+      "place": "Canyon Village",
+      "url": "https://www.nps.gov/yell/learn/news/24035-yellowstone-releases-body-worn-camera-footage-from-july-2024-ois.htm"
+    }
+  ],
+  "nps-glen-canyon": [
+    {
+      "title": "Officer-involved shooting near Lone Rock Beach",
+      "incident": "2025-05-03",
+      "released": "2025-05-22",
+      "place": "US 89 near Lone Rock Beach",
+      "url": "https://www.nps.gov/glca/learn/news/2025-glca-video-footage.htm"
+    }
+  ],
+  "nps-hawaii-volcanoes": [
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2025-03-04",
+      "released": "2025-04-03",
+      "url": "https://www.nps.gov/havo/learn/news/20250403-nr-hawaii-volcanoes-releases-body-worn-camera-footage-from-march-2025-ois.htm"
+    }
+  ],
+  "nps-ozark": [
+    {
+      "title": "Traffic stop and the conversations that followed",
+      "incident": "2025-03-20",
+      "released": "2025-05-12",
+      "url": "https://www.nps.gov/ozar/learn/news/ozar-body-worn-camera-footage-march-2025-traffic-stop.htm"
+    }
+  ],
+  "nps-canaveral": [
+    {
+      "title": "Rescue of a drowning swimmer",
+      "incident": "2025-04-27",
+      "released": "2025-05-15",
+      "url": "https://www.nps.gov/orgs/1207/canaveral-national-seashore-releases-body-worn-camera-footage-from-april-27-2025-drowning-victim-rescue.htm"
+    }
+  ],
+  "nps-voyageurs": [
+    {
+      "title": "Taser use during a boat stop near Ash River",
+      "incident": "2022-06-25",
+      "released": "2023-05-02",
+      "place": "Ash River",
+      "url": "https://www.nps.gov/aboutus/foia/foia-frd.htm"
+    }
+  ],
+  "middlesex-da": [
+    {
+      "title": "Officer-involved shooting of William Woodworth near Central Square",
+      "incident": "2026-08-21",
+      "released": "2026-10-02",
+      "place": "Temple Street",
+      "url": "https://www.middlesexda.com/1615/Public-Records-Regarding-Fatal-Officer-I"
+    }
+  ],
+  "knoxville-pd": [
+    {
+      "title": "Death in custody at a convenience store on Sutherland Avenue",
+      "incident": "2026-08-05",
+      "released": "2026-08-19",
+      "place": "Sutherland Avenue",
+      "url": "https://knoxvilletnpolice.gov/2026/08/video-released-from-august-5-in-custody-death-at-sutherland-avenue-convenience-store/",
+      "video": "https://youtu.be/T0CqXRfJpz4"
+    },
+    {
+      "title": "Officer-involved shooting at an apartment on Tillery Road",
+      "incident": "2026-01-28",
+      "released": "2026-02-05",
+      "place": "Tillery Road",
+      "url": "https://knoxvilletnpolice.gov/2026/02/video-released-from-january-28th-officer-involved-shooting-at-tillery-road-apartment/",
+      "video": "https://youtu.be/zABxLjfJidg"
+    },
+    {
+      "title": "Officer-involved shooting on Fairview Street, man with an axe",
+      "incident": "2024-11-12",
+      "released": "2024-11-22",
+      "place": "2600 block of Fairview Street",
+      "url": "https://knoxvilletnpolice.gov/2024/11/video-released-from-november-12th-police-shooting-on-fairview-street/",
+      "video": "https://youtu.be/3wdmQjABoOI"
+    },
+    {
+      "title": "Officer-involved shooting on Belle Terra Road",
+      "incident": "2024-06-20",
+      "released": "2024-07-01",
+      "place": "Belle Terra Road",
+      "url": "https://knoxvilletnpolice.gov/2024/07/video-released-from-june-20th-police-shooting-on-belle-terra-road/",
+      "video": "https://youtu.be/OOLt9Af6gOA"
+    },
+    {
+      "title": "Officer-involved shooting at a home on Santala Drive",
+      "incident": "2024-04-27",
+      "released": "2024-05-08",
+      "place": "4700 block of Santala Drive",
+      "url": "https://knoxvilletnpolice.gov/2024/05/video-released-from-april-27th-police-shooting-at-santala-drive-home/",
+      "video": "https://youtu.be/j7wdnqviYvs"
+    },
+    {
+      "title": "Officer-involved shooting at a gas station on North Broadway",
+      "incident": "2024-04-17",
+      "released": "2024-05-01",
+      "place": "5300 block of North Broadway",
+      "url": "https://knoxvilletnpolice.gov/2024/05/video-released-from-april-17th-officer-involved-shooting-in-fountain-city/",
+      "video": "https://youtu.be/WI1g1FWqpto"
+    },
+    {
+      "title": "Officer-involved shooting on Lakeside Street",
+      "incident": "2023-12-24",
+      "released": "2024-01-12",
+      "place": "Lakeside Street",
+      "url": "https://www.knoxvilletn.gov/blog/One.aspx?portalId=16394533&postId=20003777&portletAction=viewpost"
+    }
+  ],
+  "saint-paul-pd": [
+    {
+      "title": "Officer-involved shooting of Brandon Keys in Union Park",
+      "incident": "2023-12-07",
+      "released": "2023-12-12",
+      "place": "Union Park",
+      "url": "https://www.stpaul.gov/news/saint-paul-police-department-releases-body-worn-camera-video",
+      "video": "https://youtu.be/za4YDhaxsyc"
+    },
+    {
+      "title": "Officer-involved shooting of Ronald Davis",
+      "incident": "2019-09-15",
+      "released": "2019-09-24",
+      "place": "Thomas Avenue and Griggs Street",
+      "description": "The police chief shows the video at a press conference.",
+      "url": "https://www.stpaul.gov/news/chief-axtell-releases-body-worn-camera-video-officer-involved-shooting",
+      "video": "https://youtu.be/WczAr9ODMJ8"
+    }
+  ],
+  "raleigh-pd": [
+    {
+      "title": "Officer-involved shooting on Rock Quarry Road",
+      "incident": "2024-02-10",
+      "released": "2024-04-12",
+      "place": "Rock Quarry Road",
+      "url": "https://raleighnc.gov/safety/news/police-body-cam-video-release-february-10"
+    },
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2023-03-27",
+      "released": "2023-05-03",
+      "url": "https://raleighnc.gov/safety/news/five-day-report-and-body-cam-video"
+    },
+    {
+      "title": "Death in custody after an arrest",
+      "incident": "2023-01-17",
+      "released": "2023-02-10",
+      "url": "https://raleighnc.gov/safety/police-body-cam-video-release-january-17"
+    },
+    {
+      "title": "Officer-involved shooting at the Southeast District station",
+      "incident": "2022-05-07",
+      "released": "2022-05-26",
+      "place": "Southeast District station",
+      "url": "https://raleighnc.gov/safety/five-day-report-southeast-district-parking-lot"
+    },
+    {
+      "title": "Officer-involved shooting of Daniel Turcios on I-440",
+      "incident": "2022-01-11",
+      "released": "2022-02-04",
+      "place": "I-440",
+      "url": "https://raleighnc.gov/news/2022-02-04-police-dash-and-body-cam-video-release-addendum"
+    },
+    {
+      "title": "Protests downtown in May and June 2020",
+      "incident": "2020-05-30",
+      "released": "2020-10-27",
+      "place": "Downtown",
+      "description": "More than 500 videos from body and dash cameras.",
+      "url": "https://raleighnc.gov/news/2020-10-27-police-dash-and-body-cam-video-release"
+    }
+  ],
+  "nh-doj": [
+    {
+      "title": "Officer-involved shooting in Manchester",
+      "incident": "2023-05-26",
+      "description": "Video from four officers' body cameras.",
+      "url": "https://www.doj.nh.gov/resources/multimedia/manchester-officer-involved-shooting-may-26-2023"
+    },
+    {
+      "title": "Officer-involved shooting in Manchester",
+      "incident": "2022-06-19",
+      "description": "Video from two body cameras and an armored vehicle.",
+      "url": "https://www.doj.nh.gov/resources/multimedia/manchester-officer-involved-shooting-june-19-2022"
+    },
+    {
+      "title": "Officer-involved shooting in Thornton",
+      "incident": "2020-10-19",
+      "description": "Video from body and car cameras.",
+      "url": "https://www.doj.nh.gov/resources/multimedia/officer-involved-shooting-thornton"
+    },
+    {
+      "title": "Officer-involved shooting in Weare",
+      "incident": "2019-08-01",
+      "description": "Five videos from two officers' body cameras.",
+      "url": "https://www.doj.nh.gov/resources/multimedia/officer-involved-shooting-weare"
+    }
+  ],
+  "juneau-pd": [
+    {
+      "title": "Arrest in which a man was seriously injured",
+      "incident": "2025-07-30",
+      "released": "2025-08-29",
+      "description": "Video from body and dash cameras.",
+      "url": "https://juneau.org/newsroom-item/cbj-releases-bwc-footage_july-30-incident"
+    },
+    {
+      "title": "Officer-involved shooting of Ashley Rae Johnston",
+      "incident": "2024-12-25",
+      "place": "Trout Street",
+      "description": "Video from three body cameras.",
+      "url": "https://juneau.org/police/oisinformationreleasedec2024"
+    },
+    {
+      "title": "Officer-involved shooting of Steven Kissack",
+      "incident": "2024-07-15",
+      "place": "Front Street",
+      "description": "Video from four body cameras and a bystander's phone.",
+      "url": "https://juneau.org/police/oisinformationrelease2024"
+    },
+    {
+      "title": "Officer-involved shooting of Kelly Stephens",
+      "incident": "2019-12-29",
+      "url": "https://juneau.org/police/oisinformationrelease2019",
+      "bodycam": null
+    }
+  ],
+  "hennepin-sheriff": [
+    {
+      "title": "Exchange of gunfire with Clint Hoyhtya at an apartment",
+      "incident": "2024-04-10",
+      "released": "2024-04-24",
+      "description": "Video from four deputies' body cameras.",
+      "url": "https://www.hennepinsheriff.org/media/media/OIS"
+    }
+  ],
+  "oak-park-pd": [
+    {
+      "title": "Officer-involved shooting of Christian Wallace at a gas station",
+      "incident": "2026-05-31",
+      "released": "2026-06-30",
+      "place": "Harrison Street and Austin Boulevard",
+      "description": "Video from three body cameras, a car camera and two cameras of the business.",
+      "url": "https://www.oak-park.us/News-articles/Footage-Released-from-Officer-Involved-Shooting"
+    }
+  ],
+  "university-at-albany-pd": [
+    {
+      "title": "Officer fires at a fleeing car on campus",
+      "incident": "2024-08-27",
+      "released": "2024-09-06",
+      "place": "University at Albany",
+      "url": "https://www.albany.edu/police/news/2024-upd-releases-body-cam-footage-august-27-incident"
+    }
+  ],
+  "uchicago-pd": [
+    {
+      "title": "Officer-involved shooting on Woodlawn Avenue",
+      "incident": "2022-01-18",
+      "released": "2022-01-19",
+      "place": "Woodlawn Avenue",
+      "description": "Video from the officer's body camera, a short part and the whole recording, and security cameras.",
+      "url": "https://safety-security.uchicago.edu/news/update_on_police_shooting_incident/"
+    }
+  ],
+  "staunton-pd": [
+    {
+      "title": "Officer-involved shooting of Montique Gaston in a store parking lot",
+      "incident": "2026-09-22",
+      "released": "2026-12-15",
+      "description": "Video from body cameras and the store's cameras, and a 911 call.",
+      "url": "https://www.ci.staunton.va.us/Home/Components/News/News/2719/71"
+    }
+  ],
+  "frederick-md-pd": [
+    {
+      "title": "Shooting in which two officers were wounded",
+      "incident": "2022-02-11",
+      "released": "2023-12-18",
+      "url": "https://www.cityoffrederickmd.gov/CivicAlerts.aspx?AID=7432"
+    }
+  ],
+  "san-bernardino-pd": [
+    {
+      "title": "Officer-involved shooting of Robert Brown",
+      "incident": "2023-12-27",
+      "url": "https://www.sbcity.org/CivicAlerts.aspx?AID=115&ARC=306"
+    }
+  ],
+  "vallejo-pd": [
+    {
+      "title": "Officer-involved shooting of Sean Monterrosa",
+      "incident": "2020-06-02",
+      "released": "2020-07-08",
+      "place": "Redwood Street",
+      "url": "https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/OIS6220"
+    },
+    {
+      "title": "Officer-involved shooting of Willie McCoy",
+      "incident": "2019-02-09",
+      "released": "2019-03-29",
+      "place": "900 block of Admiral Callaghan Lane",
+      "url": "https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/officer_involved_shooting__feb_9__2019",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2019-01-06",
+      "url": "https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/officer_involved_shooting__jan_6__2019",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2018-11-01",
+      "url": "https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/officer_involved_shooting__nov_1__2018",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Ronell Foster",
+      "incident": "2018-02-13",
+      "url": "https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/officer_involved_shooting__feb_13__2018",
+      "bodycam": null
+    }
+  ],
+  "southern-coalition": [
+    {
+      "title": "Arrests at a protest at North Carolina Central University",
+      "incident": "2025-04-16",
+      "released": "2025-07-17",
+      "place": "North Carolina Central University",
+      "description": "Body camera video of campus police that a court ordered to be released.",
+      "url": "https://southerncoalition.org/court-orders-full-release-of-police-bodycam-footage-from-nccu-protest-arrests/"
+    }
   ]
 }

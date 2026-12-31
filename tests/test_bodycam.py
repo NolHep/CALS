@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bodycam import evidence, pages, stills
+from bodycam import evidence, pages, poller, stills
 from bodycam.catalog import Catalog
 from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
@@ -291,6 +291,39 @@ def test_new_york_reader(store, camera, kept):
     asked.clear()
     assert poll_agency(a, fetcher(answer), store) == 0
     assert sorted(asked) == ["/list", "/press-releases"]
+
+
+SF_NEWS = "https://sfpd/news?search_news=town%20hall"
+SF_PAGES = {
+    # The list is itself inside an article.
+    SF_NEWS: """<main><article><h1>News</h1>
+      <article><time datetime="2026-12-21T12:00:00Z">December 21</time><a href="/news/one"> SFPD Concludes Virtual Town Hall for December 11, 2026, Officer-Involved Shooting on Central Avenue 26-131</a></article>
+      <article><time datetime="2026-06-09T12:00:00Z">June 9</time><a href="/news/two">SFPD Concludes Virtual Town Hall on May 31st Officer-Involved Shooting Fatality</a></article>
+      <article><time datetime="2026-06-01T12:00:00Z">June 1</time><a href="/news/three">SFPD to Hold Town Hall on Recruiting</a></article></article></main>""",
+    "https://sfpd/news/one": """<main><p>San Francisco</p><p>On December 11, 2026, officers saw a man with a gun.</p><a href="/december-11-remarks">Remarks</a>
+      <h2>Featured News</h2><article><p>On May 31, 2026, body-worn cameras recorded another shooting.</p></article></main>""",
+    "https://sfpd/december-11-remarks": "<main><p>You will now see video from the officers' body-worn cameras.</p></main>",
+    "https://sfpd/news/two": "<main><p>On May 31, 2026, a man was shot.</p></main>",
+}
+
+
+def test_san_francisco_reader():
+    asked = []
+    get = lambda url: asked.append(url) or SF_PAGES[url]
+    one, two = READERS["san_francisco"](SF_NEWS, get, set())
+    assert (one.title, one.incident, one.published.date(), one.bodycam) == ("Officer-involved shooting on Central Avenue", date(2026, 12, 11), date(2026, 12, 21), True)
+    assert (one.id, one.description) == ("link:https://sfpd/news/one", "On December 11, 2026, officers saw a man with a gun.")
+    assert (two.title, two.incident, two.published.date(), two.bodycam) == ("Officer-involved shooting", date(2026, 5, 31), date(2026, 6, 9), None)
+    asked.clear()
+    assert list(READERS["san_francisco"](SF_NEWS, get, {one.id, two.id})) == [] and asked == [SF_NEWS]
+    with pytest.raises(FeedError):
+        list(READERS["san_francisco"](SF_NEWS, lambda url: "<main>A new site</main>", set()))
+
+
+def test_words_of_a_release_kept_by_hand_prove_nothing(monkeypatch):
+    monkeypatch.setattr(poller, "kept_by_hand", lambda: {"link:a": True, "link:b": None})
+    said = lambda i: Upload(i, "Shooting, body camera video", "Body camera footage of a shooting", "https://x/", NOW)
+    assert [poller._vouched(said(i)) for i in ("link:a", "link:b", "link:c")] == ["page", None, "title"]
 
 
 def test_dc_reader():

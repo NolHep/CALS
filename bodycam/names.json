@@ -101,6 +101,12 @@
   "source": "https://www.justice.gov/usao-dc/pr/us-attorneys-office-concludes-investigation-fatal-police-shooting-dalaneo-martin",
   "happened": "2023-03-18"
  },
+ "link:https://www.nps.gov/subjects/uspp/uspp-releases-body-worn-camera-footage-from-march-2023-ois.htm": {
+  "name": "Dalaneo Martin",
+  "by": "U.S. Attorney's Office, District of Columbia",
+  "source": "https://www.justice.gov/usao-dc/pr/us-attorneys-office-concludes-investigation-fatal-police-shooting-dalaneo-martin",
+  "happened": "2023-03-18"
+ },
  "yt:RQ66kvzVhyk": {
   "name": "Isaiah Williams",
   "by": "Clark County District Attorney",
@@ -1602,5 +1608,65 @@
   "by": "Ohio Attorney General",
   "source": "https://www.ohioattorneygeneral.gov/Media/News-Releases/April-2023/AG-Yost-Releases-Investigative-Documents-in-Jaylan",
   "happened": "2022-06-27"
+ },
+ "link:https://www.nps.gov/arch/learn/news/nps-releases-2021-body-cam-footage.htm": {
+  "name": "Gabby Petito",
+  "by": "National Park Service",
+  "source": "https://www.nps.gov/arch/learn/news/nps-releases-2021-body-cam-footage.htm",
+  "happened": "2021-08-12"
+ },
+ "link:https://www.njoag.gov/update-ags-office-releases-body-worn-camera-footage-from-investigation-into-july-28-2024-fatal-police-involved-shooting-in-fort-lee-n-j/": {
+  "name": "Victoria Lee",
+  "by": "New Jersey Attorney General",
+  "source": "https://www.njoag.gov/update-ags-office-releases-body-worn-camera-footage-from-investigation-into-july-28-2024-fatal-police-involved-shooting-in-fort-lee-n-j/",
+  "happened": "2024-07-28"
+ },
+ "link:https://www.njoag.gov/update-ags-office-releases-phone-call-radio-transmissions-and-video-footage-related-to-fatal-police-involved-shooting-in-jersey-city/": {
+  "name": "Andrew Washington",
+  "by": "New Jersey Attorney General",
+  "source": "https://www.njoag.gov/update-ags-office-releases-phone-call-radio-transmissions-and-video-footage-related-to-fatal-police-involved-shooting-in-jersey-city/",
+  "happened": "2023-08-27"
+ },
+ "link:https://www.njoag.gov/ags-office-releases-911-calls-and-video-footage-related-to-fatal-police-involved-shooting-in-paterson-on-march-3-2023/": {
+  "name": "Najee Seabrooks",
+  "by": "New Jersey Attorney General",
+  "source": "https://www.njoag.gov/ags-office-releases-911-calls-and-video-footage-related-to-fatal-police-involved-shooting-in-paterson-on-march-3-2023/",
+  "happened": "2023-03-03"
+ },
+ "link:https://www.njoag.gov/ags-office-releases-video-footage-911-call-and-identity-of-decedent-and-officers-in-investigation-of-fatal-police-involved-shooting-in-newton-n-j/": {
+  "name": "Gulia Dale III",
+  "by": "New Jersey Attorney General",
+  "source": "https://www.njoag.gov/ags-office-releases-video-footage-911-call-and-identity-of-decedent-and-officers-in-investigation-of-fatal-police-involved-shooting-in-newton-n-j/",
+  "happened": "2021-07-04"
+ },
+ "link:https://www.sanfranciscopolice.org/news/notes-used-during-presentation-december-7th-2017-town-hall": {
+  "name": "Keita O'Neil",
+  "by": "US District Court, Northern District of California",
+  "source": "https://www.govinfo.gov/content/pkg/USCOURTS-cand-3_17-cv-07190/pdf/USCOURTS-cand-3_17-cv-07190-5.pdf",
+  "happened": "2017-12-01"
+ },
+ "link:https://www.sanfranciscopolice.org/news/911-call-regarding-man-knife-leads-officer-involved-shooting-0": {
+  "name": "Ajmal Amani",
+  "by": "San Francisco Police Department",
+  "source": "https://www.sanfranciscopolice.org/news/911-call-regarding-man-knife-leads-officer-involved-shooting-0",
+  "happened": "2021-11-19"
+ },
+ "link:https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/OIS6220": {
+  "name": "Sean Monterrosa",
+  "by": "California Attorney General",
+  "source": "https://oag.ca.gov/news/press-releases/attorney-general-bonta-issues-report-shooting-death-sean-monterrosa",
+  "happened": "2020-06-02"
+ },
+ "link:https://www.vallejopd.net/public_information/critical_incidents/officer_involved_shootings/officer_involved_shooting__feb_9__2019": {
+  "name": "Willie McCoy",
+  "by": "US District Court, Eastern District of California",
+  "source": "https://www.courtlistener.com/opinion/9549898/mccoy-v-city-of-vallejo/",
+  "happened": "2019-02-09"
+ },
+ "link:https://www.middlesexda.com/1615/Public-Records-Regarding-Fatal-Officer-I": {
+  "name": "William Woodworth",
+  "by": "Middlesex District Attorney",
+  "source": "https://www.middlesexda.com/1615/Public-Records-Regarding-Fatal-Officer-I",
+  "happened": "2026-08-21"
  }
 }

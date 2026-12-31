@@ -636,6 +636,13 @@ def _single_releases() -> dict[str, list[dict]]:
     return json.loads(Path(__file__).with_name("single_releases.json").read_text())
 
 
+@lru_cache(maxsize=1)
+def kept_by_hand() -> dict[str, bool | None]:
+    """ID of every release listed by hand, and whether its source says that it is
+    body camera footage. The titles of these releases are ours."""
+    return {u.id: u.bodycam for agency_id in _single_releases() for u in single_releases(agency_id)}
+
+
 def single_releases(agency_id: str) -> Iterator[Upload]:
     """Releases an agency put on a page of their own, listed by hand."""
     for row in _single_releases().get(agency_id, []):
@@ -657,6 +664,47 @@ def single_releases(agency_id: str) -> Iterator[Upload]:
         )
 
 
+def _without_news(page: str) -> str:
+    """One piece of San Francisco's news without the list of others beside it.
+    What was said at a town hall can stand below that list."""
+    body = page[max(0, page.find("<main")) :].split("</main")[0]
+    beside = body.find("Featured News")
+    return body if beside < 0 else body[:beside] + body[body.rfind("</article>") :]
+
+
+_TOWN_HALL = re.compile(
+    r"\bvirtual town hall (?:for|on) (?:the )?(\w+\.? \d{1,2}\w*(?:,? \d{4})?),? officer-involved (\w+)(?: fatality)?"
+    r"((?: (?:in|on|at|near) .*?)?)\s*(?:#?\d\d-\d\S*)?$", re.I
+)
+
+
+def san_francisco(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """Within ten days of a shooting the police hold a town hall, play what the
+    cameras recorded and publish the raw video. Their news has only recent ones."""
+    articles = re.findall(r"<article\b(?:(?!<article\b).)*?</article>", get(url), re.S)  # the list is itself in one
+    news = [(next(((urljoin(url, h), t) for h, t in _links(a) if "/news/" in h), None), re.search(r'<time datetime="([^"]+)"', a)) for a in articles]
+    if not any(link and when for link, when in news):
+        raise FeedError("sanfranciscopolice.org: no news found; the page layout may have changed")
+    for link, when in news:
+        held = link and when and _TOWN_HALL.search(link[1])
+        if not held or f"link:{link[0]}" in known:
+            continue
+        released = _midnight(datetime.fromisoformat(when[1]).date())
+        body = _without_news(get(link[0]))
+        paragraphs = [text_of(p) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", body, re.S)]
+        # What was shown is told in the remarks, often a page of their own.
+        said = [body, *(get(urljoin(url, h)) for h, name in _links(body) if "remarks" in f"{h} {name}".lower() and "/news/" not in h)]
+        yield Upload(
+            id=f"link:{link[0]}",
+            title=f"Officer-involved {held[2].lower()}{held[3]}",
+            description="\n".join(p for p in paragraphs if re.match(r"On \w+ \d", p)),
+            url=link[0],
+            published=released,
+            incident=incident_date(held[1], "", released),
+            bodycam=any(says_so(text_of(t)) for t in said) or None,
+        )
+
+
 def nothing_else(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
     """For an agency whose releases are all in single_releases.json."""
     yield from ()
@@ -668,6 +716,7 @@ READERS = {
     "chicago_copa": chicago_copa,
     "customs": customs,
     "internet_archive": internet_archive,
+    "san_francisco": san_francisco,
     "single": nothing_else,
     **{name: _list_reader(name) for name in _LISTS},
 }

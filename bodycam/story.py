@@ -56,6 +56,10 @@ _ABOUT_VIDEO = re.compile(
 )
 
 
+# What an upload form or a phone puts there when nobody writes anything.
+_LEFT_BLANK = re.compile(r"(?:description|(?:uploaded )?via youtube capture|test|n/?a|[\W_]+)?[.:]?", re.I)
+
+
 @lru_cache(maxsize=8000)
 def tidy(description: str) -> str:
     """The description in plain letters, without contact lines, links and birth dates."""
@@ -63,7 +67,8 @@ def tidy(description: str) -> str:
     lines = (" ".join(_LINK.sub("", line).split()) for line in text.splitlines())
     # A link that was taken out can leave a space before the comma.
     kept = [re.sub(r" (?=[,;.](?:\s|$))", "", line) for line in lines if not _CONTACT.search(line) or len(line) > 300]
-    return re.sub(r"\n{3,}", "\n\n", _BORN.sub("", "\n".join(kept))).strip()
+    text = re.sub(r"\n{3,}", "\n\n", _BORN.sub("", "\n".join(kept))).strip()
+    return "" if _LEFT_BLANK.fullmatch(text) else text
 
 
 def _joined(text: str) -> str:

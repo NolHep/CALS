@@ -20,6 +20,7 @@ from .models import FeedError, Upload, watch_url
 from .places import locate
 from .recordings import Recording, at, camera, readable
 from .registry import Agency
+from .sites import kept_by_hand, single_releases
 from .store import Store, off, stamp
 
 log = logging.getLogger(__name__)
@@ -64,6 +65,15 @@ def _row(agency: Agency, u: Upload, now: datetime) -> dict:
     }
 
 
+def _vouched(u: Upload) -> str | None:
+    """Proof in what the source says. The words of a release that is listed by
+    hand are not the agency's own, so they are no proof."""
+    hand = kept_by_hand()
+    if u.id in hand:
+        return "page" if hand[u.id] else None
+    return in_words(u.title, u.description) or ("page" if u.bodycam else None)
+
+
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # A playlist has titles only. What the video's own page said is stored.
     u = replace(u, description=u.description or store.description(u.id))
@@ -77,8 +87,7 @@ def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     new = store.add({**_row(agency, u, now), "unsure": int(look)})
     if look:
         return False
-    proof = in_words(u.title, u.description) or ("page" if u.bodycam else None)
-    if proof:
+    if proof := _vouched(u):
         store.record_checks({u.id: proof}, now)
     return new
 
@@ -108,13 +117,18 @@ def poll_all(agencies: list[Agency], fetcher: Fetcher, store: Store) -> int:
 
 def _worn(r: Recording, page: dict, alone: bool) -> str:
     """Proof that a recording on a release page is from a body camera."""
-    if said := in_words(r.label, ""):
+    if page["id"] not in kept_by_hand() and (said := in_words(r.label, "")):
         return said
     kind, _ = camera(r.label)
+    if r.worn or kind == "body":
+        return "page"
     # An officer's name says whose camera it is, and the page says of what sort.
-    # A recording without a name is what the page is about, if it is the only one.
-    named = kind == "person" or alone and not r.label
-    return "page" if r.worn or kind == "body" or named and page["proof"] else ""
+    # The page also says what a briefing shows. A recording without a name is
+    # what the page is about, if it is the only one.
+    if not (kind in ("person", "") and r.label or alone and not r.label):
+        return ""
+    proof = page["proof"] or ""
+    return proof if proof.startswith("https:") else proof and "page"
 
 
 def _not_before(happened: date, posted: str) -> str:
@@ -200,6 +214,9 @@ def _clock(recorded: str) -> datetime | date:
 def take_in(agencies: list[Agency], store: Store) -> None:
     """List what was found on the channels before the server looked for it itself."""
     now, found = datetime.now(timezone.utc), json.loads(FOUND.read_text())
+    for agency in agencies:  # First, because recordings and proof that were found for them are added next.
+        for upload in single_releases(agency.id):
+            _keep(agency, upload, store, now)
     here = {row["id"] for row in store.all() if row["proof"] or not row["unsure"]}
     for agency in agencies:
         for video in found["not_footage"].get(agency.id, "").split():  # Somebody looked.
@@ -227,7 +244,8 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
     fronts = {video: int(n) for n, videos in read["fronts"].items() for video in videos.split()}
-    store.record_checks({i: proof for i, proof in proofs.items() if i in recorded["pages"]}, now)
+    ours = {r.id for page in recorded["pages"].values() for r in (at(**r) for r in page["recordings"])} | recorded["pages"].keys()
+    store.record_checks({i: proof for i, proof in proofs.items() if i in ours}, now)
     for row in store.all():
         if row["id"] in recorded["pages"] and not row["opened_at"]:
             shipped = recorded["pages"][row["id"]]
@@ -268,10 +286,13 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
             shown = checked.get("clocks", {}).get(row["id"], (row | facts)["recorded"])
             if shown and (when := clock.settle(_clock(shown), again.incident).isoformat()) != (row | facts)["recorded"]:
                 store.learn(row["id"], recorded=when)
-        if not row["unsure"] and (proof := in_words(row["title"], text)):
-            proofs[row["id"]] = proof
-        elif row["proof"] in ("title", "description"):
+        proof = None if row["unsure"] else _vouched(_stored(row, description=text))
+        if row["proof"] in ("title", "description") and proof not in ("title", "description"):
             store.withdraw(row["id"])  # The words are the same, but they no longer count as proof.
+        if proof and row["id"] in kept_by_hand():
+            proofs.setdefault(row["id"], proof)
+        elif proof:
+            proofs[row["id"]] = proof
     store.record_checks(proofs, now)
 
 

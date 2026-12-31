@@ -12,7 +12,7 @@ import html
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
 from urllib.parse import unquote, urlparse
@@ -71,6 +71,8 @@ _CAMERAS: tuple[tuple[str, str, str], ...] = (
     ("fixed", "Housing authority camera", r"\bCHA\b(?: video)?"),
     ("fixed", "Security camera", r"\b(?:surveill?i?ance|survei\w*|surviel\w*|surv)\b|\bsecurity (?:cameras?|videos?)\b|\bCCTV\b|\bPTZ ?\d*\b"),
     ("", "Briefing", r"\bnarrated\b|\b(?:incident|media|community) briefing\b|\bbriefing\b"),
+    ("", "Town hall", r"\btown hall\b"),
+    ("", "Raw video", r"\braw video\b"),
     ("other", "Witness video", r"\bwitness video\b"),
     ("other", "Interview", r"\b(?:homicide )?interview\b(?: round count)?"),
 )
@@ -269,6 +271,8 @@ def at(address: str, label: str = "", **more) -> Recording | None:
         return Recording(f"vimeo:{m[1]}", f"https://vimeo.com/{m[1]}" + (f"/{m[2]}" if m[2] else ""), label, **more)
     if video := youtube_id(address):
         return Recording(f"yt:{video}", watch_url(video), label, video, **more)
+    if m := re.fullmatch(r"https://[^\s\"']+/([\w.-]+)\.mp4", address):  # a file on the agency's own site
+        return Recording(f"file:{m[1]}", address, label, **more)
     return None
 
 
@@ -317,6 +321,23 @@ def _players(page: str) -> list[Recording]:
     return found
 
 
+def _san_francisco(page: str) -> list[Recording]:
+    """The police put the raw video on Vimeo. The city's channel has the town
+    hall, where shortened versions of it are shown. Older pages name each camera."""
+    main = page[max(0, page.find("<main")):]
+    whole = "Raw video" if re.search(r"\braw video\b", _text(main), re.I) else "Briefing"
+    found: dict[str, Recording] = {}
+    links = re.findall(r'<a\b[^>]*?\bhref="([^"]+)"[^>]*>(.*?)</a>', main, re.S)
+    for address, label in links + [(src, "") for src in re.findall(r'<iframe\b[^>]*?\bsrc="([^"]+)"', main)]:
+        r, label = at(html.unescape(address).strip()), _text(label)
+        if r and camera(label)[0] in ("body", "fixed"):
+            found[r.id] = replace(r, label=label)
+        elif r:
+            meeting = r.youtube_id or re.search(r"\btown hall meeting$", label, re.I)
+            found.setdefault(r.id, replace(r, label="Town hall" if meeting else whole))
+    return list(found.values())
+
+
 _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "www.chicagocopa.org": _chicago,
     "ag.ny.gov": _new_york,
@@ -324,6 +345,7 @@ _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "www.cityofsacramento.gov": _players,
     "coloradosprings.gov": _players,
     "southportland.gov": _players,
+    "www.sanfranciscopolice.org": _san_francisco,
 }
 
 

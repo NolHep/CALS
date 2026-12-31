@@ -168,6 +168,16 @@ def test_a_search_for_a_place_goes_to_its_page(client):
     assert "Which one?" in which and 'href="/il/springfield"' in which and 'href="/mo/springfield"' in which
 
 
+def test_a_word_that_is_also_a_town_without_footage_finds_the_incidents(client, store):
+    store.add(row("w" * 11, "Bodycam: shooting of Pat Woodworth", "hpd"))
+    store.record_checks({"yt:" + "w" * 11: "title"}, NOW)
+    site = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    page = site.get("/", params={"q": "woodworth"})
+    assert listed(page) == ["w" * 11] and '<p>Looking for the town? <a href="/la/woodworth">Woodworth, LA</a></p>' in page.text
+    assert site.get("/", params={"q": "woodworth la"}).headers["location"] == "/la/woodworth"
+    assert client.get("/", params={"q": "woodworth"}).headers["location"] == "/la/woodworth"  # nothing has the word
+
+
 def test_a_search_without_an_exact_answer_shows_the_closest(client):
     page = client.get("/", params={"q": "chase near a bakery"})
     assert listed(page) == [CHASE] and "These have \u201cchase\u201d" in page.text

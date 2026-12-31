@@ -212,6 +212,8 @@ def create_app(
             if spot := locate_zip(asked[box]):
                 return listing(request, asked, page, title=f"Near {asked[box]}", path="/", box=asked[box], near=spot, lead=f"<h1>Closest to {asked[box]}</h1>")
             if asked[box] and len(places := now.places_named(asked[box])) == 1:
+                if box == "q" and not now.find(state=places[0].state, city=places[0].city) and now.find(**{**where(asked), "topic": ""}):
+                    break  # Many a surname is also a town that nothing is from.
                 return go(places[0].path, asked, box)
         if asked["location"]:
             return go("/", {**asked, "q": f"{asked['location']} {asked['q']}".strip()}, "location")
@@ -232,11 +234,13 @@ def create_app(
         lead = f"<h1>\u201c{pages.escape(text)}\u201d</h1>"
         settings = dict(title=text, path="/", lead=lead, box=text)
         filters = where(asked)
-        if now.find(**{**filters, "topic": ""}):
-            return listing(request, asked, page, **settings)
         places = now.places_named(text)
+        links = ", ".join(pages._link(p.path, p.name) for p in places)
+        if now.find(**{**filters, "topic": ""}):
+            if len(places) == 1:
+                settings["lead"] += f"\n<p>Looking for the town? {links}</p>"
+            return listing(request, asked, page, **settings)
         if places:
-            links = ", ".join(pages._link(p.path, p.name) for p in places)
             return listing(request, asked, page, **settings, found=[], note=f"<p>Which one? {links}</p>")
         filters.pop("text")
         close, words = now.nearly(text, **{**filters, "topic": ""})
@@ -323,7 +327,7 @@ def create_app(
 
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):
-        numbers = {"sources": len(agencies), "hidden": sum(not i.confirmed for i in catalog().incidents)}
+        numbers = {"sources": len(agencies), "by_hand": sum(a.kind == "single" for a in agencies), "hidden": sum(not i.confirmed for i in catalog().incidents)}
         return pages.about(Head(site=base(request), path="/about", about="Where the footage comes from and what this site shows."), numbers)
 
     def status() -> list[dict]:
