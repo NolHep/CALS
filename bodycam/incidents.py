@@ -14,7 +14,8 @@ from datetime import date, datetime, timedelta
 
 from .classify import incident_date, topics
 from .clock import NEAR
-from .titles import CASE, DATE, OFCR, POSTED, _ADDRESS, _KIND, _OFFICER, _RECORDING, headline, parts
+from .evidence import is_talk, says_so
+from .titles import CASE, DATE, OFCR, POSTED, _ADDRESS, _KIND, _OFFICER, _RECORDING, headline, parts, spaced
 
 # A playlist that names one incident, not a collection of them.
 _MANY = re.compile(r"\b(?:incidents|shootings|briefings|videos release|video releases?|pursuits|debriefs|highlights|series|archives|files|stories|uploads|dashboard)\b", re.I)
@@ -266,7 +267,8 @@ _VIEWS = (
     (re.compile(r"\b911\b|\b9-1-1\b", re.I), "911 call"),
     (re.compile(r"\bRAW\b", re.I), "Raw video"),
     (re.compile(r"\badditional (?:footage|videos?)\b", re.I), "More footage"),
-    (re.compile(r"\bbriefings?\b|\bdebrief\w*|\boverview\b|\bsummary\b|\b(?:press|news) conference\b|\bupdate\b|\bnarrated\b|\breview\b|\bbriefs\b", re.I), "Briefing"),
+    (re.compile(r"\b(?:press|news) (?:conference|briefing)\b|\bpresser\b|\bmedia availability\b", re.I), "Press conference"),
+    (re.compile(r"\bbriefings?\b|\bdebrief\w*|\boverview\b|\bsummary\b|\bupdate\b|\bnarrated\b|\breview\b|\bbriefs\b", re.I), "Briefing"),
 )
 
 
@@ -294,7 +296,7 @@ _LAST_NUMBER = re.compile(r"\W*(?<!\d)(\d{1,3})\W*$")
 def labels(videos: list[dict], headline: str) -> list[str]:
     """What to call each video of one incident: whose camera, or which part."""
     shared = _words(headline)
-    titles = [POSTED.sub("", " ".join(DATE.sub(" ", v["title"].replace("_", " ")).split())) for v in videos]
+    titles = [POSTED.sub("", " ".join(DATE.sub(" ", spaced(v["title"].replace("_", " "))).split())) for v in videos]
     # "Incident BWC Release (14)" is number 14, if others differ from it by nothing else.
     stems = Counter(_LAST_NUMBER.sub("", title).lower() for title in titles if _LAST_NUMBER.search(title))
     named = []
@@ -385,7 +387,8 @@ def name(videos: list[dict]) -> str:
     if not best or alone:  # "Andrews" is all that some titles say
         case = next((c for v in videos for c in (_cases(v) or _cases({"title": v.get("playlist") or ""})).values()), None)
         who = _person(first["title"]) if len(videos) == 1 else ""
-        best = f"Incident {case}" if case else f"Body camera video, {who or alone}" if who or alone else "Body camera video"
+        plain = "Press conference" if all(is_talk(v["title"]) and not says_so(v["title"]) for v in videos) else "Body camera video"
+        best = f"Incident {case}" if case else f"{plain}, {who or alone}" if who or alone else plain
     return best
 
 

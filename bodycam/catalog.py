@@ -204,9 +204,10 @@ _SAW = [re.compile(words, re.I) for words in (
 
 def _best(v: dict) -> tuple:
     """Open with proven body camera video that plays here, then with the camera
-    that was closest, then with what most people watched."""
+    that was closest, then with what most people watched. A press conference
+    is mostly talk, so it comes last."""
     saw = next((n for n, words in enumerate(_SAW) if words.search(v["label"])), len(_SAW)) if v.get("recording") else 0
-    return (not v["proof"], player(v) is None, "in Spanish" in v["label"], saw, -(v["watched"] or 0), v["order"])
+    return (not v["proof"], player(v) is None, "in Spanish" in v["label"], v["label"].startswith("Press conference"), saw, -(v["watched"] or 0), v["order"])
 
 
 def _told_apart(names: list[str]) -> list[str]:

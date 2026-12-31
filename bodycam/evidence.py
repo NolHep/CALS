@@ -52,7 +52,7 @@ _RECORDED = re.compile(
 # "links to the body camera footage" means it is somewhere else, and
 # "Subscribe for more bodycam footage" says nothing about this video.
 _DENIED = re.compile(
-    r"\b(?:no(?!\.)|not|never|without(?! (?:narration|audio|sound))|unavailable|withheld|malfunction\w*|dislodg\w*|subscribe|are worn|emit|reminder|letter|qualif\w*|reviewed|additional|will be|links? to|policy to|been released to)\b|n['\u2019]t\b", re.I
+    r"\b(?:no(?!\.)|not|never|without(?! (?:narration|audio|sound))|unavailable|withheld|malfunction\w*|dislodg\w*|subscribe|are worn|emit|reminder|letter|qualif\w*|reviewed|additional|will be(?! (?:shown|played))|links? to|policy to|been released to)\b|n['\u2019]t\b", re.I
 )
 
 
@@ -77,6 +77,10 @@ def about_cameras(title: str) -> bool:
 _TALK = re.compile(
     r"\b(?:press|news) conference\b|\bmedia briefing\b|\b(?:statement|remarks) (?:on|regarding)\b|\bspeaks? (?:about|on)\b|\b(?:discuss|address)es\b", re.I
 )
+_SAID = re.compile(
+    r"\bstatements?\b|\b(?:press|news|media) (?:conference|briefing|availability)\b|\bpresser\b"
+    r"|^update on\b|\bspeaks (?:(?:to|with) .*)?about\b|\baddresses the media\b", re.I
+)
 
 
 _PLAYED = re.compile(r"\b(?:contain|includ|show|play|portion)\w*", re.I)
@@ -86,12 +90,17 @@ _HASHTAG = re.compile(r"#\w+")
 _CALL = re.compile(r"\b9-?1-?1\s*(?:calls?|audio)\b", re.I)
 
 
+def is_talk(title: str) -> bool:
+    """True for a press conference or a statement. The footage may be played in it."""
+    return bool(_SAID.search(title))
+
+
 def in_words(title: str, description: str) -> str | None:
     """Proof in what the agency wrote."""
     title, description = _HASHTAG.sub(" ", title), _HASHTAG.sub(" ", description)
     if _CALL.search(title) and not says_so(title):
         return None
-    if _TALK.search(title):
+    if _TALK.search(title) or is_talk(title) and not says_so(title):
         return "description" if any(_PLAYED.search(s) and says_so(s) for s in _SENTENCE.split(description)) else None
     if says_so(title):
         return "title"

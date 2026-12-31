@@ -100,7 +100,18 @@ page says which of these it was:
 - the stills themselves show a body camera's view, such as the wearer's hands
 
 Stamps from in-car cameras (`AXON FLEET`, Motorola `M500-`) do not count, nor do
-stock sentences such as "Subscribe for more bodycam footage".
+stock sentences such as "Subscribe for more bodycam footage", the hashtag
+`#bodycam`, a title that names only a 911 call, or a slide that only mentions the
+cameras.
+
+Press conferences and statements are looked into like any other video, because
+agencies play footage at some of them. The title is not enough there. The text has
+to say that footage is played, or a still has to show it. A mayor's or a weekly
+briefing is left out even then, because it is not about an incident.
+
+What a person saw to be something else, such as a tribute film or a talk about
+cameras, is listed by hand under "not_footage" in `found.json` and taken out for
+good.
 
 Everything else is kept but hidden until someone follows the "Show unconfirmed"
 link, or adds `unproven=1` to an address. The map, `/feed.xml` and the API follow

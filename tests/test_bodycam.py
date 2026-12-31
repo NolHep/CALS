@@ -540,6 +540,25 @@ def test_talk_about_cameras_is_not_footage(title):
     assert not classify(title).keep
 
 
+@pytest.mark.parametrize("title,said,keep,unsure", [
+    ("City Press Conference", "The mayor speaks about the shooting.", False, True),  # the picture decides
+    ("City Press Conference", "Today the mayor will release body-worn camera footage.", True, False),
+    ("Press Conference - Shooting 2/15/2024", "This press conference contains body-worn camera footage.", True, False),
+    ("OIS Press Conference for October 9", "Body-worn camera video from the incident will be shown.", True, False),
+    ("News Briefing - Release of Video in Officer-Involved Shooting", "", True, False),
+    ("Chief Cox Statement and Video Regarding Officer Involved Shooting", "", True, False),
+    ("Surveillance Video Released in Fatal Shooting", "", False, False),
+    ("Body Camera Program Press Conference", "", False, False),
+    ("Mayor Lily Wu's Media Briefing December 17, 2026", "", False, False),
+    ("LMPD BI WEEKLY PRESSER", "", False, False),
+    ("Mayor Ginther's media briefing on the April 8, 2017 police-involved incident", "", False, True),
+])
+def test_footage_can_be_played_in_a_talk(title, said, keep, unsure):
+    for curated in (False, True):
+        verdict = classify(title, said, curated=curated)
+        assert (verdict.keep, verdict.unsure) == (keep, unsure)
+
+
 def test_detail_pages_give_the_video_and_say_what_it_is():
     def read(name, detail):
         page = LISTS[name][0]
@@ -584,6 +603,7 @@ def test_written_proof(text, yes):
 
 
 def test_a_press_conference_is_not_footage():
+    assert evidence.in_words("City Press Conference", "Today the mayor will release body-worn camera footage.") is None
     assert evidence.in_words("Press Conference: Body-Worn Camera Footage Release", "") is None
     assert evidence.in_words("Press Conference: Shooting", "The video includes body-worn camera footage.") == "description"
     assert evidence.in_words("PRESS CONFERENCE: 35th and Elm", "Links to the body-worn footage can be found here. BWC 1 - OIS 35th and Elm BWC 1") is None
@@ -723,6 +743,15 @@ def test_an_upload_that_says_nothing_waits_for_its_stills(store):
     assert old in store.known("x") and Catalog(HERE, store).incidents == []
     # YouTube is not asked how it plays before it is known to be footage.
     assert store.least_asked(9) == []
+
+
+def test_a_press_conference_is_listed_only_when_the_footage_is_seen_in_it(store):
+    page = playlist_page(("a" * 11, "Press Conference on Tuesday's Officer-Involved Shooting", "9d ago"), ("b" * 11, "Press Conference", "9d ago"))
+    poll_agency(agency(), fetcher(lambda r: httpx.Response(200, text=page), youtube_key=None), store)
+    assert listed(store) == [] and len(store.unchecked(NOW)) == 2
+    check_new(HERE, store, lambda ids: {i: ("overlay" if i[0] == "a" else None, [["some text"]] * 3, []) for i in ids})
+    check_stored(HERE, store)  # as at the next start
+    assert [v["youtube_id"][0] for v in listed(store)] == [v["youtube_id"][0] for v in store.all()] == ["a"]
 
 
 def test_only_so_many_are_looked_into_at_once(store):

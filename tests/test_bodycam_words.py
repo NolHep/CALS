@@ -148,6 +148,19 @@ def test_a_date_that_is_the_releases_does_not_keep_cameras_apart():
     assert day([late, video("b", "Red Deer Circle", recorded="2025-12-17T01:00:00")]) == "2025-12-17"
 
 
+@pytest.mark.parametrize("title,said", [
+    ("Chief Garcia Press Conference - OIS Bahama Dr", "Officer-involved shooting, Bahama Dr"),
+    ("Press Conference 4.6.23 Sheriff Gualtieri releases BWC from deputy-involved shooting.", "Deputy-involved shooting"),
+    ("Statement From The Dallas Police Department Concerning Diamond S. Ross - Part 1 Body Cam", "Diamond S. Ross"),
+    ("PRESS CONFERENCE: Update Regarding May 3, 2025 Officer-Involved Shooting Investigation", "Officer-involved shooting"),
+    ("News Briefing - Release of Video in Officer-Involved Shooting at 5350 Aeropark", "Officer-involved shooting at 5350 Aeropark"),
+    ("BPD Press Conference - 04/07/2020", "Press conference"),
+    ("Statement on Officer's Body Worn Camera Video 7/16/18", "Body camera video"),
+])
+def test_a_press_conference_is_headed_by_what_it_is_about(title, said):
+    assert name([video("a", title)]) == said
+
+
 def test_two_cameras_of_an_officer_without_a_name():
     assert together(video("a", "Bodycam of Second Responding Officer"), video("b", "Dashcam of Second Responding Officer")) == [["a", "b"]]
 
@@ -167,6 +180,10 @@ def test_each_camera_gets_a_name():
 def test_cameras_keep_the_agencys_numbers():
     some = [video("a", "Jovontay Williams Incident BWC Release (2)"), video("b", "Jovontay Williams Incident BWC Release (14)"), video("c", "Jovontay Williams Critical Incident Briefing")]
     assert labels(some, name(some)) == ["Video 2", "Video 14", "Briefing"]
+    some = [video("a", "Critical Incident Briefing: Short Court OIS"), video("b", "Press Conference: Short Court OIS")]
+    assert labels(some, name(some)) == ["Briefing", "Press conference"]
+    some = [video("a", "Critical Incident - Sunday, February 22, 2026"), video("b", "SheriffMinaNewsConference 16x9")]
+    assert labels(some, name(some)) == ["Main video", "Press conference"]
     some = [video("a", f"OIS at 4100 Westheimer - Sauceda {n}") for n in (1, 2)]
     assert labels(some, name(some)) == ["Sauceda 1", "Sauceda 2"]
     some = [video("a", "BWC 393 03112026 1"), video("b", "BWC 393 03112026 2"), video("c", "BWC 347 03112026")]

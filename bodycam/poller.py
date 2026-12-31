@@ -245,7 +245,8 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
         text = row["description"] or said
         # Whether its source is curated is not stored, so only the rules that
         # hold for every source are applied.
-        if not classify(row["title"], text, curated=True).keep:
+        verdict = classify(row["title"], text, curated=True)
+        if not (verdict.keep or verdict.unsure and (row["unsure"] or row["proof"])):
             store.drop(row["agency_id"], row["id"])
             continue
         if facts:

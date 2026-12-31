@@ -40,6 +40,7 @@ _CAMERA = (
 )
 _RANK = r"(?:officers?|ofcr?s?|deput(?:y|ies)|sergeants?|sgt|detectives?|det|lieutenants?|lt|captain|corporal|cpl|troopers?|tpr|agents?|p\.?o|sro)\.?"
 _NAME = r"[A-Z][\w'\u2019-]*\.?"
+_CHIEF = r"(?:(?:[Ii]nterim|[Dd]eputy|[Aa]ssistant|[Aa]cting|[Pp]olice) )*(?:[Cc]hief|[Ss]heriff|[Mm]ayor|[Cc]ommissioner|[Ss]uperintendent)(?: (?!Officer|Deputy|Trooper|Police|Critical|Fatal)[A-Z][\w.'\u2019-]+){1,2}"
 
 # In Las Vegas the radio code of the call may follow, "LLV230800048529 401B #1",
 # and NPR stands before the number of a records request.
@@ -54,6 +55,15 @@ _ASIDE = re.compile(
     r"|blurred|closed caption(?:ed|s)?|audio only|social media version|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full version|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
     re.I,
 )
+# "Chief Garcia Press Conference - OIS Bahama Dr", "Statement From The Dallas Police Department Concerning", "Sheriff Gualtieri releases"
+_TALKS = re.compile(
+    rf"(?:\b{_CHIEF}\s+|(?i:\bduring (?:the )?)?\b[\w/]+['\u2019]s\s+(?=[Pp]resser))?"
+    rf"(?i:\b(?:(?:press|news) (?:conferences?|briefings?)|presser|media availability)\b(?:\s+(?:update|was held|at \d{{1,2}} ?[ap]m))*)(?:\s+with (?:[A-Z]{{2,5}} )?{_CHIEF})?"
+    r"(?i:(?:\s+(?:regarding|concerning|on|about|for|in reference to)(?=\s))?(?:\s+the\b)?)"
+    rf"|(?:\b{_CHIEF}\s+)?(?i:\bstatement(?: and video)?(?: (?:from|by) the [\w ]{{3,40}}?)? (?:regarding|concerning)\b)|\b{_CHIEF} (?i:releases|speaks (?:about|on)|discus+es)(?=\s)"
+    rf"|\bwith {_CHIEF}$|(?i:\bedited video used for\b|(?:\band |& )?\brelease of (?:the )?videos?\b(?: (?:in|of|from)(?=\s))?)"
+)
+_TOPIC = re.compile(r"\b(?:regarding|concerning|on|about|for|in reference to)(?: the)?$", re.I)
 # Everything that is filing. Each becomes a break between two parts of the title.
 _FILING = [
     re.compile(
@@ -69,6 +79,7 @@ _FILING = [
     re.compile(r"[(\[]?\b\d{1,2}:\d\d(?::\d\d)?\s*[-\u2013]\s*\d{1,2}:\d\d(?::\d\d)?\b[)\]]?|\b\d{1,2}:\d\d ?[ap]\.?m\b\.?", re.I),
     DATE,
     re.compile(r"\.(?:mp4|m4v|mov|wmv|avi)\b", re.I),
+    _TALKS,
     _FILED,
     _ASIDE,
     re.compile(rf"\bcaught on (?:[\w'\u2019-]+ ){{0,3}}?{_CAMERA}", re.I),
@@ -90,7 +101,7 @@ _FILING = [
     re.compile(
         r"\b(?:(?:officers?[\s-]*involved )?(?:critical |community |major )?incident |significant event(?=:| briefing) ?)?(?:community |media |video |public |news |press |scene |chief['\u2019]s |sheriff['\u2019]s )*(?:briefings?|debrief(?:s|ing)?|brief|review(?! (?:and|board|committee))|summary|overview|videos?|releases?|released(?: by (?:the )?(?:sheriff|police|chief)\b)?)\b"
         r"(?:\s+(?:videos?|releases?|released|summary|review|footage))*(?:\s+(?:of|from|for|about)(?=\s))?(?:\s+the\b)?|\brecording release\b|(?-i:\bCIV\b)"
-        r"|\b(?:restaurant|store|security|surveillance) camera(?: \w+)? view\b|\barea video(?: footage)?\b|\binitial arrival\b|(?-i:^SOCIAL MEDIA\b|\bFINAL(?= OIS\b| \x00))|\bfollow[\s-]*up(?: to)?\b|\b(?:press|news) conference\b|\bresponse to resistance (?:review )?board\b|\bon[\s-]scene interviews?\b(?:\s*(?:&|and)\s*b-?roll\b)?|\bsocial(?: media)? (?:release|video)\b|(?:\b[A-Z]{2,5} |^)[il]nvestigates(?=\d|\b)(?:\s+the\b)?|(?<!provides )(?<!gives )(?<!shares )(?<!an )\b(?:community )?update[ds]?\b(?:\s+(?:of|on)\b)?|,?\s*\blog\s+#?\d[\d-]+",
+        r"|\b(?:restaurant|store|security|surveillance) camera(?: \w+)? view\b|\barea video(?: footage)?\b|\binitial arrival\b|(?-i:^SOCIAL MEDIA\b|\bFINAL(?= OIS\b| \x00))|\bfollow[\s-]*up(?: to)?\b|\b(?:press|news) conference\b|\bresponse to resistance (?:review )?board\b|\bon[\s-]scene interviews?\b(?:\s*(?:&|and)\s*b-?roll\b)?|\bsocial(?: media)? (?:release|video)\b|(?:\b[A-Z]{2,5} |^)[il]nvestigates(?=\d|\b)(?:\s+the\b)?|(?<!provides )(?<!gives )(?<!shares )(?<!an )\b(?:community )?update[ds]?\b(?:\s+(?:of|on|regarding)\b)?|,?\s*\blog\s+#?\d[\d-]+",
         re.I,
     ),
 ]
@@ -185,7 +196,7 @@ def _cut(text: str, pattern: re.Pattern) -> str:
     def taken(m: re.Match) -> str:
         before, after = text[: m.start()].rstrip(" "), text[m.end():].lstrip(" ")
         if (
-            pattern is _ASIDE or not before or not after or before[-1] in _EDGE or after[0] in _EDGE
+            pattern is _ASIDE or pattern is _TALKS and _TOPIC.search(m.group()) or not before or not after or before[-1] in _EDGE or after[0] in _EDGE
             or _KIND.match(after) or _ENDS_IN_KIND.search(before) or _OFFICER.match(after) or (m.group().lower().startswith("releas") and not re.search(r"\b(?:and|or|to|then)$", before))
         ):
             return "\x00"
@@ -200,12 +211,15 @@ _POLICE_OF = re.compile(rf"\b((?:Police|Sheriff)(?:['\u2019]?s)?(?: Department| 
 OFCR = re.compile(r"\bOfcr?\.? ?(?=\d)", re.I)  # "MPD Ofcr1"
 
 
+def spaced(text: str) -> str:
+    """"CitrinitiLongBodyCam" in words."""
+    return re.sub(r"\b\w*[a-z][A-Z][a-z]+[A-Z][a-z]\w*", lambda m: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", m[0]), text)
+
+
 @lru_cache(maxsize=20000)
 def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str], ...]:
     """What the title says beyond filing, each part with the mark before it."""
-    text = POSTED.sub("", " ".join(title.replace("_", " ").split()))
-    if re.search(r"[a-z][A-Z][a-z]+[A-Z][a-z]", text):  # "CitrinitiLongBodyCam"
-        text = re.sub(r"\b\w*[a-z][A-Z][a-z]+[A-Z][a-z]\w*", lambda m: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", m[0]), text)
+    text = spaced(POSTED.sub("", " ".join(title.replace("_", " ").split())))
     if day := DATE.match(text):
         text = text[day.end():].lstrip(_EDGE) or text
     text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", text))
@@ -266,7 +280,7 @@ _ADDRESS = re.compile(rf"\bat \d+ .*|\b\d{{2,5}} (?:[\w.]+ ){{1,4}}{_STREET}\b\.
 
 def headline(title: str, agency: str = "", city: str = "") -> str:
     """What the title says happened, or "" when it is filing from end to end."""
-    said = [(m, p) for m, p in parts(title, agency, city) if not _OFFICER.match(p)]
+    said = [(m, p) for m, p in parts(title, agency, city) if not (_OFFICER.match(p) or re.fullmatch(_CHIEF, p))]
     said = [(m, p) for m, p in said if not _RECORDING.fullmatch(p)] or said
     if not any(re.search(r"[A-Za-z]{3}|\d(?:st|nd|rd|th)\b", p) for _, p in said):
         said = []

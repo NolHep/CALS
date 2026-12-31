@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from .evidence import about_cameras
+from .evidence import about_cameras, is_talk, says_so
 
 _FOOTAGE = re.compile(
     r"\bbody[\s-]*(?:worn)?[\s-]*cam(?:era)?s?\b|\bbodycams?\b|\bBWC\b"
@@ -37,13 +37,19 @@ _NOT_INCIDENT = re.compile(
 )
 
 # Released alongside footage, but not footage.
-_NOT_VIDEO = re.compile(
-    r"\b911 (?:call|audio)|\bradio (?:traffic|audio)\b|\bdispatch audio\b|\bstatements?\b"
-    r"|\b(?:press|news|media) (?:conference|briefing|availability)\b|\bpresser\b"
-    r"|^update on\b|\bspeaks (?:(?:to|with) .*)?about\b|\baddresses the media\b|\bsurveillance\b|\bstill photo",
+_NOT_VIDEO = re.compile(r"\b911 (?:call|audio)|\bradio (?:traffic|audio)\b|\bdispatch audio\b|\bsurveillance\b|\bstill photo", re.I)
+_INCIDENT_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
+# A mayor's or a weekly briefing may show a clip, but is not about an incident.
+_ROUTINE = re.compile(
+    r"\b(?:weekly|daily|monthly) (?:(?:press|news|media) (?:briefing|conference)|presser)\b"
+    r"|\bmayor\b[\w .'\u2019-]*['\u2019]s (?:press|news|media) (?:briefing|conference)\W*"
+    r"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d|\d|$)",
     re.I,
 )
-_HAS_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
+# "News Briefing - Release of Video in Officer-Involved Shooting"
+_SHOWS_VIDEO = re.compile(
+    r"\bvideos? (?:release[ds]?|shown|used)\b|\breleas(?:e|es|ed|ing) (?:of )?(?:the )?videos?\b|\b(?:and|with|&) videos? (?:of|on|from|regarding)\b", re.I
+)
 
 _TOPICS: tuple[tuple[str, str, re.Pattern], ...] = tuple(
     (key, label, re.compile(pattern, re.I))
@@ -120,10 +126,17 @@ def classify(title: str, description: str = "", *, curated: bool = False) -> Ver
     """Judge one upload. ``curated`` sources only ever publish incidents."""
     text = f"{title}\n{description}"
 
-    if _NOT_VIDEO.search(title) and not (_FOOTAGE.search(title) or _HAS_VIDEO.search(title)):
-        return Verdict(False, "title names a recording or statement other than camera footage")
+    names_footage = _FOOTAGE.search(title) or _INCIDENT_VIDEO.search(title)
+    if _NOT_VIDEO.search(title) and not names_footage:
+        return Verdict(False, "title names a recording other than camera footage")
     if about_cameras(title):
         return Verdict(False, "title is about cameras, not from one")
+    # Agencies also play footage at a press conference. The text names it, or the picture shows it.
+    if is_talk(title) and not (names_footage or _SHOWS_VIDEO.search(title)):
+        if _ROUTINE.search(title):
+            return Verdict(False, "title names a routine briefing")
+        told = says_so(description)
+        return Verdict(told, "text of a talk names camera footage" if told else "title names a talk", unsure=not told)
     if curated:
         return Verdict(True, "published on an incident release page")
     if _NOT_INCIDENT.search(title):
