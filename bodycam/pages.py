@@ -481,7 +481,8 @@ def _facts(i: Incident, v: dict) -> str:
         facts.append(("Camera's clock", f"{at:%b} {at.day}, {at.year}{time}".replace(", 0", ", ")))
     if (out := released(v)) and out != released(i.release):
         facts.append(("Released", out))
-    facts.append(("Published by", _link(i.publisher.path, i.publisher.name)))
+    name, path = v["by"]
+    facts.append(("Published by", _link(path, name)))
     if i.named and i.named.get("source"):
         facts.append(("Name from", _link(i.named["source"], i.named["by"])))
     if i.topics:
@@ -530,7 +531,7 @@ def watch_head(i: Incident, v: dict, site: str) -> Head:
         title += f", {_day(i.happened)}"
     if len(i.videos) > 1 and v is not i.lead:
         title += f" ({v['label']})"
-    about = i.story or f"Body camera footage published by {i.publisher.name}. {_when(i)}."
+    about = i.story or f"Body camera footage published by {v['by'][0]}. {_when(i)}."
     image = _still(v, "hq") if v["youtube_id"] and v["plays"] != "gone" else ""
     data = {"name": title}
     if (source := player(v)) and image and v["proof"]:
@@ -571,7 +572,7 @@ def report(i: Incident, v: dict, error: str = "") -> str:
 <p><label for="note">Details, if they help</label> <textarea id="note" name="note" rows="5" maxlength="1000"></textarea></p>
 <p><button>Send</button></p>
 </form>
-<p class="quiet">This site only links to the video. To have it taken down everywhere, ask {escape(i.publisher.name)}, which published it.</p>
+<p class="quiet">This site only links to the video. To have it taken down everywhere, ask {escape(v['by'][0])}, which published it.</p>
 </main>""",
     )
 

@@ -271,6 +271,8 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     if named or headline in _NOTHING_SAID or _SPARE.search(" ".join([title, headline, *written])):
         for v in videos:
             v["front"] = None
+    for v in videos:
+        v["by"] = _posted_by(agencies[v["agency_id"]], publishers[v["agency_id"]])
     if headline in _NOTHING_SAID and 0 < len(story) <= 120 and text.startswith(story):
         headline, story = story.rstrip("."), ""  # the title says nothing, the text begins with what happened
     happened = (named or {}).get("happened") or day(told)
@@ -287,6 +289,12 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
         story=story, length=sum(v["length"] or 0 for v in videos), watched=sum(v["watched"] or 0 for v in videos), places=frozenset(places), named=named,
         words=_plain(" ".join([title, headline, *written, *names, *kinds, *{v["label"] for v in parts}])),
     )
+
+
+def _posted_by(agency: Agency, publisher: Publisher) -> tuple[str, str]:
+    """Whose channel a video is on, and the agency's page. A city can post what its police filmed."""
+    own = agency.name.split(",")[0]
+    return publisher.name if own == publisher.name.split(",")[0] else own, publisher.path
 
 
 def _short(agency: str) -> set[str]:

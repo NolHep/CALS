@@ -235,6 +235,17 @@ def test_an_agency_and_the_archives_copy_of_it_are_one(client):
     assert "list=UUx" in pages.channel(Catalog([agency(source="UUx PLx PLy")], _empty()).by_source["apd"])
 
 
+def test_a_video_is_said_to_be_from_the_channel_it_is_on(store):
+    """A city can post what its police filmed."""
+    store.add(row("ia:7", "Bodycam: Traffic stop on Lamar", "apd-archive", days=300, youtube=None, page_url="https://archive.org/details/7"))
+    store.record_checks({"ia:7": "title"}, NOW)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    where = '<dt>Published by</dt><dd><a href="/agency/austin-police-department-tx">%s</a></dd>'
+    key = found(client, q="lamar")[0]
+    assert where % "City of Austin" in client.get(client.get(f"/v/{key}").headers.get("location", f"/v/{key}")).text
+    assert where % "Austin Police Department" in client.get(client.get(f"/v/{SHOT}").headers.get("location", f"/v/{SHOT}")).text
+
+
 def _empty():
     return Store(":memory:")
 
