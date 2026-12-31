@@ -22,6 +22,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from . import details
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 from .registry import Agency
@@ -84,18 +85,39 @@ def _find(node, key: str) -> Iterator[dict]:
             yield from _find(value, key)
 
 
+_LENGTH = re.compile(r"(?:(\d+):)?(\d{1,2}):(\d\d)")
+_COUNT = re.compile(r"([\d.,]+)\s*([KMB]?)(?:\s+views?)?", re.I)
+
+
+def _seconds(badges: Iterator[dict]) -> int | None:
+    """The length in a thumbnail's corner: "7:09" or "1:02:33"."""
+    for badge in badges:
+        if m := _LENGTH.fullmatch(str(badge.get("text", "")).strip()):
+            return int(m[1] or 0) * 3600 + int(m[2]) * 60 + int(m[3])
+    return None
+
+
+def _views(texts: list[str]) -> int | None:
+    """"2.8K" stands on its own among the texts under a title."""
+    for text in texts:
+        if m := _COUNT.fullmatch(text.strip()):
+            return round(float(m[1].replace(",", "")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[m[2].upper()])
+    return None
+
+
 def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
     """The videos on a public playlist page. It gives ages such as "2mo ago"."""
     start = _DATA.search(body)
     if not start:
         raise FeedError("YouTube returned a page without a video list")
     data, _ = json.JSONDecoder().raw_decode(body, start.end())
+    playlist = next(_find(data.get("metadata"), "playlistMetadataRenderer"), {}).get("title")
     uploads = []
     for item in _find(data, "lockupViewModel"):
         meta = next(_find(item, "lockupMetadataViewModel"), {})
         title = meta.get("title", {}).get("content", "").strip()
-        rows = " | ".join(t["content"] for t in _find(meta.get("metadata"), "text") if "content" in t)
-        age = _AGE.search(rows)
+        texts = [t["content"] for t in _find(meta.get("metadata"), "text") if "content" in t]
+        age = _AGE.search(" | ".join(texts))
         # Private and deleted videos have no age.
         if item.get("contentType") != "LOCKUP_CONTENT_TYPE_VIDEO" or not (title and age):
             continue
@@ -105,11 +127,14 @@ def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
         # "1y ago" is anything from one year to two, so take the middle, but
         # never before the incident itself.
         published = latest if unit <= 1 else latest - timedelta(days=unit / 2)
+        # Videos of one age keep the order the list has them in.
+        published -= timedelta(seconds=len(uploads))
         if happened:
             published = max(published, datetime(happened.year, happened.month, happened.day, tzinfo=timezone.utc))
         uploads.append(
             Upload(
-                f"yt:{vid}", title, "", watch_url(vid), published, vid, dated=unit <= 1, incident=happened
+                f"yt:{vid}", title, "", watch_url(vid), published, vid, dated=unit <= 1, incident=happened,
+                length=_seconds(_find(item, "thumbnailBadgeViewModel")), watched=_views(texts), playlist=playlist,
             )
         )
     return uploads
@@ -218,6 +243,7 @@ class Fetcher:
         self._pause = pause
         self._youtube_turn = threading.Lock()
         self._youtube_closed_until = 0.0
+        self._pages_closed_until = 0.0
         self._reread: dict[str, float] = {}
 
     def _get(self, url: str, params: dict | None = None, headers: dict | None = None, ok=(200,)):
@@ -244,7 +270,7 @@ class Fetcher:
                 # picked because they hold only incidents.
                 picked = not playlist.startswith("UU")
                 for upload in read(playlist, known):
-                    yield replace(upload, curated=picked)
+                    yield replace(upload, curated=picked, playlist=upload.playlist if picked else None)
                 self._reread[playlist] = time.monotonic() + 86400
         elif agency.kind == "rss":
             yield from parse_rss(self._get(agency.source).content)
@@ -270,6 +296,27 @@ class Fetcher:
                 self._youtube_closed_until = time.monotonic() + 6 * 3600
                 raise FeedError("YouTube turned the request down")
         return parse_youtube_page(response.text, datetime.now(timezone.utc))
+
+    def player(self, video_id: str, site: str) -> dict:
+        """How a video plays on ``site``. YouTube answers for a site, not in general."""
+        with self._youtube_turn:
+            time.sleep(self._pause)
+            page = self._get(f"https://www.youtube.com/embed/{video_id}", {"hl": "en"}, {"Referer": site})
+        plays, length = details.player(page.text)
+        return {"plays": plays, "length": length}
+
+    def post(self, video_id: str) -> tuple[str, datetime | None]:
+        """What the agency wrote under a video, and when it was posted."""
+        with self._youtube_turn:
+            if time.monotonic() < self._pages_closed_until:
+                raise FeedError("waiting because YouTube turned down an earlier request for a video's page")
+            time.sleep(self._pause)
+            page = self._get("https://www.youtube.com/watch", {"v": video_id, "hl": "en"}, ok=(200, 403, 429))
+            said = details.post(page.text) if page.status_code == 200 and page.url.host == "www.youtube.com" else None
+            if said is None:
+                self._pages_closed_until = time.monotonic() + 86400
+                raise FeedError("YouTube turned down a request for a video's page")
+        return said
 
     def _youtube_api(self, playlist: str, known: set[str]) -> Iterator[Upload]:
         # A header keeps the key out of URLs, and so out of logs and errors.

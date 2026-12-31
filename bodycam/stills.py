@@ -1,10 +1,11 @@
 """Read the text in stills from YouTube videos, looking for a camera's stamp.
 
-YouTube keeps three stills from inside every video, a quarter, a half and three
-quarters of the way through. Cameras print their name in the top right corner,
-so that part of the large still is read first, then the whole small one for
-captions. The text reader needs a few hundred megabytes, so
-it runs in a process of its own that ends when the work is done.
+YouTube keeps three stills from inside every video. Cameras print their name and
+the time in the top right corner, so that part of the large stills is read
+first, then the whole small ones for captions. The picture that stands for the
+video is read last: agencies put the kind and the place on a title card. The
+text reader needs a few hundred megabytes, so it runs in a process of its own
+that ends when the work is done.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 import logging
 import subprocess
 import sys
+from functools import lru_cache
 
 import httpx
 
@@ -42,9 +44,10 @@ def works() -> bool:
         return False
 
 
-def read(video_ids: list[str]) -> dict[str, str | None]:
-    """The proof found in each video, or None. Videos that could not be read are left out."""
-    return dict(json.loads(line) for line in _run(video_ids).stdout.splitlines())
+def read(video_ids: list[str]) -> dict[str, tuple[str | None, list[list[str]], list[str]]]:
+    """For each video the proof found, or None, the text in the corner of each
+    still, and the text on its title card. Videos that could not be read are left out."""
+    return {video: (proof, corners, card) for video, proof, corners, card in map(json.loads, _run(video_ids).stdout.splitlines())}
 
 
 def _main() -> None:
@@ -52,30 +55,41 @@ def _main() -> None:
     import numpy as np
     from rapidocr_onnxruntime import RapidOCR
 
-    reader = RapidOCR(use_angle_cls=False)
+    @lru_cache
+    def reader(size: str) -> RapidOCR:
+        # A camera's stamp is a few small lines, read best when the corner is not blown up.
+        corner = {"det_model_path": None, "det_limit_side_len": 480} if size == "maxres" else {}
+        return RapidOCR(use_angle_cls=False, **corner)
+
+    reader("maxres")
     with httpx.Client(timeout=20, headers={"User-Agent": "bodycam-map/0.1"}) as client:
         for video in sys.stdin.read().split():
-            proof, stills = None, 0
+            proof, stills, corners, card = None, 0, [], []
             try:
-                for size, n in [(size, n) for size in ("maxres", "hq") for n in (2, 3, 1)]:
+                for size, n in [*((size, n) for size in ("maxres", "hq") for n in (2, 3, 1)), ("hq", "default")]:
+                    if size == "hq" and proof and n != "default":
+                        continue
                     response = client.get(_STILL.format(video, size, n))
                     if response.status_code != 200:
                         continue
                     picture = cv2.imdecode(np.frombuffer(response.content, np.uint8), cv2.IMREAD_COLOR)
                     stills += 1
                     height, width = picture.shape[:2]
-                    if size == "maxres":
-                        picture = picture[: height // 2, width // 2 :]
-                    else:  # YouTube adds black bars above and below a wide picture.
+                    if height * 4 == width * 3:  # YouTube adds black bars above and below a wide picture.
                         picture = picture[height // 8 : height * 7 // 8]
-                    found, _ = reader(picture)
-                    proof = in_picture([[line[1] for line in found or []]])
-                    if proof:
-                        break
+                    if size == "maxres":
+                        picture = picture[: len(picture) // 3, width // 2 :]
+                    found, _ = reader(size)(picture)
+                    lines = [line[1] for line in found or []]
+                    if size == "maxres":
+                        corners.append(lines)
+                    if n == "default":
+                        card = lines
+                    proof = proof or in_picture([lines])
             except httpx.HTTPError:
                 continue
             if stills:
-                print(json.dumps([video, proof]), flush=True)
+                print(json.dumps([video, proof, corners, card]), flush=True)
 
 
 if __name__ == "__main__":

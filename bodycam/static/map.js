@@ -21,7 +21,7 @@
     return lon < -140 ? hawaii(lon, lat) : mainland(lon, lat);
   };
 
-  const params = new URLSearchParams(location.search);
+  const box = document.getElementById("map");
   const country = L.latLngBounds([-230, -366], [246, 350]);
   const map = L.map("map", {
     crs: L.CRS.Simple, zoomSnap: 0, minZoom: -3, maxZoom: 5, maxBounds: country, maxBoundsViscosity: 1,
@@ -30,20 +30,19 @@
   });
   const settle = () => {
     map.setMinZoom(-3);
-    map.fitBounds(country, { animate: false });
+    map.fitBounds(country, { animate: false, padding: [12, 12] });
     map.setMinZoom(map.getZoom());
   };
   settle();
   L.control.zoom({ position: "bottomright" }).addTo(map);
   const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
   const pins = L.layerGroup().addTo(map);
-  const nameOf = (p) => (p.located ? `${p.city}, ${p.state}` : p.state);
-  let places = [], channels = [];
+  let places = [], quiet = [];
 
-  function go(place) {
-    params.set("location", place);
-    params.delete("page");
-    location.search = params;
+  // A pin leads to its place's page, with the kind and the dates that are chosen here.
+  function go(path) {
+    const kept = [...new URLSearchParams(location.search)].filter(([k]) => ["topic", "days", "here", "unproven"].includes(k));
+    location.href = path + (kept.length ? `?${new URLSearchParams(kept)}` : "");
   }
 
   // Pins that would overlap at this zoom become one. Places come biggest first.
@@ -57,29 +56,28 @@
     }
     pins.clearLayers();
     for (const { places: group } of groups) {
-      const releases = group.reduce((n, p) => n + p.releases, 0);
-      const size = Math.min(42, 22 + 3 * Math.log2(releases));
-      const names = [...new Set(group.map(nameOf))];
-      const title = `${names.length > 1 ? `${names.length} places near ${names[0]}` : names[0]}: ${releases}`;
+      const incidents = group.reduce((n, p) => n + p.incidents, 0);
+      const size = Math.min(38, 20 + 2.6 * Math.log2(incidents));
+      const title = `${group.length > 1 ? `${group.length} places near ${group[0].name}` : group[0].name}: ${incidents}`;
       const badge = document.createElement("div");
       badge.className = "pin";
       badge.style.width = badge.style.height = `${size}px`;
-      badge.textContent = releases;
+      badge.textContent = incidents;
       L.marker(group[0].at, {
         title, alt: title, icon: L.divIcon({ html: badge, className: "", iconSize: [size, size] }),
       }).on("click", () => {
-        if (names.length > 1 && map.getZoom() < map.getMaxZoom()) {
+        if (group.length > 1 && map.getZoom() < map.getMaxZoom()) {
           map.fitBounds(group.map((p) => p.at), { padding: [60, 60] });
-        } else go(names[0]);
+        } else go(group[0].path);
       }).addTo(pins);
     }
-    for (const c of channels) {
-      const at = map.latLngToLayerPoint(c.at);
+    // An agency with a channel of its own, but nothing confirmed from it.
+    for (const p of quiet) {
+      const at = map.latLngToLayerPoint(p.at);
       if (groups.some((g) => g.at.distanceTo(at) < 26)) continue;
-      const title = `${c.city}, ${c.state}`;
-      L.marker(c.at, {
-        title, alt: title, zIndexOffset: -1000, icon: L.divIcon({ html: '<div class="dot"></div>', className: "", iconSize: [20, 20] }),
-      }).on("click", () => go(title)).addTo(pins);
+      L.marker(p.at, {
+        title: p.name, alt: p.name, zIndexOffset: -1000, icon: L.divIcon({ html: '<div class="dot"></div>', className: "", iconSize: [20, 20] }),
+      }).on("click", () => go(p.path)).addTo(pins);
     }
   }
   map.on("zoomend", draw);
@@ -91,12 +89,17 @@
       filter: (f) => !/Puerto|Virgin Islands|Guam|Mariana|Samoa/.test(f.properties.name),
       coordsToLatLng: ([lon, lat]) => flat(lon, lat),
     }).addTo(map));
-  get("/api/places" + location.search).then((body) => {
-    [places, channels] = [body.places, body.channels].map((list) => list.map((p) => ({ ...p, at: flat(p.lon, p.lat) })));
-    const all = [...places, ...channels];
-    if (all.length && params.get("location")) {
-      map.fitBounds(all.map((p) => p.at), { maxZoom: map.getMinZoom() + 1.5, padding: [60, 60], animate: false });
+  get(box.dataset.places).then((body) => {
+    [places, quiet] = [body.places, body.quiet].map((list) => list.map((p) => ({ ...p, at: flat(p.lon, p.lat) })));
+    let around = "zoom" in box.dataset ? [...places, ...quiet].map((p) => p.at) : [];
+    if (box.dataset.near) {
+      const [lat, lon] = box.dataset.near.split(",").map(Number);
+      const here = flat(lon, lat);
+      const closest = places.map((p) => p.at).sort((a, b) => map.distance(here, a) - map.distance(here, b)).slice(0, 4);
+      around = [here, ...closest];
+      L.marker(here, { interactive: false, icon: L.divIcon({ html: "\u00d7", className: "here", iconSize: [20, 20] }) }).addTo(map);
     }
+    if (around.length) map.fitBounds(around, { maxZoom: map.getMinZoom() + 1.8, padding: [50, 50], animate: false });
     draw();
   }).catch(() => {});
 }

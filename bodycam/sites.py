@@ -31,7 +31,9 @@ def _worn(text: str, stated: Callable[[str], bool] = says_so) -> bool | None:
 
 
 def text_of(fragment: str) -> str:
-    return re.sub(r"[\s\u200b]+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+    # Some editors leave zero-width spaces inside words: "F\u200batal".
+    text = html.unescape(re.sub(r"<[^>]+>", " ", fragment)).replace("\u200b", "")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _links(fragment: str) -> list[tuple[str, str]]:

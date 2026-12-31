@@ -1,8 +1,8 @@
 "use strict";
 {
-  // One view per release, per browser, per day. The day is kept in the browser
+  // One view per video, per browser, per day. The day is kept in the browser
   // only; the server stores a number and nothing about who watched.
-  const id = new URLSearchParams(location.search).get("id");
+  const id = document.body.dataset.video;
   const key = `viewed:${id}`;
   const today = new Date().toDateString();
   const count = () => {

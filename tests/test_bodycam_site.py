@@ -1,0 +1,500 @@
+"""The site: what is listed, found, followed and reported."""
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from xml.etree import ElementTree as ET
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
+
+from bodycam import pages, push
+from bodycam.app import create_app
+from bodycam.catalog import Catalog, key_of, locate_zip, miles
+from bodycam.poller import ask_player, check_stored, poll_all, read_posts
+from bodycam.registry import Agency
+from bodycam.store import Store, stamp
+
+NOW = datetime.now(timezone.utc)
+SITE = "https://map.example"
+SHOT, CHASE, CRASH, BRIEF = (letter * 11 for letter in "acdp")
+
+
+def agency(**kw):
+    base = dict(id="apd", name="Austin Police Department", city="Austin", state="TX", lat=30.27, lon=-97.74, kind="youtube",
+                source="UUapd", home="https://www.youtube.com/@AustinPolice", group="official youtube")
+    return Agency(**{**base, **kw})
+
+
+AGENCIES = [
+    agency(),
+    agency(id="apd-archive", name="City of Austin, Internet Archive copy", kind="internet_archive", source="aus", home="https://archive.org/details/aus"),
+    agency(id="hpd", name="Houston Police Department", city="Houston", lat=29.76, lon=-95.37, home="https://www.youtube.com/@houstonpolice"),
+    agency(id="nyag", name="New York Attorney General, Special Investigation", city="Albany", state="NY", lat=42.65, lon=-73.75,
+           kind="rss", source="https://ag.example/feed", home="https://ag.example", group="oversight", statewide=True),
+]
+
+
+def row(video_id, title, agency_id="apd", days=1, **more):
+    place = {"hpd": ("Houston", 29.76, -95.37), "nyag": ("Rochester", 43.16, -77.61)}.get(agency_id, ("Austin", 30.27, -97.74))
+    youtube = more.pop("youtube", video_id)
+    base = dict(id=f"yt:{youtube}" if youtube else video_id, agency_id=agency_id, title=title, description="", url="https://www.youtube.com/watch?v=" + video_id if youtube else "https://ag.example/r",
+                youtube_id=youtube, published=stamp(NOW - timedelta(days=days)), dated=1, incident_date=None, place=None, city=place[0], lat=place[1], lon=place[2],
+                located=1, first_seen=stamp(NOW - timedelta(days=days)))
+    return base | more
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(str(tmp_path / "b.sqlite3"))
+    for r in (
+        row(SHOT, "Bodycam: 100% real shooting on Main Street", incident_date="2026-10-04", length=61, watched=2800),
+        row(CHASE, "Bodycam: Pursuit ends at a donut shop", days=200, length=600, watched=5),
+        row(CRASH, "Bodycam: Rollover crash", "hpd", days=40),
+        row("ny:1", "Death of Pat Doe", "nyag", days=3, youtube=None, description="Released body-worn camera footage of the death of Pat Doe, who died on October 4, 2026 following an encounter with police in Rochester."),
+        row(BRIEF, "Officer-involved shooting briefing", "hpd", days=2),
+    ):
+        s.add(r)
+    s.record_checks({f"yt:{SHOT}": "title", f"yt:{CHASE}": "overlay", f"yt:{CRASH}": "title", "ny:1": "description", f"yt:{BRIEF}": ""}, NOW)
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def client(store):
+    return TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+
+
+def found(client, **asked):
+    answer = client.get("/api/incidents", params=asked)
+    assert answer.status_code == 200, answer.text
+    return [i["videos"][0]["key"] for i in answer.json()["incidents"]]
+
+
+def listed(page):
+    return re.findall(r'<li data-key="([\w-]+)"', page.text)
+
+
+NY = key_of("ny:1")
+
+
+@pytest.mark.parametrize("asked,keys", [
+    ({}, [SHOT, NY, CRASH, CHASE]),
+    ({"unproven": 1}, [SHOT, BRIEF, NY, CRASH, CHASE]),
+    ({"days": 90}, [SHOT, NY, CRASH]),
+    ({"topic": "shooting"}, [SHOT]),
+    ({"q": "100%"}, [SHOT]),
+    ({"q": "bodycam of a police chase"}, [CHASE]),  # another word for a pursuit
+    ({"q": "austin shootings"}, [SHOT]),
+    ({"q": "APD"}, [SHOT, CHASE]),
+    ({"q": "man"}, []),  # not Main Street
+    ({"location": "Austin, TX"}, [SHOT, CHASE]),
+    ({"location": "texas"}, [SHOT, CRASH, CHASE]),
+    ({"location": "rochester, new york"}, [NY]),
+    ({"location": "Buffalo, NY"}, []),
+    ({"location": "77002"}, [CRASH, SHOT, CHASE, NY]),  # closest first
+    ({"near": "43,-77"}, [NY, CRASH, SHOT, CHASE]),
+    ({"agency": "austin-police-department-tx"}, [SHOT, CHASE]),
+    ({"here": 1}, [SHOT, CRASH, CHASE]),
+    ({"sort": "watched"}, [SHOT, CHASE, NY, CRASH]),
+    ({"sort": "long"}, [CHASE, SHOT, NY, CRASH]),
+])
+def test_what_is_found(client, asked, keys):
+    assert found(client, **asked) == keys
+
+
+@pytest.mark.parametrize("wrong", [{"location": "Nowhereville"}, {"topic": "nope"}, {"sort": "nope"}, {"agency": "nope"}, {"near": "x"}, {"days": "x"}])
+def test_a_wrong_filter_is_refused_not_ignored(client, wrong):
+    assert client.get("/api/incidents", params=wrong).status_code == 400
+    if "location" not in wrong:
+        page = client.get("/" if "agency" not in wrong else "/agency/nope", params=wrong)
+        assert page.status_code in (400, 404) and not listed(page)
+
+
+def test_home(client):
+    page = client.get("/")
+    assert listed(page) == [SHOT, NY, CRASH, CHASE]
+    assert "4 videos of 4 incidents, published by 3 US agencies" in page.text
+    assert "Show 1 unconfirmed" in page.text and "Not confirmed" not in page.text
+    assert "Officer-involved" not in page.text
+    everything = client.get("/", params={"unproven": 1}).text
+    assert everything.count("Not confirmed") == 1 and "Hide unconfirmed" in everything and 'type="hidden" name="unproven"' in everything
+    assert f'<a href="/v/{SHOT}/100-real-shooting-on-main-street-austin">100% real shooting on Main Street</a>' in page.text
+    assert "Happened Oct 4, 2026, released" in page.text and "1:01 \u00b7 2.8K views" in page.text
+    assert "Pat Doe died on October 4, 2026" in page.text and "On the agency&#x27;s site" in page.text
+
+
+def test_only_what_just_came_out_can_be_new_to_a_visitor(client, store):
+    store.add(row("e" * 11, "Bodycam: Burglary on Elm Street", days=300, first_seen=stamp(NOW)))
+    store.record_checks({"yt:" + "e" * 11: "overlay"}, NOW)
+    page = TestClient(create_app(AGENCIES, store, poll_minutes=0)).get("/tx/austin").text
+    assert re.search(f'<li data-key="{SHOT}" data-seen="[^"]+">', page) and f'<li data-key="{"e" * 11}">' in page
+
+
+def test_what_people_type_is_never_markup(client):
+    for path in ("/", "/tx", "/agency/austin-police-department-tx"):
+        page = client.get(path, params={"q": '"><script>alert(1)</script>'})
+        assert page.status_code == 200 and "<script>alert" not in page.text
+
+
+def test_a_search_for_a_place_goes_to_its_page(client):
+    to = lambda **asked: client.get("/", params=asked).headers.get("location")
+    assert to(q="Houston") == to(location="houston tx") == "/tx/houston"
+    assert to(q="texas", topic="crash") == "/tx?topic=crash"
+    assert to(location="Austin", q="chase") == "/tx/austin?q=chase"
+    assert to(agency="austin-police-department-tx", days="30") == "/agency/austin-police-department-tx?days=30"
+    # Several towns have this name, and none of them has footage.
+    which = client.get("/", params={"q": "Springfield"}).text
+    assert "Which one?" in which and 'href="/il/springfield"' in which and 'href="/mo/springfield"' in which
+
+
+def test_a_search_without_an_exact_answer_shows_the_closest(client):
+    page = client.get("/", params={"q": "chase near a bakery"})
+    assert listed(page) == [CHASE] and "These have \u201cchase\u201d" in page.text
+    assert "/api/places?q=chase\"" in page.text  # the map shows the same
+    nothing = client.get("/", params={"q": "zebra"})
+    assert nothing.status_code == 200 and not listed(nothing) and "Nothing found" in nothing.text or "Try a city" in nothing.text
+    near = client.get("/", params={"q": "77002"})
+    assert listed(near)[0] == CRASH and "Closest to 77002" in near.text and "162 miles" not in listed(near)
+    assert 'data-places="/api/places?"' in near.text and "miles away" in near.text
+
+
+def test_place_pages(client):
+    page = client.get("/tx/austin")
+    assert listed(page) == [SHOT, CHASE] and "<h1>Austin, TX</h1>" in page.text
+    assert 'href="/agency/austin-police-department-tx"' in page.text and 'data-follow="tx/austin"' in page.text
+    assert client.get("/TX/austin").headers["location"] == "/tx/austin"
+    state = client.get("/tx")
+    assert "<h1>Texas</h1>" in state.text and '<a href="/tx/austin">Austin</a> 2' in state.text
+    # A town with nothing of its own shows what is closest and says so.
+    empty = client.get("/tx/waco")
+    assert empty.status_code == 200 and "No footage from Waco, TX yet" in empty.text and listed(empty)[0] == SHOT
+    for path in ("/zz", "/tx/nowhere", "/v/nope", "/agency/nope", "/report?id=nope", "/release?id=nope", "/channel?id=nope"):
+        assert client.get(path).status_code == 404, path
+
+
+@pytest.fixture
+def county(store):
+    """A sheriff whose title cards name the town, or do not."""
+    sheriff = agency(id="hcso", name="Harris County Sheriff's Office", city="Harris County", lat=29.83, lon=-95.44, home="https://www.youtube.com/@HCSOTexas")
+    at = dict(city="Harris County", lat=29.83, lon=-95.44)
+    for video, day, card in (("s" * 11, "2026-10-01", "Critical Incident\nDeputy-InvolvedShooting\nPASADENA,TX"), ("t" * 11, "2026-10-09", "HARRIS\nCOUNTY\nIn-CustodyDeath")):
+        store.add(row(video, f"Critical Incident Video, {day}", "hcso", days=9, incident_date=day) | at)
+        store.learn(f"yt:{video}", card=card)
+        store.record_checks({f"yt:{video}": "overlay"}, NOW)
+    return [*AGENCIES, sheriff]
+
+
+def test_a_county_has_what_happened_in_its_towns(county, store):
+    client = TestClient(create_app(county, store, poll_minutes=0))
+    page = client.get("/tx/harris-county").text
+    assert re.findall(r"<h3><a [^>]+>(.*?)</a></h3>\s*<p>(.*?) \u00b7", page.replace("Happened", "\u00b7")) == [("Deputy-involved shooting", "Pasadena, TX")]
+    assert "In-custody death" in page and "Harris County, TX \u00b7" not in page  # which goes without saying there
+    town = client.get("/tx/pasadena").text
+    assert "Deputy-involved shooting" in town and "In-custody death" not in town
+    assert '<a href="/agency/harris-county-sheriffs-office-tx">' in town  # who published it
+    # Each place says how many incidents its own page has.
+    assert '<a href="/tx/harris-county">Harris County, TX</a> 2' in town and '<a href="/tx/houston">Houston, TX</a> 1' in town
+    assert '<a href="/tx/harris-county">Harris County</a> 2' in client.get("/tx").text
+    assert {p["name"]: p["incidents"] for p in client.get("/api/places?location=tx").json()["places"]} == {"Austin, TX": 2, "Houston, TX": 1, "Pasadena, TX": 1, "Harris County, TX": 1}
+    assert found(client, topic="shooting", location="harris county tx") == ["s" * 11] and found(client, q="pasadena shooting") == ["s" * 11]
+
+
+def test_followers_of_a_county_hear_of_its_towns(county, store):
+    i = next(i for i in Catalog(county, store).incidents if i.city == "Pasadena")
+    assert push._about(i) == {"tx", "tx/pasadena", "tx/harris-county", "agency/harris-county-sheriffs-office-tx"}
+
+
+def test_an_agency_and_the_archives_copy_of_it_are_one(client):
+    page = client.get("/agency/austin-police-department-tx").text
+    assert "Internet Archive copy" in page and ">YouTube channel<" in page and "Follow Austin Police Department" in page
+    assert "https://www.youtube-nocookie.com/embed/videoseries?list=UUapd" in page
+    assert client.get("/channel?id=apd-archive").headers["location"] == "/agency/austin-police-department-tx#channel"
+    assert "videoseries" not in client.get("/agency/new-york-attorney-general-ny").text
+    assert "list=PLx" in pages.channel(Catalog([agency(source="UUx PLx")], _empty()).by_source["apd"])
+    assert "list=UUx" in pages.channel(Catalog([agency(source="UUx PLx PLy")], _empty()).by_source["apd"])
+
+
+def _empty():
+    return Store(":memory:")
+
+
+def test_watch_pages(client):
+    path = f"/v/{SHOT}/100-real-shooting-on-main-street-austin"
+    assert client.get(f"/v/{SHOT}").headers["location"] == client.get(f"/release?id=yt:{SHOT}").headers["location"] == path
+    page = client.get(path).text
+    assert f"https://www.youtube-nocookie.com/embed/{SHOT}" in page and "Named in the title" in page
+    assert f'<link rel="canonical" href="{SITE}{path}">' in page
+    data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page)[1])
+    assert (data["@type"], data["duration"], data["embedUrl"][:42]) == ("VideoObject", "PT61S", "https://www.youtube-nocookie.com/embed/aaaa"[:42])
+    assert f'<a href="/v/{CHASE}/' in page  # more from Austin
+    away = client.get(f"/v/{NY}/death-of-pat-doe-rochester").text
+    assert "Watch on ag.example" in away and "<iframe" not in away and "ld+json" not in away
+
+
+@pytest.mark.parametrize("plays,says", [("age", "to adults who are signed in"), ("no", "play only on YouTube"), ("gone", "taken this video off YouTube")])
+def test_what_does_not_play_here_says_why(store, plays, says):
+    store.learn(f"yt:{SHOT}", plays=plays)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0))
+    page = client.get(f"/v/{SHOT}").text
+    assert says in page and "<iframe" not in page and ("Watch on YouTube" in page) == (plays != "gone")
+    assert "nly on YouTube" in client.get("/tx/austin").text or plays == "gone"
+    assert found(client, here=1) == [CRASH, CHASE]
+
+
+def test_an_incident_opens_with_a_video_that_plays_here(store):
+    address = "Critical Incident - 2026-10-01 at 12 Oak Street"
+    for n, (label, plays) in enumerate((("Smith", "age"), ("Jones", "yes"), ("Brown", None))):
+        store.add(row(str(n) * 11, f"{address} - {label}", "hpd", days=9 - n, incident_date="2026-10-01", length=60 * (n + 1)))
+        store.learn(f"yt:{str(n) * 11}", plays=plays)
+        store.record_checks({f"yt:{str(n) * 11}": "overlay" if label != "Brown" else ""}, NOW)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0))
+    (one,) = [i for i in client.get("/api/incidents").json()["incidents"] if len(i["videos"]) > 1]
+    assert one["key"] == "1" * 11 and one["headline"] == "Critical incident at 12 Oak Street"
+    assert [v["label"] for v in one["videos"]] == ["Brown", "Jones", "Smith"]
+    page = client.get(one["url"]).text
+    assert "3 videos of this incident" in page and "<small>1:00 \u00b7 YouTube</small>" in page
+    assert client.get(f"/v/{'0' * 11}").url.path == f"/v/{'0' * 11}/critical-incident-at-12-oak-street-houston"
+    assert "3 videos, 6 min" in client.get("/tx/houston").text
+
+
+def test_views_are_counted(client, store):
+    path = f"/v/{CRASH}/rollover-crash-houston"
+    assert '<span id="views">0</span> here' in client.get(path).text
+    assert client.post("/api/view", params={"id": CRASH}).json() == {"views": 1}
+    assert client.post("/api/view", params={"id": f"yt:{CRASH}"}).json() == {"views": 2}  # as earlier pages asked
+    assert '<span id="views">2</span> here' in client.get(path).text and "2 views" in client.get("/tx/houston").text
+    store.add(row(CRASH, "Bodycam: Rollover crash", "hpd", days=40))  # the next poll does not reset it
+    assert [v["views"] for v in store.all() if v["youtube_id"] == CRASH] == [2]
+    assert client.post("/api/view", params={"id": "nope"}).status_code == 404
+    assert client.get("/api/view", params={"id": CRASH}).status_code in (404, 405)  # a crawler following links adds nothing
+
+
+def test_reports_are_kept_and_limited(client, store):
+    assert "Report a problem" in client.get("/report", params={"id": CRASH}).text
+    sent = client.post("/report", data={"id": CRASH, "reason": "wrong", "note": "It was <b>Monday</b>"})
+    assert sent.status_code == 200 and "Your report was sent" in sent.text
+    assert client.post("/report", data={"id": CRASH, "reason": "nope"}).status_code == 400
+    assert client.post("/report", data={"id": "nope", "reason": "wrong"}).status_code == 404
+    assert store.reports_since(NOW - timedelta(hours=1)) == 1
+    assert client.post("/report", data={"id": CRASH, "reason": "other", "note": "x\r\n" * 1000}).status_code == 200  # as a browser sends lines
+    for _ in range(58):
+        store.report(f"yt:{CRASH}", "other", "", NOW)
+    assert client.post("/report", data={"id": CRASH, "reason": "wrong"}).status_code == 429
+
+
+def test_a_withheld_video_is_nowhere(store, monkeypatch):
+    monkeypatch.setenv("BODYCAM_HIDE", f"{SHOT}, zzz")
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0))
+    assert SHOT not in found(client) and client.get(f"/v/{SHOT}").status_code == 404
+    assert SHOT not in client.get("/sitemap.xml").text + client.get("/feed.xml").text + client.get("/").text
+
+
+def test_saved_videos_are_in_the_address(client):
+    page = client.get("/saved", params={"v": f"{CHASE},nope,{SHOT}"})
+    assert listed(page) == [CHASE, SHOT] and "data-list" in page.text
+    assert "Nothing saved yet" in client.get("/saved").text and "noindex" in page.text
+
+
+def test_the_map_gets_every_place(client):
+    body = client.get("/api/places").json()
+    assert {p["name"]: p["incidents"] for p in body["places"]} == {"Austin, TX": 2, "Houston, TX": 1, "Rochester, NY": 1}
+    assert body["quiet"] == [] and [p["name"] for p in client.get("/api/places?location=CA").json()["places"]] == []
+
+
+def test_feed_and_sitemap(client):
+    items = ET.fromstring(client.get("/feed.xml", params={"location": "tx"}).content).findall(".//item")
+    assert [i.findtext("guid") for i in items] == [SHOT, CRASH, CHASE]
+    assert items[0].findtext("link") == f"{SITE}/v/{SHOT}/100-real-shooting-on-main-street-austin"
+    places = re.findall("<loc>(.*?)</loc>", client.get("/sitemap.xml").text)
+    assert {f"{SITE}/", f"{SITE}/tx", f"{SITE}/tx/austin", f"{SITE}/agency/houston-police-department-tx", f"{SITE}/about"} <= set(places)
+    assert BRIEF not in "".join(places)
+    for path in places:
+        assert client.get(path.removeprefix(SITE)).status_code == 200, path
+    assert f"Sitemap: {SITE}/sitemap.xml" in client.get("/robots.txt").text
+
+
+def test_only_pages_worth_it_are_for_search_engines(client):
+    for path, indexed in (("/", True), ("/tx/austin", True), ("/tx/austin?topic=shooting", False), ("/?q=77002", False), ("/tx/waco", False), ("/?unproven=1", False)):
+        assert ("noindex" not in client.get(path).text) is indexed, path
+
+
+def test_every_file_a_page_names_exists(client):
+    page = client.get("/").text + client.get(f"/v/{SHOT}/100-real-shooting-on-main-street-austin").text
+    files = set(re.findall(r'"(/(?:static/[^"]+|site\.webmanifest))"', page))
+    assert len(files) >= 8
+    for path in files:
+        answer = client.get(path)
+        assert answer.status_code == 200, path
+        if path.startswith("/static/"):
+            assert "immutable" in answer.headers["cache-control"]
+    worker = client.get("/sw.js")
+    assert worker.headers["content-type"].startswith("text/javascript") and worker.headers["cache-control"] == "no-cache"
+    for icon in client.get("/site.webmanifest").json()["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+
+
+def test_sources_show_what_failed(client, store):
+    store.record_poll("hpd", NOW, "HTTP 503")
+    page = client.get("/sources").text
+    assert page.count("<tr>") == len(AGENCIES) + 1 and "HTTP 503" in page and "Failed" in page
+    assert {a["id"]: a["incidents"] for a in client.get("/api/agencies").json()["agencies"]} == {"apd": 2, "apd-archive": 0, "hpd": 1, "nyag": 1}
+
+
+def test_a_random_video_plays_here(client):
+    assert {client.get("/random").headers["location"].split("/")[2] for _ in range(30)} <= {SHOT, CHASE, CRASH}
+
+
+def test_dates_are_only_as_exact_as_they_are_known(store):
+    v = {**row(SHOT, "x"), "published": "2026-05-10T00:00:00Z", "first_seen": "2026-12-30T00:00:00Z", "by_month": 0, "dated": 0}
+    assert pages.released({**v, "dated": 1}) == "May 10, 2026"
+    assert pages.released(v) == "May 2026" and pages.released({**v, "first_seen": "2026-05-11T00:00:00Z"}) == "May 10, 2026"
+    assert pages.released({**v, "published": "2022-05-10T00:00:00Z"}) == "2022"
+    assert pages.released({**v, "published": "2022-05-10T00:00:00Z", "by_month": 1}) == "May 2022"
+    assert pages.released({**v, "incident_date": "2026-05-10"}) == ""  # its source gives no other day
+
+
+def test_zip_codes():
+    assert round(miles(locate_zip("77002"), (29.76, -95.37))) <= 2 and locate_zip("00000") is None
+
+
+# What the server finds out by itself
+
+class Tube:
+    """Stands in for YouTube."""
+
+    def __init__(self):
+        self.asked = []
+
+    def player(self, video, site):
+        self.asked.append((video, site))
+        return {"plays": "age" if video == SHOT else "yes", "length": 90}
+
+    def post(self, video):
+        return "Officers used body-worn cameras in the 1200 block of Oak Street. Body-worn camera footage is below.", datetime(2026, 11, 2, 15, tzinfo=timezone.utc)
+
+
+def test_every_video_is_asked_about_again(store):
+    tube = Tube()
+    assert ask_player(tube, store, SITE, limit=3) == 3 and ask_player(tube, store, SITE, limit=3) == 3
+    assert {v for v, _ in tube.asked[:4]} == {SHOT, BRIEF, CRASH, CHASE} and tube.asked[4][0] in (SHOT, BRIEF)
+    assert {v["youtube_id"]: v["plays"] for v in store.all()} == {SHOT: "age", BRIEF: "yes", CRASH: "yes", CHASE: "yes", None: None}
+
+
+def test_the_text_under_a_video_is_read_once(store):
+    assert read_posts(AGENCIES, Tube(), store) == 4 and read_posts(AGENCIES, Tube(), store) == 0
+    v = next(v for v in store.all() if v["youtube_id"] == BRIEF)
+    assert (v["published"], v["dated"], v["place"], v["proof"]) == ("2026-11-02T15:00:00Z", 1, "1200 block of Oak Street", "description")
+
+
+def test_what_was_shipped_fits_the_store(store):
+    """The files that the first start reads, against the real rules."""
+    check_stored(AGENCIES, store)
+    assert len(store.all()) == 5
+
+
+def test_a_store_from_an_earlier_version_is_brought_up_to_date(tmp_path):
+    import sqlite3
+
+    old = sqlite3.connect(tmp_path / "old.sqlite3")
+    old.execute(
+        "CREATE TABLE videos (id TEXT PRIMARY KEY, agency_id TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL, youtube_id TEXT,"
+        " published TEXT NOT NULL, dated INTEGER NOT NULL, incident_date TEXT, place TEXT, topics TEXT NOT NULL, city TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,"
+        " located INTEGER NOT NULL, first_seen TEXT NOT NULL)"
+    )
+    old.execute("INSERT INTO videos VALUES ('yt:x', 'apd', 'Bodycam', '', 'https://e.com', 'x', '2026-01-01T00:00:00Z', 1, NULL, NULL, '|dui|', 'Austin', 30, -97, 1, '2026-01-01T00:00:00Z')")
+    old.commit()
+    old.close()
+    for _ in range(2):
+        s = Store(str(tmp_path / "old.sqlite3"))
+        (v,) = s.all()
+        assert v["title"] == "Bodycam" and v["plays"] is None and v["by_month"] == 0 and "topics" not in v
+        s.close()
+
+
+# Following
+
+BROWSER = {
+    "key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+    "secret": "BTBZMqHH6r4Tts7J_aSIgg",
+}
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc"
+
+
+def test_messages_are_encrypted_as_the_standard_says():
+    """The worked example in RFC 8291, section 5."""
+    own = ec.derive_private_key(int.from_bytes(push._bytes("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"), ec.SECP256R1())
+    body = push.encrypt(b"When I grow up, I want to be a watermelon", BROWSER["key"], BROWSER["secret"], salt=push._bytes("DGv6ra1nlYgDCS1FRnbzlw"), own=own)
+    assert push._b64(body) == (
+        "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A"
+        "_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN"
+    )
+
+
+def follow(client, about, endpoint=ENDPOINT):
+    return client.post("/api/follow", json={"endpoint": endpoint, **BROWSER, "about": about})
+
+
+def test_following_and_stopping(client, store):
+    assert follow(client, "tx/austin").json() == {"following": ["tx/austin"]}
+    assert follow(client, "agency/houston-police-department-tx").json()["following"] == ["agency/houston-police-department-tx", "tx/austin"]
+    assert follow(client, "ny").status_code == 200 and follow(client, "zz").status_code == 404 and follow(client, "agency/nope").status_code == 404
+    left = client.post("/api/unfollow", json={"endpoint": ENDPOINT, "about": "ny"}).json()
+    assert left == {"following": ["agency/houston-police-department-tx", "tx/austin"]}
+    assert len(push._bytes(client.get("/api/push-key").json()["key"])) == 65
+
+
+def test_there_is_an_end_to_following(client, monkeypatch):
+    monkeypatch.setattr("bodycam.app.MOST_FOLLOWS", 1)
+    assert follow(client, "tx").status_code == 200 and follow(client, "ny").status_code == 503
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://evil.example/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x", "https://fcm.googleapis.com@evil.example/x",
+    "https://fcm.googleapis.com:8080/x", "https://127.0.0.1/x", "https://notfcm.googleapis.com.example/",
+])
+def test_messages_go_to_push_services_only(client, endpoint):
+    assert follow(client, "tx", endpoint).status_code == 400
+
+
+@pytest.mark.parametrize("endpoint", [ENDPOINT, "https://updates.push.services.mozilla.com/wpush/v2/x", "https://web.push.apple.com/x", "https://wns2-by3p.notify.windows.com/w/?token=x"])
+def test_the_push_services_of_the_usual_browsers_are_known(endpoint):
+    assert push.known_service(endpoint)
+
+
+def test_followers_hear_of_new_footage_once(store):
+    sent, answers = [], [201]
+
+    def service(request):
+        sent.append(request)
+        return httpx.Response(answers[0])
+
+    def tell():
+        sent.clear()
+        return push.tell_followers(Catalog(AGENCIES, store), store, SITE, httpx.Client(transport=httpx.MockTransport(service)))
+
+    assert tell() == 0  # nobody follows yet, and all of this is old news from now on
+    store.follow(ENDPOINT, BROWSER["key"], BROWSER["secret"], "tx/austin", NOW)
+    store.follow(ENDPOINT + "2", BROWSER["key"], BROWSER["secret"], "ny", NOW)
+    assert tell() == 0
+    store.add(row("n" * 11, "Bodycam: Foot chase", days=0))
+    store.add(row("o" * 11, "Bodycam: Burglary on Elm Street", days=300))  # an old video from a source that was just added
+    assert tell() == 0  # not confirmed yet
+    store.record_checks({"yt:" + "n" * 11: "overlay", "yt:" + "o" * 11: "overlay"}, NOW)
+    assert tell() == 1 and sent[0].url == ENDPOINT and sent[0].headers["content-encoding"] == "aes128gcm"
+    assert sent[0].headers["authorization"].startswith("vapid t=") and tell() == 0
+
+    store.add(row("q" * 11, "Bodycam: Hit and run", days=0))
+    store.record_checks({"yt:" + "q" * 11: "overlay"}, NOW)
+    answers[0] = 410  # the browser is gone
+    assert tell() == 0 and [f["about"] for f in store.followers()] == ["ny"]
+
+
+def test_what_a_message_says(store):
+    catalog = Catalog(AGENCIES, store)
+    one = push._message(catalog, SITE, "tx/austin", catalog.find(city="Austin", state="TX")[:1])
+    assert one == {"title": "Austin, TX", "body": "100% real shooting on Main Street", "url": f"{SITE}/v/{SHOT}/100-real-shooting-on-main-street-austin"}
+    many = push._message(catalog, SITE, "agency/austin-police-department-tx", catalog.find(city="Austin", state="TX"))
+    assert many == {"title": "Austin Police Department: 2 new incidents", "body": "100% real shooting on Main Street and 1 more", "url": f"{SITE}/agency/austin-police-department-tx"}

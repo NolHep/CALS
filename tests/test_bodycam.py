@@ -1,21 +1,19 @@
 import json
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
-from bodycam import pages
-from bodycam.app import create_app
-from bodycam import evidence, stills
+from bodycam import evidence, pages, stills
 from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
     Fetcher, parse_page, parse_rss, parse_youtube_page,
 )
 from bodycam.models import FeedError, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
-from bodycam.places import find_city
+from bodycam.places import find_city, locate
 from bodycam.poller import check_new, check_stored, poll_agency
 from bodycam.registry import Agency, load
 from bodycam.store import Store
@@ -50,6 +48,10 @@ def store(tmp_path):
     s = Store(str(tmp_path / "b.sqlite3"))
     yield s
     s.close()
+
+
+def listed(store, unproven=False):
+    return [v for v in store.all() if unproven or v["proof"]]
 
 
 def fetcher(handler, **kw):
@@ -88,7 +90,16 @@ def test_incident_date_ignores_impossible_and_future_dates():
 
 
 def test_incident_place():
-    assert incident_place("", "Officers went to the 1200 block of Main Street.") == "1200 block of Main Street"
+    said = {
+        "Officers went to the 1200 block of Main Street.": "1200 block of Main Street",
+        "It began in the 1200 block of N. Main St. Officers saw a man.": "1200 block of N. Main St",
+        "In the 3200 block of 4th Street SE. The man fled.": "3200 block of 4th Street SE",
+        "In the 11300 block of South Avenue L. On August 6": "11300 block of South Avenue L",
+        "In the 100 block of St. James Place near the park": "100 block of St. James Place",
+        "Nowhere in particular": None,
+    }
+    for text, place in said.items():
+        assert incident_place("", text) == place
 
 
 @pytest.mark.parametrize("state,text,city", [
@@ -104,6 +115,28 @@ def test_incident_place():
 ])
 def test_find_city(state, text, city):
     assert find_city(state, text) == city
+
+
+@pytest.mark.parametrize("title,text,city", [
+    ("Critical Incident Video: Thousand Oaks, CA - July 24, 2025", "", "Thousand Oaks"),
+    ("Deputy-Involved Shooting | Camarillo, California | April 10, 2025", "", "Camarillo"),
+    ("Officer Involved Shooting - Oxnard PD", "", "Oxnard"),
+    ("Deputy-involved shooting in south Moorpark", "", "Moorpark"),
+    ("Deputy-involved shooting", "It happened in the city of Fillmore.", "Fillmore"),
+    ("Deputy-involved shooting", "Deputies went to a store near Oxnard Boulevard.", "Ventura County"),  # a street
+    ("Deputy-involved shooting", "It happened in Eureka.", "Ventura County"),  # at the other end of the state
+    ("Deputy-involved shooting", "Deputies saw a car on the 101 freeway. " * 8 + "He was from the 900 block of Elm Street, Oxnard, California.", "Ventura County"),
+])
+def test_a_sheriffs_footage_goes_at_the_town_or_the_county(title, text, city):
+    sheriff = agency(name="Ventura County Sheriff's Office", city="Ventura County", state="CA", lat=34.36, lon=-119.13)
+    assert locate(sheriff, title, text).city == city
+    assert locate(sheriff, title, text).exact
+
+
+def test_county_agencies_are_not_at_the_county_seat():
+    for a in load():
+        if re.search(r"Sheriff|\bCounty\b", a.name) and not a.statewide and a.kind != "single":
+            assert a.countywide or "Jacksonville" in a.name, a.name
 
 
 def test_youtube_id_only_accepts_youtube():
@@ -139,7 +172,7 @@ def test_poll_keeps_footage_and_records_failures(store):
     assert poll_agency(agency(), fetcher(lambda r: httpx.Response(404)), store) == 0
     poll = store.polls()["x"]
     assert "404" in poll["error"] and poll["ok_at"]
-    assert len(store.search()) == 1
+    assert len(listed(store)) == 1
 
 
 def playlist_page(*videos, start="<script>var ytInitialData = "):
@@ -182,7 +215,7 @@ def test_youtube_without_a_key_reads_the_public_page(store):
     assert poll_agency(agency(), fetcher(answer, youtube_key=None), store) == 1
     # A playlist picked for its footage keeps everything in it.
     assert poll_agency(agency(id="y", source="UUx PLx"), fetcher(answer, youtube_key=None), store) == 1
-    assert {v["agency_id"] for v in store.search(unproven=True)} == {"x", "y"}
+    assert {v["agency_id"] for v in listed(store, unproven=True)} == {"x", "y"}
 
 
 def test_later_playlists_are_read_once_a_day():
@@ -220,79 +253,6 @@ def test_api_key_never_reaches_an_error(store):
     assert "sekrit" not in store.polls()["x"]["error"]
 
 
-@pytest.fixture
-def client(store):
-    agencies = [
-        agency(),
-        agency(id="nyag", name="NY Attorney General", city="Albany", state="NY", lat=42.65, lon=-73.75,
-               kind="rss", source="https://ag.example/feed", group="oversight", statewide=True),
-    ]
-    old = NOW - timedelta(days=200)
-
-    def answer(request):
-        if request.url.host == "ag.example":
-            when = NOW.strftime("%a, %d %b %Y %H:%M:%S +0000")
-            return httpx.Response(200, content=f"""<rss><channel><item><title>Body camera footage: death in Rochester</title>
-              <link>https://ag.example/r</link><pubDate>{when}</pubDate></item></channel></rss>""".encode())
-        return httpx.Response(200, json=feed(
-            ("a" * 11, "Bodycam: 100% real shooting", NOW, ""), ("c" * 11, "Bodycam: pursuit", old, "")))
-    for a in agencies:
-        poll_agency(a, fetcher(answer), store)
-    return TestClient(create_app(agencies, store, poll_minutes=0))
-
-
-def titles(client, **params):
-    response = client.get("/api/videos", params=params)
-    assert response.status_code == 200, response.text
-    return [v["title"] for v in response.json()["videos"]]
-
-
-def test_search_filters(client):
-    assert len(titles(client, days=90)) == 2
-    assert len(titles(client)) == len(titles(client, days=0)) == 3
-    assert titles(client, topic="shooting") == ["Bodycam: 100% real shooting"]
-    assert titles(client, q="100%") == ["Bodycam: 100% real shooting"]
-    assert titles(client, location="NY") == titles(client, location="14604") == titles(client, location="rochester, ny")
-    assert len(titles(client, location="Austin")) == 2
-    assert titles(client, location="Buffalo, NY") == []
-    assert client.get("/api/videos", params={"location": "Nowhereville"}).status_code == 400
-    assert client.get("/api/videos", params={"topic": "nope"}).status_code == 400
-
-
-def test_statewide_release_is_pinned_to_its_town(client):
-    [v] = [v for v in client.get("/api/videos").json()["videos"] if v["state"] == "NY"]
-    assert (v["city"], v["located"]) == ("Rochester", True) and round(v["lat"]) == 43
-
-
-def test_pages(client):
-    home = client.get("/", params={"q": '"><script>alert(1)</script>'})
-    assert home.status_code == 200 and "<script>alert" not in home.text
-    home = client.get("/").text
-    assert "3 releases" in home and "Rochester, NY" in home
-    assert client.get("/", params={"location": "Nowhereville"}).status_code == 400
-    page = client.get("/release", params={"id": "yt:" + "a" * 11})
-    assert "youtube-nocookie.com/embed/" + "a" * 11 in page.text
-    assert client.get("/release", params={"id": "nope"}).status_code == 404
-    assert "NY Attorney General" in client.get("/sources").text
-    assert client.get("/feed.xml", params={"location": "NY"}).text.count("<item>") == 1
-    assert {p["city"]: p["releases"] for p in client.get("/api/places").json()["places"]} == {"Austin": 2, "Rochester": 1}
-
-
-def test_views_are_counted_and_survive_a_reread(client, store):
-    video = {"id": "yt:" + "a" * 11}
-    assert '<dd id="views">0</dd>' in client.get("/release", params=video).text
-    assert "1 view" not in client.get("/").text
-    assert client.post("/api/view", params=video).json() == {"views": 1}
-    assert "<td>1 view</td>" in client.get("/").text
-    assert client.post("/api/view", params=video).json() == {"views": 2}
-    row = store.get(video["id"])
-    store.add(row)
-    assert '<dd id="views">2</dd>' in client.get("/release", params=video).text
-    assert [v["views"] for v in client.get("/api/videos").json()["videos"]].count(2) == 1
-    assert client.post("/api/view", params={"id": "nope"}).status_code == 404
-    assert client.get("/api/view", params=video).status_code == 405  # a crawler following links adds nothing
-
-
 NY_INDEX = """<table><tr><td><strong>Hilton Smith</strong></td><td>October 4, 2026</td>
 <td>Town of Gates Police Department</td><td>Monroe</td><td>
 <a href="https://ag.ny.gov/press-release/2026/x-releases-footage-y">Video announcement</a>
@@ -324,7 +284,7 @@ def test_new_york_reader(store, camera, kept):
     a = agency(id="ny", state="NY", city="Albany", kind="new_york", source="https://ag.ny.gov/list",
                curated=True, statewide=True)
     assert poll_agency(a, fetcher(answer), store) == kept
-    for v in store.search():
+    for v in listed(store):
         assert (v["published"][:10], v["incident_date"], v["city"]) == ("2026-10-29", "2026-10-04", "Monroe County")
     asked.clear()
     assert poll_agency(a, fetcher(answer), store) == 0
@@ -498,17 +458,6 @@ def test_channels_stop_at_a_familiar_page_but_playlists_do_not():
     assert asked.count("UUx") == 1 and asked.count("PLx") > 1
 
 
-def test_channels_can_be_watched_without_a_key(client):
-    page = client.get("/channel?id=x").text
-    assert "https://www.youtube-nocookie.com/embed/videoseries?list=UUx" in page
-    assert client.get("/channel?id=nyag").status_code == 404
-    assert "list=PLx" in pages.channel(agency(source="UUx PLx"))
-    assert "list=UUx" in pages.channel(agency(source="UUx PLx PLy"))
-    assert "/channel?id=x" in client.get("/?location=Austin, TX").text
-    assert "/channel?id=x" not in client.get("/?location=NY").text
-    assert [c["city"] for c in client.get("/api/places").json()["channels"]] == ["Austin"]
-
-
 def test_customs_rows_go_to_their_own_state(store):
     row = '<tr><th>{}</th><td>{}</td><td>{}</td><td><iframe src="https://www.dvidshub.net/video/embed/{}"></iframe></td></tr>'
     page = row.format("5/13/2025", "Brownsville, TX", "x" * 201, 1) + row.format("4/2/2023", "Blaine, WA", "Agent-involved shooting", 2)
@@ -519,7 +468,7 @@ def test_customs_rows_go_to_their_own_state(store):
     assert read("NM") == []  # an empty state is not a changed layout
     a = agency(kind="customs", state="TX", city="Laredo", source="https://cbp/#TX", statewide=True, curated=True)
     poll_agency(a, fetcher(lambda r: httpx.Response(200, text=page)), store)
-    assert store.get("dvids:1")["city"] == "Brownsville"
+    assert {v["id"]: v["city"] for v in store.all()} == {"dvids:1": "Brownsville"}
 
 
 def test_internet_archive_copies_match_the_youtube_original():
@@ -625,23 +574,11 @@ def test_proof_in_a_still(lines, proof):
 
 def video_row(upload_id, title, youtube=None, published=NOW):
     return dict(id=upload_id, agency_id="x", title=title, description="", url="https://e.com", youtube_id=youtube,
-                published=published.strftime("%Y-%m-%dT%H:%M:%SZ"), dated=1, incident_date=None, place=None, city="Austin", state="TX",
-                lat=30.0, lon=-97.0, located=0, topics="", first_seen=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                published=published.strftime("%Y-%m-%dT%H:%M:%SZ"), dated=1, incident_date=None, place=None, city="Austin",
+                lat=30.0, lon=-97.0, located=0, first_seen=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"))
 
 
-def test_only_proven_releases_are_listed_until_asked(client, store):
-    store.add(video_row("yt:" + "p" * 11, "Officer-involved shooting briefing", "p" * 11))
-    assert len(titles(client)) == 3 and len(titles(client, unproven=1)) == 4
-    home = client.get("/").text
-    assert "3 releases" in home and "Show 1 unconfirmed" in home and "unproven=1" in home
-    home = client.get("/", params={"unproven": 1}).text
-    assert "4 releases" in home and "Hide unconfirmed" in home
-    assert home.count("Not confirmed") == 1 and 'type="hidden" name="unproven"' in home
-    assert client.get("/feed.xml").text.count("<item>") == 3
-    assert sum(p["releases"] for p in client.get("/api/places").json()["places"]) == 3
-    # Its own page always works, and says so.
-    assert "Not confirmed" in client.get("/release", params={"id": "yt:" + "p" * 11}).text
-    assert evidence.PROOFS["title"] in client.get("/release", params={"id": "yt:" + "a" * 11}).text
+HERE = [agency()]
 
 
 def test_new_videos_are_looked_into_and_looked_at_again_later(store):
@@ -652,11 +589,11 @@ def test_new_videos_are_looked_into_and_looked_at_again_later(store):
 
     def read(ids):
         asked.append(set(ids))
-        return {"p" * 11: "overlay", "q" * 11: None}
-    assert check_new(store, read) == 1
+        return {"p" * 11: ("overlay", [], ["CRITICALINCIDENT", "In-CustodyDeath"]), "q" * 11: (None, [], [])}
+    assert check_new(HERE, store, read) == 1
     assert asked == [{"p" * 11, "q" * 11}]
-    assert [v["proof"] for v in store.search()] == ["overlay"]
-    assert check_new(store, read) == 0 and len(asked) == 1  # nothing left to do today
+    assert [(v["proof"], v["card"]) for v in listed(store)] == [("overlay", "CRITICALINCIDENT\nIn-CustodyDeath")]
+    assert check_new(HERE, store, read) == 0 and len(asked) == 1  # nothing left to do today
     assert [r["youtube_id"] for r in store.unchecked(NOW + timedelta(days=2))] == ["q" * 11]
     assert store.unchecked(NOW + timedelta(days=9)) == []
 
@@ -664,20 +601,30 @@ def test_new_videos_are_looked_into_and_looked_at_again_later(store):
 def test_an_old_video_is_looked_into_once(store):
     store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11, published=NOW - timedelta(days=30)))
     assert store.unchecked(NOW)
-    check_new(store, lambda ids: dict.fromkeys(ids))
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, (None, [], [])))
     assert store.unchecked(NOW + timedelta(days=2)) == []
 
 
 def test_two_releases_of_one_video_are_both_proven(store):
     store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
     store.add(video_row("link:p", "Critical incident", "p" * 11))
-    check_new(store, lambda ids: dict.fromkeys(ids, "overlay"))
-    assert [v["proof"] for v in store.search()] == ["overlay", "overlay"]
+    clock = [[f"{NOW - timedelta(days=3):%Y-%m-%d} T18:23:00Z", "AXON BODY 3 X60A0524C"]] * 2
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", clock, [])))
+    assert [v["proof"] for v in listed(store)] == ["overlay", "overlay"]
+    # Austin's own time, not the universal time that this camera keeps.
+    assert {v["recorded"][11:] for v in store.all()} <= {"12:23:00", "13:23:00"}
+
+
+def test_a_proven_video_is_still_read_for_its_clock(store):
+    store.add(video_row("yt:" + "p" * 11, "Bodycam: traffic stop", "p" * 11))
+    store.record_checks({"yt:" + "p" * 11: "title"}, NOW)
+    assert check_new(HERE, store, lambda ids: {"p" * 11: (None, [], [])}) == 0
+    assert [v["proof"] for v in store.all()] == ["title"] and store.unchecked(NOW) == []
 
 
 def test_a_failed_reader_is_tried_again(store):
     store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
-    assert check_new(store, lambda ids: {}) == 0
+    assert check_new(HERE, store, lambda ids: {}) == 0
     assert store.unchecked(NOW)
 
 
@@ -688,19 +635,29 @@ def test_a_broken_reader_process_harms_nothing(monkeypatch):
 
 
 def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
-    checked = tmp_path / "checked.json"
-    checked.write_text(json.dumps({"proofs": {"yt:" + "p" * 11: "viewed", "link:z": ""}, "videos": {"link:z": "z" * 11}}))
+    checked, read = tmp_path / "checked.json", tmp_path / "read.json"
+    p, q, r = ("yt:" + letter * 11 for letter in "pqr")
+    checked.write_text(json.dumps({"proofs": {p: "viewed", "link:z": ""}, "videos": {"link:z": "z" * 11}}))
+    read.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "videos": {
+        p: {"length": 61, "plays": "age", "recorded": "2026-11-28T23:55:00", "description": "In the 1200 block of Main Street."},
+        r: {"length": 5},
+    }}))
     monkeypatch.setattr("bodycam.poller.CHECKED", checked)
-    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
-    store.add(video_row("yt:" + "q" * 11, "Deputies Now Equipped with Body Worn Cameras", "q" * 11))
-    store.add(video_row("yt:" + "r" * 11, "Body camera: foot chase", "r" * 11))
+    monkeypatch.setattr("bodycam.poller.READ", read)
+    store.add(video_row(p, "Traffic stop", "p" * 11))
+    store.add(video_row(q, "Deputies Now Equipped with Body Worn Cameras", "q" * 11))
+    store.add(video_row(r, "Body camera: foot chase", "r" * 11))
     store.add(video_row("link:z", "Critical incident"))
-    check_stored(store)
-    assert {v["title"]: v["proof"] for v in store.search(unproven=True)} == {
-        "Traffic stop": "viewed", "Body camera: foot chase": "title", "Critical incident": ""}
-    assert store.get("link:z")["youtube_id"] == "z" * 11
-    assert store.unchecked(NOW) == []  # what was already looked at is not looked at again
-    assert "yt:" + "q" * 11 in store.known("x")
+    check_stored(HERE, store)
+    now = {v["id"]: v for v in store.all()}
+    assert {i: v["proof"] for i, v in now.items()} == {p: "viewed", r: "title", "link:z": ""}
+    assert now["link:z"]["youtube_id"] == "z" * 11
+    assert (now[p]["length"], now[p]["plays"], now[p]["recorded"], now[p]["place"]) == (61, "age", "2026-11-28T23:55:00", "1200 block of Main Street")
+    assert q in store.known("x")
+    # What was read then is not read again, and does not undo what the server finds out itself.
+    store.learn(p, plays="yes", length=62)
+    check_stored(HERE, store)
+    assert [(v["plays"], v["length"]) for v in store.all() if v["id"] == p] == [("yes", 62)]
 
 
 @pytest.mark.parametrize("title", [

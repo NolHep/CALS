@@ -12,6 +12,22 @@ The first start reads every source's archive, which takes about six minutes. Aft
 that it checks for new releases every hour and keeps what it finds in
 `bodycam.sqlite3`.
 
+## What it does
+
+- Puts every video of one incident on one page: the briefing and each officer's
+  camera, by name, with its length.
+- Finds a place, a ZIP code, an agency (LAPD works) or words, in one box. Common
+  words stand for each other, so "chase" finds a pursuit. When nothing has all of
+  the words, it shows what has most of them and says so.
+- Has a page for every state, town, county and agency with footage, and lists
+  what is near a ZIP code or the visitor.
+- Tells a visitor's browser when an agency or a place they follow has something
+  new. There are no accounts and no email.
+- Keeps a list of saved videos in the visitor's browser. The list's address can
+  be sent to somebody else.
+
+Every page works without script, except saving, sharing and following.
+
 ## Sources
 
 Listed in `agencies.json`, 286 in all. Channels that re-cut, compile or narrate
@@ -77,6 +93,49 @@ in its log, and leaves new videos unconfirmed.
 `checked.json` holds what was found for every release listed when this check was
 added.
 
+## Incidents
+
+Videos are put together only on something the agency said: a playlist for one
+incident, a case number, or the same date with nothing in the titles that tells
+the two apart. Two cameras of one agency that ran within half an hour of each
+other also count as one incident. The rules are in `incidents.py`.
+
+A page shows what is known and no more:
+
+- **Happened** is the day the agency gives. Without one it is the day on the
+  camera's own clock, read from the stills.
+- **Released** is a month or a year when YouTube's pages give nothing better.
+- **The kind** comes from the title. Agencies that call everything a "critical
+  incident" often name it on the video's title card, so that is read as well.
+- **The place** is the town that a county's or a state's agency names, in words or
+  on the title card. Without one it is the county.
+- **The summary** is taken from the agency's own text. Birth dates are left out.
+
+About half of the newest videos do not play on other sites, mostly because YouTube
+limits them to adults who are signed in. The site asks YouTube's player about 60
+videos after every check, so each one comes up again every few days. A video that
+does not play here says why and links to YouTube.
+
+`read.json` holds what was read about each video before the server did so itself.
+
+## Following
+
+"Follow" uses [Web Push](https://www.rfc-editor.org/rfc/rfc8030): the browser gives
+out an address at its maker's push service, and messages to it are encrypted so
+that only that browser can read them. The address is kept until the visitor stops
+following or the browser is gone. The site makes its own key on first use and
+keeps it in the database, so a lost database loses the followers. Nothing is sent
+unless `BODYCAM_URL` is set, because a message has to link somewhere.
+
+On an iPhone or iPad this only works once the site is on the Home Screen.
+
+## Reports
+
+"Report a problem" under a video stores what was sent in the `reports` table and
+writes one line to the log that starts with `report:`. Somebody has to read them.
+Putting a video's key, the part of its address after `/v/`, in `BODYCAM_HIDE` takes
+it off the site. At most 60 reports an hour are taken.
+
 ## View counts
 
 Opening a release's page counts as one view, once a day per browser. The count is
@@ -84,31 +143,50 @@ of this site's visitors, not YouTube's. Only the number is stored: no addresses,
 no cookies. Because nothing about visitors is kept, someone who set out to inflate
 a count could.
 
+`run-bodycam.sh` switches off the web server's log of requests, because their
+addresses hold what people searched for and roughly where they are. The company
+that hosts the site may keep a log of its own. The About page says for how long
+Railway does, so change it when hosting elsewhere.
+
 ## Settings
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `BODYCAM_URL` | none | The site's own address, such as `https://example.org`. Needed for following, link previews and for asking YouTube what plays here |
+| `BODYCAM_HIDE` | none | Keys of videos to leave out, separated by commas |
 | `YOUTUBE_API_KEY` | none | Reads YouTube through its API instead |
 | `BODYCAM_POLL_MINUTES` | `60` | Time between checks; `0` never checks |
 | `BODYCAM_DB_PATH` | `bodycam.sqlite3` | Where releases are kept |
+
+## For other programs
+
+- `/api/incidents` lists incidents with their videos. It takes `q`, `location`,
+  `agency`, `topic`, `days`, `sort`, `near`, `here`, `unproven`, `limit` (up to 500)
+  and `offset`.
+- `/api/places` counts them by town, and `/api/agencies` lists the sources and
+  when each was last checked.
+- `/feed.xml` is an RSS feed and takes the same filters.
+- `/docs` describes all of it.
 
 ## Limits
 
 - Las Vegas's public records channel names most videos by case number only, so
   just the ones marked as shootings are listed. The rest play on its channel page.
-- Pins show the town, or the county when the town is not recognised. They are
-  not the exact address.
-- Most pages do not say when a video was posted, so those are dated by incident.
+- Pins show the town, or the county when the town is not named. They are not the
+  exact address.
+- Most agencies' own pages do not say when a video was posted, so those are dated
+  by incident.
 - Many departments publish an edited briefing around the camera footage. Denver,
   Sacramento and Chicago post the recordings themselves.
-- YouTube pages give ages such as "2 months ago", so those releases show a month
-  or a year.
 - Channel videos are chosen by title. One whose title does not mention a camera
   or a critical incident is missed unless it is in a footage playlist.
 - Releases with only security camera or bystander video are left out.
 - Chicago cases whose clips are labelled only "Video Clip" are left out too,
   because nothing says a police camera recorded them.
-- `/feed.xml` is an RSS feed and takes the same filters as the page.
+- A county agency's incident counts for its county, but one from a state agency
+  counts only for the town, because nothing says which county a town is in.
 
 Town positions come from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
-Borders and counties come from the US Census via `us-atlas`.
+Borders and counties come from the US Census via `us-atlas`. ZIP code positions in
+`zips.txt` are Census data too, taken from the npm package
+[`us-zips`](https://www.npmjs.com/package/us-zips) 2022.9.1 (MIT).

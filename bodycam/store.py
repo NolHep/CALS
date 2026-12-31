@@ -5,7 +5,6 @@ Sources list only their latest releases, so what has been seen is kept for good:
 
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -26,10 +25,8 @@ CREATE TABLE IF NOT EXISTS videos (
   lat REAL NOT NULL,
   lon REAL NOT NULL,
   located INTEGER NOT NULL,
-  topics TEXT NOT NULL,
   first_seen TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS videos_published ON videos (published DESC);
 CREATE TABLE IF NOT EXISTS skipped (id TEXT PRIMARY KEY, agency_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS polls (
   agency_id TEXT PRIMARY KEY,
@@ -40,55 +37,39 @@ CREATE TABLE IF NOT EXISTS polls (
 -- What shows that a release is body camera footage. Empty: looked, found nothing.
 CREATE TABLE IF NOT EXISTS checks (video_id TEXT PRIMARY KEY, proof TEXT NOT NULL, checked_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS views (video_id TEXT PRIMARY KEY, count INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, video_id TEXT NOT NULL, reason TEXT NOT NULL, note TEXT NOT NULL, sent_at TEXT NOT NULL);
+-- Browsers that asked to be told about new footage. "about" is a place or an agency.
+CREATE TABLE IF NOT EXISTS followers (
+  endpoint TEXT NOT NULL, key TEXT NOT NULL, secret TEXT NOT NULL, about TEXT NOT NULL, since TEXT NOT NULL,
+  PRIMARY KEY (endpoint, about)
+);
+-- Videos that followers were told about, or that were here before anyone followed.
+CREATE TABLE IF NOT EXISTS announced (video_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
+
+# Learned about a video after it was first listed.
+_LATER = {
+    "length": "INTEGER",      # seconds
+    "watched": "INTEGER",     # views on YouTube
+    "playlist": "TEXT",       # the agency's own playlist it is in
+    "plays": "TEXT",          # on other sites: "yes", "age", "no" or "gone"
+    "asked_at": "TEXT",       # when YouTube was last asked how it plays
+    "recorded": "TEXT",       # local time on the camera's clock
+    "card": "TEXT",           # the text in the picture that stands for it
+    "by_month": "INTEGER NOT NULL DEFAULT 0",  # "published" is right to the month, not the day
+    "read_at": "TEXT",        # when its page on YouTube was read
+    "looked_at": "TEXT",      # when its stills were read
+}
 
 _VIDEO = (
     "SELECT *, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views,"
     " COALESCE((SELECT proof FROM checks WHERE video_id = videos.id), '') AS proof FROM videos"
 )
-_PROVEN = "id IN (SELECT video_id FROM checks WHERE proof != '')"
 
 
 def stamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _row(r: sqlite3.Row) -> dict:
-    return {
-        **dict(r),
-        "topics": json.loads(r["topics"]),
-        "dated": bool(r["dated"]),
-        "located": bool(r["located"]),
-    }
-
-
-def _where(
-    agency_ids: list[str] | None = None,
-    city: str = "",
-    text: str = "",
-    topic: str = "",
-    days: int | None = None,
-    unproven: bool = False,
-) -> tuple[str, list]:
-    """``unproven`` also lets in releases nothing shows to be body camera footage."""
-    where, args = ["1=1" if unproven else _PROVEN], []
-    if agency_ids is not None:
-        where.append(f"agency_id IN ({','.join('?' * len(agency_ids))})")
-        args += agency_ids
-    if city:
-        where.append("city = ? COLLATE NOCASE")
-        args.append(city)
-    for word in text.split():
-        escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        where.append("(title || ' ' || description) LIKE ? ESCAPE '\\'")
-        args.append(f"%{escaped}%")
-    if topic:
-        where.append("topics LIKE ?")
-        args.append(f'%"{topic}"%')
-    if days:
-        where.append("published >= ?")
-        args.append(stamp(datetime.now(timezone.utc) - timedelta(days=days)))
-    return " AND ".join(where), args
 
 
 class Store:
@@ -96,10 +77,18 @@ class Store:
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
-        self._conn.executescript(_SCHEMA)
+        with self._conn:
+            self._conn.executescript(_SCHEMA)
+            have = {r["name"] for r in self._conn.execute("PRAGMA table_info(videos)")}
+            for name, kind in _LATER.items():
+                if name not in have:
+                    self._conn.execute(f"ALTER TABLE videos ADD COLUMN {name} {kind}")
+            if "topics" in have:  # Worked out from the words each time now.
+                self._conn.execute("ALTER TABLE videos DROP COLUMN topics")
 
     def add(self, row: dict) -> bool:
         """Insert or refresh a video; True when it had not been seen before."""
+        row = {"length": None, "watched": None, "playlist": None, **row}
         with self._lock, self._conn:
             known = self._conn.execute(
                 "SELECT 1 FROM videos WHERE id = ?", (row["id"],)
@@ -109,21 +98,44 @@ class Store:
             self._conn.execute(
                 "INSERT INTO videos (id, agency_id, title, description, url, youtube_id,"
                 " published, dated, incident_date, place,"
-                " city, lat, lon, located, topics, first_seen)"
+                " city, lat, lon, located, first_seen)"
                 " VALUES (:id, :agency_id, :title, :description, :url, :youtube_id,"
                 " :published, :dated, :incident_date, :place,"
-                " :city, :lat, :lon, :located, :topics, :first_seen)"
+                " :city, :lat, :lon, :located, :first_seen)"
                 " ON CONFLICT(id) DO UPDATE SET title = excluded.title,"
-                " description = excluded.description, topics = excluded.topics,"
+                " description = excluded.description,"
                 " incident_date = excluded.incident_date, place = excluded.place,"
                 " city = excluded.city, lat = excluded.lat, lon = excluded.lon,"
                 " located = excluded.located"
                 # The same video can be on a release page and a channel. The
                 # first source to list it keeps it.
                 " WHERE videos.agency_id = excluded.agency_id",
-                {**row, "topics": json.dumps(row["topics"])},
+                row,
+            )
+            # Only YouTube knows these, whichever source listed the video first.
+            self._conn.execute(
+                "UPDATE videos SET length = COALESCE(:length, length), watched = COALESCE(:watched, watched),"
+                " playlist = COALESCE(:playlist, playlist) WHERE id = :id",
+                row,
             )
         return known is None
+
+    def description(self, upload_id: str) -> str:
+        with self._lock:
+            row = self._conn.execute("SELECT description FROM videos WHERE id = ?", (upload_id,)).fetchone()
+        return row["description"] if row else ""
+
+    def learn(self, upload_id: str, **facts) -> None:
+        """Keep what was found out about a video. None leaves what is there."""
+        unknown = facts.keys() - _LATER.keys() - {"published", "dated"}
+        if unknown:
+            raise ValueError(f"not a fact about a video: {unknown}")
+        facts = {k: v for k, v in facts.items() if v is not None}
+        if facts:
+            with self._lock, self._conn:
+                self._conn.execute(
+                    f"UPDATE videos SET {', '.join(f'{k} = :{k}' for k in facts)} WHERE id = :id", {**facts, "id": upload_id}
+                )
 
     def known(self, agency_id: str) -> set[str]:
         with self._lock:
@@ -153,11 +165,6 @@ class Store:
                 [(video, upload_id) for upload_id, video in videos.items()],
             )
 
-    def titles(self) -> list[dict]:
-        with self._lock:
-            rows = self._conn.execute("SELECT id, agency_id, title, description FROM videos").fetchall()
-        return [dict(r) for r in rows]
-
     def record_checks(self, proofs: dict[str, str], when: datetime) -> None:
         """Keep what each check found. Proof is never replaced by a lack of it."""
         with self._lock, self._conn:
@@ -172,17 +179,31 @@ class Store:
         stills, so a new release without proof is looked at daily for a week."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT id, youtube_id FROM videos LEFT JOIN checks ON video_id = id"
-                " WHERE proof IS NULL OR (proof = '' AND youtube_id IS NOT NULL AND published > ? AND checked_at < ?)"
+                "SELECT id, agency_id, youtube_id, published, dated, by_month FROM videos LEFT JOIN checks ON video_id = id"
+                " WHERE proof IS NULL OR (youtube_id IS NOT NULL AND (looked_at IS NULL"
+                " OR (proof = '' AND published > ? AND looked_at < ?)))"
                 " ORDER BY published DESC, id",
                 (stamp(now - timedelta(days=7)), stamp(now - timedelta(days=1))),
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def get(self, video_id: str) -> dict | None:
+    def unread(self, limit: int) -> list[dict]:
+        """Videos whose page on YouTube was never read, newest first."""
+        return self._some("read_at IS NULL AND plays IS NOT 'gone'", "published DESC, id", limit)
+
+    def least_asked(self, limit: int) -> list[dict]:
+        """New videos first, then those that YouTube was asked about longest ago."""
+        return self._some("1", "asked_at IS NOT NULL, asked_at, published DESC, id", limit)
+
+    def _some(self, which: str, order: str, limit: int) -> list[dict]:
         with self._lock:
-            row = self._conn.execute(f"{_VIDEO} WHERE id = ?", (video_id,)).fetchone()
-        return _row(row) if row else None
+            rows = self._conn.execute(f"{_VIDEO} WHERE youtube_id IS NOT NULL AND {which} ORDER BY {order} LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def all(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(f"{_VIDEO} ORDER BY published DESC, id").fetchall()
+        return [dict(r) for r in rows]
 
     def view(self, video_id: str) -> int | None:
         """Count one view and return the new total; None for an unknown video."""
@@ -208,30 +229,62 @@ class Store:
             rows = self._conn.execute("SELECT * FROM polls").fetchall()
         return {r["agency_id"]: dict(r) for r in rows}
 
-    def search(self, *, limit: int = 200, offset: int = 0, **filters) -> list[dict]:
-        where, args = _where(**filters)
-        with self._lock:
-            rows = self._conn.execute(
-                f"{_VIDEO} WHERE {where} ORDER BY published DESC, id LIMIT ? OFFSET ?",
-                [*args, limit, offset],
-            ).fetchall()
-        return [_row(r) for r in rows]
+    def report(self, video_id: str, reason: str, note: str, when: datetime) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO reports (video_id, reason, note, sent_at) VALUES (?, ?, ?, ?)", (video_id, reason, note, stamp(when))
+            )
 
-    def count(self, **filters) -> int:
-        where, args = _where(**filters)
+    def reports_since(self, when: datetime) -> int:
         with self._lock:
-            return self._conn.execute(f"SELECT COUNT(*) FROM videos WHERE {where}", args).fetchone()[0]
+            return self._conn.execute("SELECT COUNT(*) FROM reports WHERE sent_at > ?", (stamp(when),)).fetchone()[0]
 
-    def places(self, **filters) -> list[dict]:
-        """How many matching releases there are at each point on the map."""
-        where, args = _where(**filters)
+    def follow(self, endpoint: str, key: str, secret: str, about: str, when: datetime) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO followers VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint, about) DO UPDATE"
+                " SET key = excluded.key, secret = excluded.secret",
+                (endpoint, key, secret, about, stamp(when)),
+            )
+
+    def unfollow(self, endpoint: str, about: str | None = None) -> None:
+        """Without ``about``, the browser is forgotten altogether."""
+        with self._lock, self._conn:
+            self._conn.execute(
+                "DELETE FROM followers WHERE endpoint = ? AND (? IS NULL OR about = ?)", (endpoint, about, about)
+            )
+
+    def followers(self) -> list[dict]:
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT agency_id, city, lat, lon, located, COUNT(*) AS releases FROM videos"
-                f" WHERE {where} GROUP BY lat, lon, city, located ORDER BY releases DESC",
-                args,
-            ).fetchall()
-        return [dict(r) for r in rows]
+            return [dict(r) for r in self._conn.execute("SELECT * FROM followers ORDER BY endpoint, about")]
+
+    def follow_count(self) -> int:
+        with self._lock:
+            return self._conn.execute("SELECT COUNT(*) FROM followers").fetchone()[0]
+
+    def followed(self, endpoint: str) -> list[str]:
+        with self._lock:
+            return [r["about"] for r in self._conn.execute("SELECT about FROM followers WHERE endpoint = ? ORDER BY about", (endpoint,))]
+
+    def unannounced(self, video_ids: list[str]) -> set[str]:
+        with self._lock:
+            told = {r["video_id"] for r in self._conn.execute("SELECT video_id FROM announced")}
+        return set(video_ids) - told
+
+    def announce(self, video_ids: set[str]) -> None:
+        with self._lock, self._conn:
+            self._conn.executemany("INSERT OR IGNORE INTO announced VALUES (?)", [(v,) for v in video_ids])
+
+    def setting(self, name: str) -> str | None:
+        with self._lock:
+            row = self._conn.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+        return row["value"] if row else None
+
+    def set_setting(self, name: str, value: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO settings VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value", (name, value)
+            )
 
     def close(self) -> None:
         with self._lock:

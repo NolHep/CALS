@@ -29,6 +29,9 @@ class Upload:
     # True when the source says it is body camera footage, False when it is
     # something else, None when the source does not say.
     bodycam: bool | None = None
+    length: int | None = None     # seconds
+    watched: int | None = None    # views on YouTube
+    playlist: str | None = None   # name of the hand-made playlist it is in
 
 
 def as_utc(value: datetime) -> datetime:
@@ -50,7 +53,8 @@ def youtube_id(url: str) -> str | None:
         else:
             m = re.match(r"/(?:embed|shorts|live|v)/([^/]+)", parts.path)
             candidate = m.group(1) if m else None
-    if candidate and re.fullmatch(r"[\w-]{11}", candidate):
+    # "videoseries" is how an embedded playlist is written.
+    if candidate and candidate != "videoseries" and re.fullmatch(r"[\w-]{11}", candidate):
         return candidate
     return None
 

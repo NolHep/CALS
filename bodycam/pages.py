@@ -1,17 +1,32 @@
-"""The site's HTML. Plain pages that work without script; only the map uses it."""
+"""The site's HTML. Every page works without script, except saving and following."""
 
 from __future__ import annotations
 
-from datetime import date
+import json
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from hashlib import sha256
 from html import escape
-from urllib.parse import urlencode
+from pathlib import Path
+from urllib.parse import urlencode, urlparse
 
 from cals.courts import STATE_NAMES
 
+from .catalog import SORTS, Incident, Place, Publisher, _plain, miles, player
 from .classify import TOPICS
 from .evidence import PROOFS
+from .story import tidy
 
-PERIODS = {"7": "Past week", "30": "Past month", "90": "Past 3 months", "365": "Past year", "0": "All time"}
+STATIC_DIR = Path(__file__).with_name("static")
+PERIODS = {"": "Any date", "7": "Past week", "30": "Past month", "365": "Past year"}
+REASONS = {
+    "not-bodycam": "It is not body camera footage",
+    "wrong": "The place, date or grouping is wrong",
+    "broken": "The video does not play",
+    "privacy": "It shows me or my family",
+    "other": "Something else",
+}
 
 
 def _day(value: str) -> str:
@@ -19,205 +34,532 @@ def _day(value: str) -> str:
     return f"{d:%b} {d.day}, {d.year}"
 
 
-def _date(v: dict) -> str:
-    """The day it came out, or the month or year when only its age is known."""
-    if v["dated"] or v["published"][:10] == v["incident_date"]:
-        return _day(v["published"])
+def released(v: dict) -> str:
+    """When a video came out, only as exactly as it is known."""
     d = date.fromisoformat(v["published"][:10])
-    return f"{d:%b} {d.year}" if (date.today() - d).days < 330 else str(d.year)
+    if v["dated"]:
+        return _day(v["published"])
+    if v["published"][:10] == v["incident_date"]:
+        return ""  # Its source gives the day of the incident and nothing else.
+    age = datetime.fromisoformat(v["first_seen"]) - datetime.fromisoformat(v["published"])
+    if age < timedelta(days=2) and not v["by_month"]:
+        return _day(v["published"])
+    return f"{d:%b} {d.year}" if v["by_month"] or age < timedelta(days=330) else str(d.year)
 
 
-def _link(href: str, text: str) -> str:
-    # Sources are other people's data: anything but a web address stays text.
-    if not href.startswith(("https://", "http://", "/")):
-        return escape(text)
-    return f'<a href="{escape(href)}">{escape(text)}</a>'
+def _when(i: Incident) -> str:
+    out = released(i.release)
+    if not i.happened:
+        return f"Released {out}" if out else ""
+    happened = _day(i.happened)
+    return f"Happened {happened}, released {out}" if out and out != happened else f"Happened {happened}"
 
 
-def _where(v: dict) -> str:
-    return f"{v['city']}, {v['state']}" if v["located"] else v["state"]
+def clock(seconds: int) -> str:
+    minutes, s = divmod(seconds, 60)
+    h, m = divmod(minutes, 60)
+    return f"{h}:{m:02}:{s:02}" if h else f"{m}:{s:02}"
+
+
+def _long(i: Incident) -> str:
+    if len(i.videos) == 1:
+        return clock(i.length) if i.length else ""
+    total = i.length if all(v["length"] for v in i.videos) else 0
+    hours, minutes = total / 3600, round(total / 60)
+    return f"{len(i.videos)} videos" + (f", {hours:.0f} hours" if hours >= 1.5 else f", {minutes} min" if minutes else "")
+
+
+def count(n: int, thing: str) -> str:
+    return f"{n:,} {thing}{'' if n == 1 else 's'}"
+
+
+def _short(n: int) -> str:
+    for size, letter in ((1_000_000, "M"), (1000, "K")):
+        if n >= size:
+            return f"{n / size:.1f}".removesuffix(".0") + letter if n < 10 * size else f"{n // size}{letter}"
+    return str(n)
 
 
 def _views(n: int) -> str:
-    return f"{n:,} view{'' if n == 1 else 's'}" if n else ""
+    return f"{_short(n)} view{'' if n == 1 else 's'}" if n else ""
 
 
-def _page(title: str, body: str, head: str = "") -> str:
+def _link(href: str, text: str, extra: str = "") -> str:
+    # Sources are other people's data: anything but a web address stays text.
+    if not href.startswith(("https://", "http://", "/", "#")):
+        return escape(text)
+    return f'<a href="{escape(href)}"{extra}>{escape(text)}</a>'
+
+
+def _dots(*parts: str) -> str:
+    return " \u00b7 ".join(p for p in parts if p)
+
+
+@lru_cache(maxsize=None)
+def _static(name: str) -> str:
+    """The file's address changes with its content, so no browser keeps an old one."""
+    return f"/static/{name}?v={sha256((STATIC_DIR / name).read_bytes()).hexdigest()[:8]}"
+
+
+def _script(name: str) -> str:
+    return f'<script src="{_static(name)}" defer></script>'
+
+
+@dataclass
+class Head:
+    """What search engines and link previews are told about a page."""
+
+    site: str = ""  # https://example.org, without a slash
+    path: str = ""
+    about: str = ""
+    image: str = ""
+    index: bool = True
+    feed: str = ""
+    data: dict = field(default_factory=dict)
+
+
+def _page(title: str, body: str, head: Head | None = None, kind: str = "", scripts: tuple[str, ...] = ()) -> str:
+    head = head or Head(index=False)
+    full = title if title == "Bodycam Map" else f"{title} \u2013 Bodycam Map"
+    tags = [f"<title>{escape(full)}</title>"]
+    if head.about:
+        tags.append(f'<meta name="description" content="{escape(head.about)}">')
+    if not head.index:
+        tags.append('<meta name="robots" content="noindex">')
+    if head.path:
+        tags.append(f'<link rel="canonical" href="{escape(head.site + head.path)}">')
+        shown = {"site_name": "Bodycam Map", "type": "video.other" if "@type" in head.data else "website", "title": title, "description": head.about, "url": head.site + head.path, "image": head.image}
+        tags += [f'<meta property="og:{k}" content="{escape(v)}">' for k, v in shown.items() if v]
+        if head.image:
+            tags.append('<meta name="twitter:card" content="summary_large_image">')
+    if head.feed:
+        tags.append(f'<link rel="alternate" type="application/rss+xml" href="{escape(head.feed)}">')
+    if "@type" in head.data:
+        tags.append('<script type="application/ld+json">' + json.dumps(head.data).replace("</", "<\\/") + "</script>")
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(title)}</title>
-<link rel="icon" href="data:,">
-{head}<link rel="stylesheet" href="/static/style.css">
+{chr(10).join(tags)}
+<link rel="icon" href="{_static('icon.svg')}">
+<link rel="apple-touch-icon" href="{_static('icon-192.png')}">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="stylesheet" href="{_static('style.css')}">
 </head>
-<body>
+<body{f' class="{kind}"' if kind else ''}>
+<header><a href="/">Bodycam Map</a><nav><a href="/saved">Saved</a> <a href="/sources">Sources</a> <a href="/about">About</a></nav></header>
 {body}
+<footer>
+<p>All footage was published by the agency named with it. People shown may not have been charged with or convicted of anything.</p>
+</footer>
+{chr(10).join(_script(s) for s in ('site.js', *scripts))}
 </body>
 </html>
 """
 
 
-def _header(name: str = '<a href="/">Bodycam Map</a>', feed: str = "/feed.xml") -> str:
-    return f'<header>{name}<nav>{_link("/sources", "Sources")} {_link(feed, "RSS")}</nav></header>'
+# Lists of incidents
+
+def _picture(i: Incident) -> str:
+    v = i.lead
+    if v["youtube_id"] and v["plays"] != "gone":
+        return f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy">'
+    host = (urlparse(v["url"]).hostname or "").removeprefix("www.")
+    return f"<span>{escape(host)}</span>"
+
+
+def rows(incidents: list[Incident], near: tuple[float, float] | None = None, here: str = "") -> str:
+    """One row for each incident. ``here`` is the place that goes without saying.
+    The links show in purple once they were opened."""
+    out = []
+    for i in incidents:
+        distance = ""
+        if near:
+            n = round(miles(near, (i.lat, i.lon)))
+            distance = f"{n:,} mile{'' if n == 1 else 's'} away" if n else ""
+        href = escape(i.path)
+        out.append(
+            f'<li data-key="{i.key}"{f' data-seen="{escape(i.first_seen)}"' if i.fresh else ""}>'
+            f'<a class="still" href="{href}" tabindex="-1" aria-hidden="true">{_picture(i)}</a>'
+            f'<div><h3><a href="{href}">{escape(i.headline)}</a></h3>'
+            f'<p>{escape(_dots(i.where if i.where != here else "", distance, _when(i)))}</p>'
+            + (f"<p>{escape(i.story)}</p>" if i.story else "")
+            + f'<p class="quiet">{escape(_dots(_long(i), _views(i.watched + i.views), "" if i.plays else _only(i), "" if i.confirmed else "Not confirmed"))}</p>'
+            "</div></li>"
+        )
+    return '<ul class="rows">\n' + "\n".join(out) + "\n</ul>" if out else ""
+
+
+def _only(i: Incident) -> str:
+    """Why nothing of it plays here."""
+    if i.lead["youtube_id"]:
+        return {"age": "Only on YouTube, for signed-in adults", "gone": "No longer on YouTube"}.get(i.lead["plays"], "Only on YouTube")
+    return "On the agency's site"
+
+
+@dataclass
+class Listing:
+    """One page of results and everything around it."""
+
+    title: str
+    path: str
+    asked: dict                   # the filters in the address
+    incidents: list[Incident]
+    total: int
+    page: int = 1
+    size: int = 50
+    hidden: int = 0               # unconfirmed ones that match too
+    kinds: dict = field(default_factory=dict)
+    lead: str = ""                # HTML under the heading
+    note: str = ""                # HTML above the results
+    box: str = ""                 # what stands in the search box
+    follow: tuple[str, str] | None = None
+    near: tuple[float, float] | None = None
+    spot: tuple[float, float] | None = None  # what the map shows the surroundings of
+    after: str = ""               # HTML below the results
+    scope: dict = field(default_factory=dict)  # what the address stands for, for the feed and the map
+    instead: dict = field(default_factory=dict)  # what was looked for in place of what was asked
+
+
+def _to(listing: Listing, **changes) -> str:
+    query = {k: v for k, v in {**listing.asked, "page": "", **changes}.items() if v}
+    return listing.path + ("?" + urlencode(query) if query else "")
+
+
+def _choices(listing: Listing, name: str, choices: dict[str, str]) -> str:
+    chosen = listing.asked.get(name, "")
+    return " ".join(f"<b>{escape(text)}</b>" if key == chosen else _link(_to(listing, **{name: key}), text) for key, text in choices.items())
 
 
 def _options(choices: dict[str, str], chosen: str) -> str:
-    return "".join(
-        f'<option value="{escape(k)}"{" selected" if k == chosen else ""}>{escape(v)}</option>'
-        for k, v in choices.items()
-    )
+    return "".join(f'<option value="{escape(k)}"{" selected" if k == chosen else ""}>{escape(v)}</option>' for k, v in choices.items())
 
 
-def index(query: dict, videos: list[dict], total: int, page: int, size: int, error: str = "", channels=(), hidden: int = 0) -> str:
-    kept = {k: v for k, v in query.items() if v}
-    rows = "\n".join(
-        f"<tr><td>{_date(v)}</td>"
-        f"<td class=\"main\">{_link('/release?' + urlencode({'id': v['id']}), v['title'])}{'' if v['proof'] else ' <span class="quiet">Not confirmed</span>'}</td>"
-        f"<td>{escape(_where(v))}</td><td>{_views(v['views'])}</td></tr>"
-        for v in videos
-    )
-    results = (
-        f"<table>\n<thead><tr><th>Date</th><th>Release</th><th>Place</th><th>Views</th></tr></thead>\n"
-        f"<tbody>\n{rows}\n</tbody>\n</table>"
-        if videos
-        else ""
-    )
+def listing(it: Listing, head: Head) -> str:
+    asked = it.asked
+    scope = {k: v for k, v in {**asked, **it.scope, **it.instead}.items() if v and k not in ("sort", "page", "near")}
+    feed = "/feed.xml" + ("?" + urlencode(scope) if scope else "")
+    pins = {k: v for k, v in scope.items() if not it.spot or k not in it.scope}
+    middle = it.near or it.spot
+    head.feed = feed
+    kinds = {"": "All"} | {k: f"{TOPICS[k]} {n:,}" for k, n in it.kinds.items()}
     turns = []
-    if page > 1:
-        turns.append(_link("/?" + urlencode({**kept, "page": page - 1}), "Newer"))
-    if page * size < total:
-        turns.append(_link("/?" + urlencode({**kept, "page": page + 1}), "Older"))
-    if turns and videos:
-        first = (page - 1) * size + 1
-        turns.insert(0, f'<span class="quiet">{first:,} to {first + len(videos) - 1:,}</span>')
-    channel_list = (
-        "<h2>Official channels</h2>\n<ul>\n"
-        + "\n".join(f"<li>{_link('/channel?' + urlencode({'id': a.id}), a.name)}</li>" for a in channels)
-        + "\n</ul>"
-        if channels
+    if it.page > 1:
+        turns.append(_link(_to(it, page=it.page - 1 if it.page > 2 else ""), "Previous", ' rel="prev"'))
+    if it.page * it.size < it.total:
+        turns.append(_link(_to(it, page=it.page + 1), "Next", ' rel="next"'))
+    first = (it.page - 1) * it.size + 1
+    where = f'<span class="quiet">{first:,}\u2013{first + len(it.incidents) - 1:,} of {it.total:,}</span>' if turns and it.incidents else ""
+    extra = []
+    if asked.get("unproven"):
+        extra.append(_link(_to(it, unproven=""), "Hide unconfirmed"))
+    elif it.hidden:
+        extra.append(_link(_to(it, unproven="1"), f"Show {it.hidden:,} unconfirmed"))
+    follow = f'\n<p class="actions"><button data-follow="{escape(it.follow[0])}" data-name="{escape(it.follow[1])}" hidden>Follow {escape(it.follow[1])}</button></p>' if it.follow else ""
+    if not it.near:
+        extra.append(_link(feed, "RSS"))
+    here = _link(_to(it, here=""), "Show all") if asked.get("here") else _link(_to(it, here="1"), "Only what plays here")
+    kept = "".join(f'<input type="hidden" name="{k}" value="1">' for k in ("unproven",) if asked.get(k))
+    found = count(it.total, "incident") if it.total else "Nothing found"
+    options = (
+        f"""<p class="bar"><span>{found}</span> {here}{' <span class="choices">' + _choices(it, "sort", SORTS) + "</span>" if not it.near else ""}</p>"""
+        if it.total or asked.get("here")
         else ""
     )
-    count = f"{total:,} release{'' if total == 1 else 's'}" if total else "No releases found"
-    count = f"<span>{escape(error or count)}</span>"
-    if query["location"] or query["q"] or query["topic"]:
-        count += ' <a href="/">Clear search</a>'
-    if query["unproven"]:
-        kept.pop("unproven")
-        count += f' <a href="/?{escape(urlencode(kept))}">Hide unconfirmed</a>'
-    elif hidden:
-        count += f' <a href="/?{escape(urlencode({**kept, "unproven": 1}))}">Show {hidden:,} unconfirmed</a>'
     return _page(
-        "Bodycam Map",
-        f"""{_header('<h1><a href="/">Bodycam Map</a></h1>', '/feed.xml?' + urlencode(kept))}
-<p>Police body camera footage, published by the agencies themselves.</p>
-<form action="/">
-<label>Place <input type="search" name="location" value="{escape(query['location'])}" placeholder="City, state or ZIP"></label>
-<label>Keyword <input type="search" name="q" value="{escape(query['q'])}"></label>
-<label>Type <select name="topic">{_options({'': 'Any', **TOPICS}, query['topic'])}</select></label>
-<label>Date <select name="days">{_options(PERIODS, query['days'])}</select></label>
-{'<input type="hidden" name="unproven" value="1">' if query['unproven'] else ''}<button>Search</button>
+        it.title,
+        f"""<main>
+{it.lead}{follow}
+<form action="/" role="search">
+<input type="search" name="q" value="{escape(it.box)}" placeholder="City, ZIP, agency or what happened" aria-label="Search" maxlength="200">
+<select name="days" aria-label="Released">{_options(PERIODS, asked.get('days', ''))}</select>
+{kept}<button>Search</button>
+<button type="button" id="near" hidden>Near me</button>
 </form>
-<div id="map"></div>
-<p class="quiet">Numbers are releases. Small dots are agencies with their own video channel.</p>
-<p class="count">{count}</p>
-{results}
-<nav>{' '.join(turns)}</nav>
-{channel_list}
-<script src="/static/vendor/leaflet.js"></script>
-<script src="/static/map.js"></script>""",
-        '<link rel="stylesheet" href="/static/vendor/leaflet.css">\n<noscript><style>#map { display: none; }</style></noscript>\n',
+{f'<nav class="kinds" aria-label="Kind">{_choices(it, "topic", kinds)}</nav>' if len(kinds) > 1 else ''}
+<div class="split">
+<section aria-label="Results">
+{it.note}
+{options}
+{rows(it.incidents, it.near, it.scope.get("location", ""))}
+<nav class="turns">{where} {' '.join(turns)} {' '.join(extra)}</nav>
+</section>
+<aside{' class="around"' if it.spot else ''}>
+<div id="map" data-places="/api/places?{escape(urlencode(pins))}"{f' data-near="{middle[0]},{middle[1]}"' if middle else ' data-zoom' if it.scope else ''}></div>
+</aside>
+</div>
+{it.after}
+</main>""",
+        head,
+        "list",
+        ("vendor/leaflet.js", "map.js"),
+    ).replace('<link rel="stylesheet" href="/static/style', f'<link rel="stylesheet" href="{_static("vendor/leaflet.css")}">\n<link rel="stylesheet" href="/static/style', 1)
+
+
+def home_lead(incidents: int, videos: int, agencies: int) -> str:
+    return (
+        "<h1>Police body camera footage</h1>\n"
+        f"<p>{videos:,} videos of {incidents:,} incidents, published by {agencies:,} US agencies themselves. Checked for new releases every hour. "
+        '<a href="/random">Play one at random</a></p>'
     )
 
 
-def release(v: dict) -> str:
-    facts = [("Place", ", ".join(x for x in (v["place"], _where(v)) if x))]
-    if v["incident_date"]:
-        facts.append(("Incident", _day(v["incident_date"])))
-    if v["dated"]:
-        facts.append(("Released", _day(v["published"])))
-    elif v["published"][:10] != v["incident_date"]:
-        facts.append(("Released", "About " + _date(v)))
-    facts.append(("Published by", v["agency"]))
-    facts.append(("Body camera", PROOFS.get(v["proof"], "Not confirmed")))
-    player = ""
-    if v["youtube_id"]:
-        player = (
-            f'<iframe src="https://www.youtube-nocookie.com/embed/{escape(v["youtube_id"])}"'
-            f' title="{escape(v["title"])}" allow="fullscreen"'
-            ' referrerpolicy="strict-origin-when-cross-origin"></iframe>'
-        )
-    details = "\n".join(f"<dt>{k}</dt><dd>{escape(x)}</dd>" for k, x in facts)
-    return _page(
-        v["title"],
-        f"""{_header()}
-<h1>{escape(v['title'])}</h1>
-<p class="quiet">This footage may show serious injury or death.</p>
-{player}
-<p>{_link(v['url'], 'Watch at the source' if not player else 'Source page')}</p>
-<dl>
-{details}
-<dt>Views</dt><dd id="views">{v['views']:,}</dd>
-</dl>
-<p>{escape(v['description'])}</p>
-<script src="/static/views.js"></script>""",
-    )
+def states(counts: dict[str, int]) -> str:
+    links = " ".join(f'<span>{_link("/" + s.lower(), STATE_NAMES[s])} {n:,}</span>' for s, n in sorted(counts.items(), key=lambda x: STATE_NAMES[x[0]]))
+    return f'<h2>By state</h2>\n<p class="columns">{links}</p>'
 
 
-def channel(a) -> str:
-    lists = a.source.split()
+def towns(counts: list[tuple[Place, int]]) -> str:
+    links = " ".join(f"<span>{_link(p.path, p.city)} {n:,}</span>" for p, n in counts)
+    return f'<p class="columns">{links}</p>' if counts else ""
+
+
+def nearby(places: list[tuple[Place, int]]) -> str:
+    links = " ".join(f"<span>{_link(p.path, p.name)} {n:,}</span>" for p, n in places)
+    return f'<h2>Nearby</h2>\n<p class="columns">{links}</p>' if places else ""
+
+
+def agency_links(publishers: list[Publisher]) -> str:
+    return ", ".join(_link(p.path, p.name) for p in publishers)
+
+
+def agency_lead(p: Publisher, place: Place | None) -> str:
+    homes = {a.home: a.kind for a in p.agencies}
+    channels = sum(kind == "youtube" for kind in homes.values())
+
+    def called(home: str, kind: str) -> str:
+        if kind != "youtube":
+            return "Internet Archive copy" if kind == "internet_archive" else "Website"
+        handle = home.rpartition("/")[2]
+        if not handle.startswith("@"):
+            return "YouTube playlist"
+        return f"{handle} on YouTube" if channels > 1 else "YouTube channel"
+
+    where = _link(place.path, place.name) if place else _link(f"/{p.state.lower()}", STATE_NAMES[p.state])
+    sources = ", ".join(_link(home, called(home, kind)) for home, kind in homes.items())
+    return f"<h1>{escape(p.name)}</h1>\n<p>{where} \u00b7 {sources}</p>"
+
+
+def channel(p: Publisher) -> str:
+    """The agency's own list of videos, played from YouTube."""
+    lists = next((a.source.split() for a in p.agencies if a.kind == "youtube"), None)
+    if not lists:
+        return ""
     picked = [x for x in lists if not x.startswith("UU")]
     # Several playlists usually means one per incident, so none stands for the rest.
     shown = picked[0] if len(picked) == 1 else lists[0]
-    everything = shown.startswith("UU")
-    note = (
-        "Everything this agency posts, newest first. Not all of it is body camera footage."
-        if everything
-        else "The agency's own playlist of released footage."
+    note = "Everything it posts, newest first. Not all of it is body camera footage." if shown.startswith("UU") else "Its own playlist of released footage."
+    return (
+        f'<h2 id="channel">On its channel</h2>\n<p class="quiet">{note}</p>\n'
+        f'<iframe class="player" src="https://www.youtube-nocookie.com/embed/videoseries?list={escape(shown)}" title="{escape(p.name)}"'
+        ' allow="fullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>'
     )
+
+
+# One incident
+
+def _screen(i: Incident, v: dict) -> str:
+    source = player(v)
+    if source:
+        return (
+            f'<iframe class="player" src="{escape(source)}" title="{escape(v["title"])}" allow="fullscreen; picture-in-picture; encrypted-media"'
+            f' allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+        )
+    if v["youtube_id"]:
+        why = {
+            "age": "YouTube shows this video only on its own site, to adults who are signed in.",
+            "gone": "The agency has taken this video off YouTube.",
+        }.get(v["plays"], "The agency lets this video play only on YouTube.")
+        link = "" if v["plays"] == "gone" else f"<p>{_link(v['url'], 'Watch on YouTube')}</p>"
+        still = "" if v["plays"] == "gone" else f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/hqdefault.jpg" alt="">'
+        return f'<div class="player away">{still}<div><p>{why}</p>{link}</div></div>'
+    host = (urlparse(v["url"]).hostname or "").removeprefix("www.")
+    return f'<div class="player away"><div><p>This one is on the agency\'s own page.</p><p>{_link(v["url"], f"Watch on {host}")}</p></div></div>'
+
+
+def _cameras(i: Incident, v: dict) -> str:
+    if len(i.videos) < 2:
+        return ""
+
+    def one(x: dict) -> str:
+        name = escape(x["label"]) if x is v else _link(i.path_to(x), x["label"])
+        more = clock(x["length"]) if x["length"] else ""
+        if player(x) is None:
+            more = _dots(more, "YouTube" if x["youtube_id"] else "agency's site")
+        return f'<li{" aria-current=true" if x is v else ""}>{name}{f" <small>{escape(more)}</small>" if more else ""}</li>'
+
+    return f'<h2>{len(i.videos)} videos of this incident</h2>\n<ul class="cameras">\n' + "\n".join(map(one, i.videos)) + "\n</ul>"
+
+
+def _facts(i: Incident, v: dict) -> str:
+    # The place and the days stand above the video already.
+    facts = []
+    if i.place and _plain(i.place) not in _plain(i.headline):
+        facts.append(("Place", escape(i.place)))
+    if v["recorded"]:
+        at = datetime.fromisoformat(v["recorded"])
+        facts.append(("Camera's clock", f"{at:%b} {at.day}, {at.year}, {at:%I:%M %p}".replace(", 0", ", ")))
+    if (out := released(v)) and out != released(i.release):
+        facts.append(("Released", out))
+    facts.append(("Published by", _link(i.publisher.path, i.publisher.name)))
+    if i.topics:
+        facts.append(("Kind", ", ".join(_link(f"/?topic={k}", TOPICS[k]) for k in i.topics)))
+    if v["length"]:
+        facts.append(("Length", clock(v["length"])))
+    facts.append(("Body camera", escape(PROOFS.get(v["proof"], "Not confirmed"))))
+    watched = f", {_short(v['watched'])} on YouTube" if v["watched"] else ""
+    facts.append(("Views", f'<span id="views">{v["views"]:,}</span> here{watched}'))
+    facts.append(("Agency's title", _link(v["url"], v["title"])))
+    return "<dl>\n" + "\n".join(f"<dt>{k}</dt><dd>{x}</dd>" for k, x in facts) + "\n</dl>"
+
+
+def watch(i: Incident, v: dict, head: Head, more: list[tuple[str, str, list[Incident]]]) -> str:
+    about = tidy(v["description"]) or next((tidy(x["description"]) for x in i.videos if x["description"].strip()), "")
+    said = f'<h2>What the agency wrote</h2>\n<p class="said">{escape(about)}</p>' if about else ""
+    others = "\n".join(f"<h2>{_link(href, title)}</h2>\n{rows(some, here=i.where if href == i.place_path else '')}" for title, href, some in more if some)
+    follow = i.place_path[1:]
     return _page(
-        a.name,
-        f"""{_header()}
-<h1>{escape(a.name)}</h1>
-<p>{escape(a.city)}, {escape(a.state)}</p>
-<p class="quiet">{note} It may show serious injury or death.</p>
-<iframe src="https://www.youtube-nocookie.com/embed/videoseries?list={escape(shown)}" title="{escape(a.name)}" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-<p>{_link(a.home, 'Open on YouTube')}</p>""",
+        head.data.get("name") or i.headline,
+        f"""<main>
+<h1>{escape(i.headline)}</h1>
+<p>{_link(i.place_path, i.where)} \u00b7 {escape(_when(i))}</p>
+{_screen(i, v)}
+<p class="actions"><button data-save="{escape(i.key)}" hidden>Save</button> <button data-share hidden>Share</button> <button data-follow="{escape(follow)}" data-name="{escape(i.city if i.located else i.where)}" hidden>Follow {escape(i.city if i.located else i.where)}</button> {_link(f"/report?id={v['key']}", "Report a problem")}</p>
+<p class="quiet">It may show serious injury or death.</p>
+{f"<p>{escape(i.story)}</p>" if i.story else ""}
+{_cameras(i, v)}
+{_facts(i, v)}
+{said}
+{others}
+</main>""",
+        head,
+        "watch",
+        ("watch.js",),
+    ).replace("<body ", f'<body data-video="{escape(v["key"])}" ', 1)
+
+
+def watch_head(i: Incident, v: dict, site: str) -> Head:
+    title = f"{i.headline}, {i.where}"
+    if i.happened:
+        title += f", {_day(i.happened)}"
+    if len(i.videos) > 1 and v is not i.lead:
+        title += f" ({v['label']})"
+    about = i.story or f"Body camera footage published by {i.publisher.name}. {_when(i)}."
+    image = f"https://i.ytimg.com/vi/{v['youtube_id']}/hqdefault.jpg" if v["youtube_id"] and v["plays"] != "gone" else ""
+    data = {"name": title}
+    if (source := player(v)) and image and v["proof"]:
+        data |= {
+            "@context": "https://schema.org", "@type": "VideoObject", "description": about, "thumbnailUrl": [image],
+            "uploadDate": v["published"], "embedUrl": source,
+        }
+        if v["length"]:
+            data["duration"] = f"PT{v['length']}S"
+    return Head(site=site, path=i.path, about=about, image=image, index=i.confirmed and v is i.lead, data=data)
+
+
+# The rest
+
+def saved(incidents: list[Incident], keys: list[str]) -> str:
+    body = rows(incidents) if incidents else '<p id="empty">Nothing saved yet. Press Save under a video to keep it here.</p>'
+    return _page(
+        "Saved",
+        f"""<main{' data-list' if keys else ''}>
+<h1>Saved</h1>
+<p class="quiet">Kept in this browser only. The address of this page can be sent to someone else.</p>
+{body}
+</main>""",
+    )
+
+
+def report(i: Incident, v: dict, error: str = "") -> str:
+    label = f" ({v['label']})" if len(i.videos) > 1 else ""
+    return _page(
+        "Report a problem",
+        f"""<main>
+<h1>Report a problem</h1>
+<p>{_link(i.path_to(v), i.headline + label)}, {escape(i.where)}</p>
+{f'<p role="alert">{escape(error)}</p>' if error else ''}
+<form method="post" action="/report" class="report">
+<input type="hidden" name="id" value="{escape(v['key'])}">
+<p><label for="reason">What is wrong?</label> <select id="reason" name="reason">{_options(REASONS, '')}</select></p>
+<p><label for="note">Details, if they help</label> <textarea id="note" name="note" rows="5" maxlength="1000"></textarea></p>
+<p><button>Send</button></p>
+</form>
+<p class="quiet">This site only links to the video. To have it taken down everywhere, ask {escape(i.publisher.name)}, which published it.</p>
+</main>""",
+    )
+
+
+def message(title: str, text: str, link: tuple[str, str] = ("/", "All footage")) -> str:
+    return _page(title, f"<main>\n<h1>{escape(title)}</h1>\n<p>{escape(text)}</p>\n<p>{_link(*link)}</p>\n</main>")
+
+
+def about(head: Head, numbers: dict) -> str:
+    return _page(
+        "About",
+        f"""<main class="text">
+<h1>About</h1>
+<p>Police departments, sheriffs, prosecutors and oversight offices put a good deal of body camera footage online themselves. It is spread over hundreds of channels and web pages. This site finds it, puts every video of one incident together and shows where it happened.</p>
+<p>Nobody has to file a records request to see any of it. Channels that cut, narrate or compile other people's footage are not used. The <a href="/sources">{numbers['sources']:,} sources</a> are channels and pages run by the agencies, checked every hour, copies of them at the Internet Archive, checked daily, and a few pages that put out footage once.</p>
+
+<h2>What "confirmed" means</h2>
+<p>Agencies also post news conferences and briefings under the same titles. A video is listed only when something shows that a body camera filmed at least part of it: the agency says so, the camera's stamp can be read in the picture, or the picture itself shows it. Each video's page says which.</p>
+<p>{numbers['hidden']:,} more incidents have no such sign yet. They are left out of the lists until you press "Show unconfirmed". Unconfirmed does not mean there is no footage. Many are briefings that may contain some.</p>
+
+<h2>What this does not cover</h2>
+<ul>
+<li>Footage that an agency only hands out on request.</li>
+<li>Agencies that are not among the sources. The United States has about 18,000 police agencies.</li>
+<li>What an agency chose to leave out. Many edit the footage into a briefing. Incidents with several videos are more often the recordings themselves.</li>
+</ul>
+
+<h2>Why some videos open on YouTube</h2>
+<p>YouTube decides that a video is for adults only, or an agency turns off playing it elsewhere. Those can be watched on YouTube itself, where adults have to sign in. "Only what plays here" leaves them out.</p>
+
+<h2>Places and dates</h2>
+<p>A pin stands for a town, never for an exact address. Where a county's agency does not name the town, the pin stands for the county.</p>
+<p>"Happened" is the day the agency gives. Without one, it is the day on the camera's own clock, read from stills of the video. "Released" is a month or a year when that is all that is known.</p>
+
+<h2>People in the footage</h2>
+<p>Somebody shown being stopped or arrested may never have been charged, or may have been found not guilty. If you are in a video, use "Report a problem" under it.</p>
+
+<h2>What this site keeps about you</h2>
+<ul>
+<li>How often each video was opened. That is one number, with nothing about who opened it.</li>
+<li>If you follow a place or an agency: the address your browser gives out for notifications, until you stop following.</li>
+<li>If you report a problem: what you wrote.</li>
+</ul>
+<p>There are no accounts and no cookies. Your saved list is kept in your browser. "Near me" sends your position rounded to about seven miles, and it is not stored.</p>
+<p>The company that runs the server logs which pages were opened from which internet address, for a week. Pictures and players come from YouTube and the Internet Archive, which see that you loaded them.</p>
+</main>""",
+        head,
     )
 
 
 READ_FROM = {"youtube": "YouTube", "internet_archive": "Internet Archive"}
 
 
-def sources(agencies: list[dict]) -> str:
+def sources(agencies: list[dict], head: Head) -> str:
     def row(a: dict) -> str:
-        watch = a["kind"] == "youtube"
-        href = "/channel?" + urlencode({"id": a["id"]}) if watch else a["home"]
-        if a["error"]:
-            checked = "Failed"
-        elif a["checked_at"]:
-            checked = _day(a["checked_at"])
-        else:
-            checked = "Not yet"
+        checked = "Failed" if a["error"] else _day(a["checked_at"]) if a["checked_at"] else "Not yet"
         problem = f'<br><span class="quiet">{escape(a["error"])}</span>' if a["error"] else ""
-        state = escape(STATE_NAMES.get(a["state"], a["state"]))
-        return f'<tr><td class="main">{_link(href, a["name"])}{problem}</td><td>{READ_FROM.get(a["kind"], "Website")}</td><td>{state}</td><td>{checked}</td></tr>'
+        return (
+            f'<tr><td class="main">{_link(a["path"], a["name"])}{problem}</td><td>{READ_FROM.get(a["kind"], "Website")}</td>'
+            f'<td>{escape(STATE_NAMES.get(a["state"], a["state"]))}</td><td>{a["incidents"] or ""}</td><td>{checked}</td></tr>'
+        )
 
-    rows = "\n".join(row(a) for a in agencies)
     return _page(
         "Sources",
-        f"""{_header()}
+        f"""<main>
 <h1>Sources</h1>
 <p>Footage comes from public agencies, plus a few court exhibits, records-request releases and archive copies of city channels. Channels that re-cut or narrate footage are not used.</p>
 <table>
-<thead><tr><th>Agency</th><th>Read from</th><th>State</th><th>Last checked</th></tr></thead>
+<thead><tr><th>Agency</th><th>Read from</th><th>State</th><th>Incidents</th><th>Last checked</th></tr></thead>
 <tbody>
-{rows}
+{chr(10).join(map(row, agencies))}
 </tbody>
-</table>""",
+</table>
+</main>""",
+        head,
     )
-
-
-def missing() -> str:
-    return _page("Not found", f"{_header()}\n<h1>Not found</h1>")

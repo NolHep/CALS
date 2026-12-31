@@ -43,14 +43,34 @@ _NOT_VIDEO = re.compile(
 )
 _HAS_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
 
-_TOPICS: tuple[tuple[str, str, re.Pattern], ...] = (
-    ("shooting", "Shooting", re.compile(r"\bshooting|\bshots? fired|\bOIS\b|\bgunfire", re.I)),
-    ("pursuit", "Pursuit", re.compile(r"\bpursuit|\bchase\b|\bfleeing\b", re.I)),
-    ("custody", "In-custody death", re.compile(r"\bin[\s-]custody|\bcustody death", re.I)),
-    ("rescue", "Rescue", re.compile(r"\brescue|\bsaved?\b|\blife[\s-]?saving", re.I)),
-    ("crash", "Crash", re.compile(r"\bcrash|\bcollision", re.I)),
+_TOPICS: tuple[tuple[str, str, re.Pattern], ...] = tuple(
+    (key, label, re.compile(pattern, re.I))
+    for key, label, pattern in (
+        ("shooting", "Shootings", r"\bshooting|\bshots? fired|(?-i:\bOIS\b)|\bgunfire|\bfirearm discharge|\bdischarg\w+ (?:of )?(?:a |their |his |her )?(?:fire|w)?(?:arm|eapon)|\buse of deadly force"),
+        ("pursuit", "Chases", r"\bpursuit|\bchas(?:e[sd]?|ing)\b|\bflee(?:s|ing)?\b|\bfled\b"),
+        ("crash", "Crashes", r"\bcrash|\bcollision|\bcollid|\bhit[\s-]and[\s-]run"),
+        ("force", "Use of force", r"\buse[\s-]of[\s-](?:deadly )?force|(?-i:\bUOF\b)|\btasers?\b|\btased\b|\bneck restraint|\binjury during an arrest|\bexcessive force"),
+        ("dui", "DUI", r"\bD[UW]I+\b|(?-i:\bO[WV]I\b)|\b(?:drunk|impaired|intoxicated) driv|\bdriving under the influence"),
+        ("stop", "Traffic stops", r"\btraffic stop|\bpull(?:s|ed|ing)? over|\bvehicle stop"),
+        ("theft", "Theft and robbery", r"\btheft|\bthie(?:f|ves)\b|\bsteal|\bstol(?:e|en)\b|\bburglar|\brobb(?:er|ed|ing)|\bshoplift|\bcarjack"),
+        ("drugs", "Drugs", r"\bdrugs?\b|\bnarcotic|\bfentanyl|\bcocaine|\bmeth(?:amphetamine)?\b|\bmarijuana|\btraffickin|\bpounds of\b"),
+        ("k9", "Police dogs", r"\bK-?9s?\b|\bcanines?\b|\bpolice dog"),
+        ("rescue", "Rescues", r"\brescu|\bsaved?\b|\blife[\s-]?saving|\bmissing (?:child|boy|girl|man|woman|person)|\bCPR\b"),
+        ("custody", "Deaths in custody", r"\bin[\s-]custody (?:death|incident)|\bcustody death|\bdeath in custody|\bjail death"),
+        ("protest", "Protests", r"\bprotest|\bdemonstrations?\b|\briot|\bcivil unrest"),
+    )
 )
-TOPICS = {key: label for key, label, _ in _TOPICS}
+# What agencies call a shooting, a death or a serious injury without saying which.
+_CRITICAL = re.compile(r"\bcritical incident|\b(?:officer|deputy|trooper|agent|police)s?[\s-]*involved (?:critical )?incident", re.I)
+TOPICS = {key: label for key, label, _ in _TOPICS} | {"critical": "Critical incidents"}
+
+
+def topics(title: str, description: str = "") -> tuple[str, ...]:
+    """What kind of incident it was. A title that says so outranks the description."""
+    found = tuple(key for key, _, pattern in _TOPICS if pattern.search(title))
+    found = found or tuple(key for key, _, pattern in _TOPICS if pattern.search(description[:600]))
+    return found or (("critical",) if _CRITICAL.search(f"{title}\n{description[:600]}") else ())
+
 
 _MONTHS = (
     "january february march april may june july august "
@@ -67,37 +87,39 @@ _ISO_DATE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
 _WHERE = re.compile(
     r"\b(\d{1,6}(?:-|\s)block (?:of )?(?:[NSEW]\.? )?[A-Z0-9][\w.'-]*(?: [A-Z][\w.'-]*){0,4})"
 )
+# "Oak Street. Officers saw" goes on with the next sentence.
+_STREET = re.compile(
+    r".*? block (?:of )?\S+(?: \S+)*? (?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|way|circle|cir|parkway|pkwy|highway|hwy|terrace|trail)\b"
+    r"(?:[.,]{0,2} (?:[NS]?[EW]|[NS]|(?:north|south)?(?:east|west)|north|south)\b| [B-HJ-Z]\b)?",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
 class Verdict:
     keep: bool
     reason: str
-    topics: tuple[str, ...] = ()
 
 
 def classify(title: str, description: str = "", *, curated: bool = False) -> Verdict:
     """Judge one upload. ``curated`` sources only ever publish incidents."""
     text = f"{title}\n{description}"
-    topics = tuple(key for key, _, pattern in _TOPICS if pattern.search(title))
-    if not topics:
-        topics = tuple(key for key, _, p in _TOPICS if p.search(description[:600]))
 
     if _NOT_VIDEO.search(title) and not (_FOOTAGE.search(title) or _HAS_VIDEO.search(title)):
         return Verdict(False, "title names a recording or statement other than camera footage")
     if about_cameras(title):
         return Verdict(False, "title is about cameras, not from one")
     if curated:
-        return Verdict(True, "published on an incident release page", topics)
+        return Verdict(True, "published on an incident release page")
     if _NOT_INCIDENT.search(title):
         return Verdict(False, "title is about the agency, not an incident")
     if _FOOTAGE.search(title):
-        return Verdict(True, "title mentions camera footage", topics)
+        return Verdict(True, "title mentions camera footage")
     if _INCIDENT.search(title) or _OIS.search(title):
-        return Verdict(True, "title names a critical incident", topics)
+        return Verdict(True, "title names a critical incident")
     # A description often carries boilerplate, so it needs both signals.
     if _FOOTAGE.search(description) and _INCIDENT.search(text):
-        return Verdict(True, "description mentions footage of an incident", topics)
+        return Verdict(True, "description mentions footage of an incident")
     return Verdict(False, "no sign of incident footage")
 
 
@@ -128,4 +150,9 @@ def incident_date(title: str, description: str, published: datetime) -> date | N
 def incident_place(title: str, description: str) -> str | None:
     """The block the agency named, verbatim. Agencies round these themselves."""
     match = _WHERE.search(f"{title}\n{description}")
-    return match.group(1).rstrip(" .") if match else None
+    return up_to_street(match[1]) if match else None
+
+
+def up_to_street(place: str) -> str:
+    street = _STREET.match(place)
+    return (street[0] if street else place).rstrip(" .")

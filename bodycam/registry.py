@@ -33,6 +33,10 @@ class Agency:
     curated: bool = False    # source publishes incident releases and nothing else
     statewide: bool = False  # covers many cities, so each release is placed itself
 
+    @property
+    def countywide(self) -> bool:
+        return not self.statewide and self.city.endswith((" County", " Parish"))
+
 
 def load(path: Path = REGISTRY_PATH) -> list[Agency]:
     agencies = [Agency(**row) for row in json.loads(path.read_text())]
