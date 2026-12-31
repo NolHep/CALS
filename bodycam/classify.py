@@ -41,7 +41,7 @@ _NOT_VIDEO = re.compile(r"\b911 (?:call|audio)|\bradio (?:traffic|audio)\b|\bdis
 _INCIDENT_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
 # A mayor's or a weekly briefing may show a clip, but is not about an incident.
 _ROUTINE = re.compile(
-    r"\b(?:weekly|daily|monthly) (?:(?:press|news|media) (?:briefing|conference)|presser)\b"
+    r"\b(?:(?:bi-?)?weekly|daily|monthly) (?:(?:press|news|media) (?:briefing|conference)|presser)\b"
     r"|\bmayor\b[\w .'\u2019-]*['\u2019]s (?:press|news|media) (?:briefing|conference)\W*"
     r"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d|\d|$)",
     re.I,

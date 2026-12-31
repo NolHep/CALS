@@ -32,7 +32,7 @@ DATE = re.compile(
 _MONTH_OF = re.compile(rf"(?:\w+\s+)*{_MONTH},?\s*20\d\d", re.I)
 CASE = re.compile(
     r"\bLLV\d{9,}\b|\b\d\d-[A-Z]\d{5}\b|\bA\d\d-\d{2,5}\b|\bP\d\d[ -]?\d{4,5}\b|\bCN \d\d \d{4,6}\b|(?<![\d-])(?:\d{4}|\d{2}) ?-\d{4,8}\b|\b\d\d-\d{3}-\d{3,4}\b|\b\d\d[A-Z]{2}\d{6}\b|\bNRF[\s-]?O?\d+-\d+\b|#\s?\d{6,}\b|\b\d{8,10}\b"
-    r"|(?<=\bUOF )\d{4}-\d+\b|(?<=\bOIS )\d{4}-\d+\b|\b20\d\d-\d{1,2}(?= OIS\b)|(?<=\bOIS )#?\d{1,2}(?: 20\d\d)?(?=\s*(?:$|[-|]|DR\b))"
+    r"|^\d\d \d{5,6}\b|(?<=\bUOF )\d{4}-\d+\b|(?<=\bOIS )\d{4}-\d+\b|\b20\d\d-\d{1,2}(?= OIS\b)|(?<=\bOIS )#?\d{1,2}(?: 20\d\d)?(?=\s*(?:$|[-|]|DR\b))"
 )
 _CAMERA = (
     r"(?:(?:axon |officer-worn )?body[\s-]*(?:and dash|(?:worn[\s-]*)?)[\s-]*cam(?:era)?s?|body[\s-]*worn|lapel(?: cam(?:era)?s?|(?= (?:video|footage)))|bodycams?|BWCs?|BCam|ICC|VMC"
@@ -51,8 +51,8 @@ POSTED = re.compile(r"^youtube\b\W*|(?<=\d)\s+youtube$", re.I)
 _ASIDE = re.compile(
     r"[(\[]?\b(?:viewer discretion(?: is)?(?: advised)?|(?:(?:content |trigger )?warning[\s:-]*)?graphic(?: content| video| footage)?(?: warning)?\b(?! (?:novel|design))|(?:content|trigger) warning|audio[\s-]*described(?: version)?"
     r"|(?:in |with )?(?:spanish|english|asl) (?:version|subtitles|captions)|(?:versi\u00f3n )?en espa[n\u00f1]ol|espa\u00f1ol"
-    r"|redact(?:ed)?(?: for privacy)?|no redaction needed|HD ?1080p?|16x9|CICB|recap|media edit|media kit|for media|(?:without|no) narration|(?:reduced|slow) speed|SD 480p"
-    r"|blurred|closed caption(?:ed|s)?|audio only|social media version|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full version|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
+    r"|redact(?:ed|ion)?(?: for privacy)?|no redaction needed|HD ?1080p?|16x9|CICB|recap|media edit|media kit|for media|(?:without|no) narration|(?:reduced|slow) speed|SD 480p"
+    r"|blurred|closed caption(?:ed|s)?|audio only|social media version|confidential briefing version|(?:FPDT )?website video|final[\s\d]*$|v\d$|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full version|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
     re.I,
 )
 # "Chief Garcia Press Conference - OIS Bahama Dr", "Statement From The Dallas Police Department Concerning", "Sheriff Gualtieri releases"
@@ -61,7 +61,7 @@ _TALKS = re.compile(
     rf"(?i:\b(?:(?:press|news) (?:conferences?|briefings?)|presser|media availability)\b(?:\s+(?:update|was held|at \d{{1,2}} ?[ap]m))*)(?:\s+with (?:[A-Z]{{2,5}} )?{_CHIEF})?"
     r"(?i:(?:\s+(?:regarding|concerning|on|about|for|in reference to)(?=\s))?(?:\s+the\b)?)"
     rf"|(?:\b{_CHIEF}\s+)?(?i:\bstatement(?: and video)?(?: (?:from|by) the [\w ]{{3,40}}?)? (?:regarding|concerning)\b)|\b{_CHIEF} (?i:releases|speaks (?:about|on)|discus+es)(?=\s)"
-    rf"|\bwith {_CHIEF}$|(?i:\bedited video used for\b|(?:\band |& )?\brelease of (?:the )?videos?\b(?: (?:in|of|from)(?=\s))?)"
+    rf"|\bwith {_CHIEF}$|(?i:\bedited video used for\b|/ bi-?weekly\b|(?:\band |& )?\brelease of (?:the )?videos?\b(?: (?:in|of|from)(?=\s))?)"
 )
 _TOPIC = re.compile(r"\b(?:regarding|concerning|on|about|for|in reference to)(?: the)?$", re.I)
 # Everything that is filing. Each becomes a break between two parts of the title.
@@ -78,7 +78,8 @@ _FILING = [
     # "[00:25:00 - 00:50:00]" says which stretch of a long recording it is.
     re.compile(r"[(\[]?\b\d{1,2}:\d\d(?::\d\d)?\s*[-\u2013]\s*\d{1,2}:\d\d(?::\d\d)?\b[)\]]?|\b\d{1,2}:\d\d ?[ap]\.?m\b\.?", re.I),
     DATE,
-    re.compile(r"\.(?:mp4|m4v|mov|wmv|avi)\b", re.I),
+    # "OIS #13 for 2018" is a count.
+    re.compile(r"\s?# ?\d{1,3} (?:for|of|in) 20\d\d\b|\(no music\)|\.(?:mp4|m4v|mov|wmv|avi)\b", re.I),
     _TALKS,
     _FILED,
     _ASIDE,

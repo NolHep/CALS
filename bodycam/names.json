@@ -323,6 +323,12 @@
   "source": "https://www.fbi.gov/bankshooting",
   "happened": "2023-04-10"
  },
+ "yt:zRKV85H7PHc": {
+  "name": "Old National Bank shooting",
+  "by": "FBI",
+  "source": "https://www.fbi.gov/bankshooting",
+  "happened": "2023-04-10"
+ },
  "yt:vqnlt545Vs4": {
   "name": "Kilyn Lewis",
   "by": "18th Judicial District Attorney",
@@ -1292,6 +1298,18 @@
   "source": "https://www.justice.gov/usao-dc/pr/us-attorneys-office-concludes-investigation-fatal-police-shooting-justin-robinson",
   "happened": "2024-09-01"
  },
+ "yt:4pRcIiyL00I": {
+  "name": "Justin Robinson",
+  "by": "U.S. Attorney, District of Columbia",
+  "source": "https://www.justice.gov/usao-dc/pr/us-attorneys-office-concludes-investigation-fatal-police-shooting-justin-robinson",
+  "happened": "2024-09-01"
+ },
+ "yt:J0zxkbR7jY0": {
+  "name": "Justin Robinson",
+  "by": "U.S. Attorney, District of Columbia",
+  "source": "https://www.justice.gov/usao-dc/pr/us-attorneys-office-concludes-investigation-fatal-police-shooting-justin-robinson",
+  "happened": "2024-09-01"
+ },
  "yt:jH588RfCJm0": {
   "name": "Kristopher Handy",
   "by": "Alaska Department of Law",
@@ -1345,6 +1363,12 @@
   "by": "Riverside County Sheriff",
   "source": "https://www.riversidesheriff.org/808/Deputy-Isaiah-Cordero",
   "happened": "2022-12-29"
+ },
+ "yt:qpuKj5PrQUk": {
+  "name": "Vincent Truitt",
+  "by": "Georgia Bureau of Investigation",
+  "source": "https://gbi.georgia.gov/press-releases/2020-07-14/gbi-investigates-officer-involved-shooting-austell-update",
+  "happened": "2020-07-13"
  },
  "yt:lBgm62C0q-w": {
   "name": "Nashville Christmas Day bombing",
@@ -1536,5 +1560,41 @@
  "link:https://www.grassley.senate.gov/news/news-releases/grassley-releases-additional-bodycam-footage-from-moments-after-trump-assassination-attempt": {
   "name": "Assassination attempt on Donald Trump",
   "happened": "2024-07-13"
+ },
+ "yt:xj58ca7pRqg": {
+  "name": "DeCynthia Clements",
+  "by": "Cook County State's Attorney",
+  "source": "https://www.cookcountystatesattorney.org/sites/g/files/ywwepo351/files/document/file/2024-08/DeCynthia%20Clements%20Memo.pdf",
+  "happened": "2018-03-12"
+ },
+ "yt:SN6v9thsAZU": {
+  "name": "Brianna Grier",
+  "by": "Georgia Bureau of Investigation",
+  "source": "https://gbi.georgia.gov/press-releases/2022-11-07/update-gbi-investigates-womans-death-hancock-county",
+  "happened": "2022-07-15"
+ },
+ "yt:cy1EvUwtOu8": {
+  "name": "Diamond Ross",
+  "by": "Dallas Police Department",
+  "source": "https://dpdbeat.com/2019/11/06/statement-from-the-dallas-police-department-concerning-diamond-s-ross/",
+  "happened": "2018-08-18"
+ },
+ "yt:GJvzPLgX2zg": {
+  "name": "Diamond Ross",
+  "by": "Dallas Police Department",
+  "source": "https://dpdbeat.com/2019/11/06/statement-from-the-dallas-police-department-concerning-diamond-s-ross/",
+  "happened": "2018-08-18"
+ },
+ "yt:y9gPYfmwJoM": {
+  "name": "Diamond Ross",
+  "by": "Dallas Police Department",
+  "source": "https://dpdbeat.com/2019/11/06/statement-from-the-dallas-police-department-concerning-diamond-s-ross/",
+  "happened": "2018-08-18"
+ },
+ "yt:Zckut1RTtgg": {
+  "name": "Jayland Walker",
+  "by": "Ohio Attorney General",
+  "source": "https://www.ohioattorneygeneral.gov/Media/News-Releases/April-2023/AG-Yost-Releases-Investigative-Documents-in-Jaylan",
+  "happened": "2022-06-27"
  }
 }

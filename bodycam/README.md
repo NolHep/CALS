@@ -105,9 +105,10 @@ stock sentences such as "Subscribe for more bodycam footage", the hashtag
 cameras.
 
 Press conferences and statements are looked into like any other video, because
-agencies play footage at some of them. The title is not enough there. The text has
-to say that footage is played, or a still has to show it. A mayor's or a weekly
-briefing is left out even then, because it is not about an incident.
+agencies play footage at some of them. The agency has to say that footage is played
+or released there, or a still has to show it. "Discusses the release of body camera
+footage" is not enough. A mayor's or a weekly briefing is left out even then,
+because it is not about an incident.
 
 What a person saw to be something else, such as a tribute film or a talk about
 cameras, is listed by hand under "not_footage" in `found.json` and taken out for

@@ -150,6 +150,15 @@ def test_a_date_that_is_the_releases_does_not_keep_cameras_apart():
 
 @pytest.mark.parametrize("title,said", [
     ("Chief Garcia Press Conference - OIS Bahama Dr", "Officer-involved shooting, Bahama Dr"),
+    ("Media Briefing: OIS #13 for 2018 -- Man with Knife Attacks Officers", "Officer-involved shooting, Man with Knife Attacks Officers"),
+    ("Harbor Unit Rescues Boaters (No Music)", "Harbor Unit Rescues Boaters"),
+    ("21 140686 Subject Ceballos Final", "Subject Ceballos"),
+    ("IMPD   OIS Suarez FINAL 1 0", "Officer-involved shooting, Suarez"),
+    ("2024 CPD Critical Incident  2200 block S  Dobson Rd v4", "2024 CPD critical incident, 2200 block S Dobson Rd"),
+    ("CONFIDENTIAL BRIEFING VERSION: Officer-Involved Shooting: 100 N. Milton Avenue", "Officer-involved shooting, 100 N. Milton Avenue"),
+    ("P19-01594 FPDT website video", "Incident P19-01594"),
+    ("K9 Eddie's Final Call", "K9 Eddie's Final Call"),
+    ("8-5-2026 OIS / BIWEEKLY", "Officer-involved shooting"),
     ("Press Conference 4.6.23 Sheriff Gualtieri releases BWC from deputy-involved shooting.", "Deputy-involved shooting"),
     ("Statement From The Dallas Police Department Concerning Diamond S. Ross - Part 1 Body Cam", "Diamond S. Ross"),
     ("PRESS CONFERENCE: Update Regarding May 3, 2025 Officer-Involved Shooting Investigation", "Officer-involved shooting"),
@@ -256,6 +265,8 @@ def test_the_las_vegas_records_unit():
     ("Henry Ruggs crash", "Incident LLV211100004646", "Henry Ruggs crash"),
     ("Stephon Clark", "Body camera video", "Stephon Clark"),
     ("Tyre Nichols", "Incident at Castlegate Lane", "Tyre Nichols: Incident at Castlegate Lane"),
+    ("Diamond Ross", "Diamond S. Ross", "Diamond S. Ross"),
+    ("Victor Perez", "Officer-involved shooting, Perez", "Victor Perez: Officer-involved shooting"),
 ])
 def test_a_well_known_name_goes_with_the_headline(known_as, headline, shown):
     assert with_name(known_as, headline) == shown

@@ -394,10 +394,13 @@ def name(videos: list[dict]) -> str:
 
 def with_name(known_as: str, headline: str) -> str:
     """The name of a well-known case in front of a headline that adds something to it."""
-    if _plain(known_as) in _plain(headline):
+    if _plain(known_as) in _plain(headline) or _plain(known_as) in _plain(re.sub(r"(?<= )[A-Z]\.? ", "", headline)):
         return headline
     if _plain(headline) in _plain(known_as) or re.fullmatch(r"Body camera video|Incident \S*\d\S*", headline):
         return known_as
+    before, _, last = headline.rpartition(", ")  # "Officer-involved shooting, Perez"
+    if before and _plain(known_as).endswith(_plain(last)):
+        headline = before
     return f"{known_as}: {headline}"
 
 

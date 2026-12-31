@@ -84,6 +84,19 @@ _SAID = re.compile(
 
 
 _PLAYED = re.compile(r"\b(?:contain|includ|show|play|portion)\w*", re.I)
+# "Chief Davis releases body-worn camera footage", "OIS BWC Release", "Update and body
+# worn camera footage": a talk held to release it. "Discusses release of" is not.
+_GIVEN = re.compile(
+    rf"\b(?:releas(?:e[sd]?|ing)|provid(?:es?|ing)|reviews?|shar(?:es?|ing))\b[^.;]{{0,60}}?(?:{BODY.pattern})"
+    rf"|(?:{BODY.pattern})[^.]{{0,30}}\b(?:released?|provided)\b"
+    rf"|\b(?:updates?|details|information|statement|conference)(?:,| and| &| with)(?: the)? (?:{BODY.pattern})",
+    re.I,
+)
+_ABOUT_RELEASE = re.compile(
+    r"\b(?:discus\w*|remarks|questions?|comments?|regarding|concerning|about|on|related to|respon\w+ to|reacts? to|calls? for|demand\w*|request\w*"
+    r"|motion|court|judge|order\w*|delay\w*|decision|before|prior to|whether|why|when|how)\b[^.]{0,25}\breleas",
+    re.I,
+)
 # "#bodycam" is there to be found by. Television crews' films carry it too.
 _HASHTAG = re.compile(r"#\w+")
 # Released with footage, which the text goes on to describe.
@@ -95,13 +108,19 @@ def is_talk(title: str) -> bool:
     return bool(_SAID.search(title))
 
 
+def _gives(text: str) -> bool:
+    return bool(_GIVEN.search(text)) and says_so(text) and not _ABOUT_RELEASE.search(text)
+
+
 def in_words(title: str, description: str) -> str | None:
     """Proof in what the agency wrote."""
     title, description = _HASHTAG.sub(" ", title), _HASHTAG.sub(" ", description)
     if _CALL.search(title) and not says_so(title):
         return None
     if _TALK.search(title) or is_talk(title) and not says_so(title):
-        return "description" if any(_PLAYED.search(s) and says_so(s) for s in _SENTENCE.split(description)) else None
+        if _gives(title):
+            return "title"
+        return "description" if any((_PLAYED.search(s) or _gives(s)) and says_so(s) for s in _SENTENCE.split(description)) else None
     if says_so(title):
         return "title"
     return "description" if says_so(description) else None

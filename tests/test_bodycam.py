@@ -540,6 +540,25 @@ def test_talk_about_cameras_is_not_footage(title):
     assert not classify(title).keep
 
 
+@pytest.mark.parametrize("title,said,proof", [
+    ("City Press Conference", "Today the mayor will release body-worn camera footage.", "description"),
+    ("Press Conference", "Body-camera footage is also being released as part of this press conference.", "description"),
+    ("Press Conference", "The chief held a press conference today to review body worn camera video footage.", "description"),
+    ("Media Briefing", "The sheriff provides details, body worn camera footage and air unit video from the incident.", "description"),
+    ("Press Conference", "Update and body worn camera footage from officer involved shooting", "description"),
+    ("Press Conference - Reston OIS BWC Release 10.14.24", "", "title"),
+    ("Chief Discusses Death in Custody Case (BWC Video Provided)", "", "title"),
+    ("Press Conference: Chief Pazen Discusses Release of Body Cam Footage", "", None),
+    ("Sheriff's Remarks on Release of Body Camera Videos", "", None),
+    ("Press Conference", "The chief answers questions related to released body cam footage from the shooting.", None),
+    ("Press Conference", "The body-worn camera video will be released within 10 business days.", None),
+    ("Press Conference Update on Loud Party Complaint Body Camera Footage", "", None),
+    ("Body Camera Policy Update Press Conference", "", None),
+])
+def test_a_talk_held_to_release_footage_has_it(title, said, proof):
+    assert evidence.in_words(title, said) == proof
+
+
 @pytest.mark.parametrize("title,said,keep,unsure", [
     ("City Press Conference", "The mayor speaks about the shooting.", False, True),  # the picture decides
     ("City Press Conference", "Today the mayor will release body-worn camera footage.", True, False),
@@ -603,8 +622,7 @@ def test_written_proof(text, yes):
 
 
 def test_a_press_conference_is_not_footage():
-    assert evidence.in_words("City Press Conference", "Today the mayor will release body-worn camera footage.") is None
-    assert evidence.in_words("Press Conference: Body-Worn Camera Footage Release", "") is None
+    assert evidence.in_words("City Press Conference", "The mayor speaks about the body-worn camera footage.") is None
     assert evidence.in_words("Press Conference: Shooting", "The video includes body-worn camera footage.") == "description"
     assert evidence.in_words("PRESS CONFERENCE: 35th and Elm", "Links to the body-worn footage can be found here. BWC 1 - OIS 35th and Elm BWC 1") is None
 
