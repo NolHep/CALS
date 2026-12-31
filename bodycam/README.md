@@ -52,8 +52,9 @@ oversight office, the New York attorney general, the Sacramento, Colorado Spring
 and South Portland police and Judicial Watch, `recordings.py` finds every player
 on the page and works out from its title whose camera it was. `recorded.json` holds
 the 5,550 that were found before the server did so itself. A page is read when it
-turns up, weekly for 60 days, and then every 60 days. Recordings that are taken
-down there disappear here at the next reading.
+turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
+taken off it disappear here at the next reading. YouTube says itself when a video
+is gone. A page that cannot be read is tried again after six hours.
 
 - New York, Chicago, Judicial Watch, Colorado Springs and South Portland use Vimeo.
   Its `robots.txt` does not allow automated visits, so nothing is ever read from

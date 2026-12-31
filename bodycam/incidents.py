@@ -237,6 +237,8 @@ def labels(videos: list[dict], headline: str) -> list[str]:
             # What this title says that the headline does not: "- Smith".
             tail = [p for _, p in parts(v["title"], v.get("agency", ""), v["city"]) if _words(p) and not _words(p) & shared and not _KIND.search(p)]
             label = " ".join(tail[-1].split()) if tail and len(tail[-1]) <= 40 and re.fullmatch(r"(?!CCN)(?:[A-Z]\.? )?[\w'\u2019.-]*[A-Za-z]{3}[^:\[\]()]*|[\d ]+", tail[-1]) else ""
+        if not label and "/folders/" in v.get("url", ""):
+            label = "Folder"
         for pattern, extra in _SORTS:
             if pattern.search(v["title"]):
                 label = f"{label or 'Video'}, {extra}"

@@ -221,9 +221,10 @@ class Store:
             return {r["id"] for r in self._conn.execute("SELECT id FROM videos WHERE part_of = ?", (upload_id,))}
 
     def forget(self, video_ids: set[str]) -> None:
-        """Recordings that are no longer on their page."""
+        """Take out what is no longer on its page, and what was found out about it."""
         with self._lock, self._conn:
-            self._conn.executemany("DELETE FROM videos WHERE id = ?", [(v,) for v in video_ids])
+            for table, column in (("videos", "id"), ("checks", "video_id")):
+                self._conn.executemany(f"DELETE FROM {table} WHERE {column} = ?", [(v,) for v in video_ids])
 
     def _some(self, which: str, order: str, limit: int) -> list[dict]:
         with self._lock:

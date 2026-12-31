@@ -50,7 +50,7 @@ form[role=search] input { flex: 1 1 260px; min-width: 0; }
 .leaflet-container .leaflet-control-zoom a { background: Canvas; color: CanvasText; border-color: var(--line); font-weight: 400; }
 .leaflet-container .leaflet-control-zoom a.leaflet-disabled { color: var(--line); }
 
-.player { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 18px 0 12px; border: 0; background: #000; }
+.player { display: block; width: 100%; aspect-ratio: 16 / 9; margin: 18px 0 12px; border: 0; background: #000; color-scheme: light; }
 .away { position: relative; display: grid; place-items: center; overflow: hidden; color: #fff; text-align: center; }
 .away img { position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: .3; filter: blur(12px); }
 .away div { position: relative; max-width: 26em; padding: 20px; }

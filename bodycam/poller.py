@@ -198,6 +198,9 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     for row in store.all():
         if row["part_of"]:
             continue
+        if row["agency_id"] == "denver-pd" and "Briefing Video" in row["title"]:
+            store.forget({row["id"]})  # Misread by an earlier version. The next poll lists it with its own title.
+            continue
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
         said = facts.pop("description", "")
         text = row["description"] or said

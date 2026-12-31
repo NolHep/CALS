@@ -23,6 +23,7 @@ from .evidence import in_picture
 log = logging.getLogger(__name__)
 
 _STILL = "https://i.ytimg.com/vi/{}/{}{}.jpg"
+PICTURES = [*((size, n) for size in ("maxres", "hq") for n in (2, 3, 1)), ("hq", "default")]
 
 
 def _run(video_ids: list[str]) -> subprocess.CompletedProcess:
@@ -64,13 +65,14 @@ def _main() -> None:
     reader("maxres")
     with httpx.Client(timeout=20, headers={"User-Agent": "bodycam-map/0.1"}) as client:
         for video in sys.stdin.read().split():
-            proof, stills, corners, card = None, 0, [], []
+            proof, stills, missing, corners, card = None, 0, 0, [], []
             try:
-                for size, n in [*((size, n) for size in ("maxres", "hq") for n in (2, 3, 1)), ("hq", "default")]:
+                for size, n in PICTURES:
                     if size == "hq" and proof and n != "default":
                         continue
                     response = client.get(_STILL.format(video, size, n))
                     if response.status_code != 200:
+                        missing += response.status_code == 404
                         continue
                     picture = cv2.imdecode(np.frombuffer(response.content, np.uint8), cv2.IMREAD_COLOR)
                     stills += 1
@@ -88,7 +90,8 @@ def _main() -> None:
                     proof = proof or in_picture([lines])
             except httpx.HTTPError:
                 continue
-            if stills:
+            # A video that was taken down has no pictures, and there is nothing to wait for.
+            if stills or missing == len(PICTURES):
                 print(json.dumps([video, proof, corners, card]), flush=True)
 
 

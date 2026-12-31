@@ -11,10 +11,10 @@ from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
     Fetcher, parse_page, parse_rss, parse_youtube_page,
 )
-from bodycam.models import FeedError, youtube_id
+from bodycam.models import FeedError, Upload, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city, locate
-from bodycam.poller import check_new, check_stored, poll_agency
+from bodycam.poller import _keep, check_new, check_stored, poll_agency
 from bodycam.registry import Agency, load
 from bodycam.store import Store
 
@@ -435,8 +435,34 @@ def test_list_readers(name):
     assert (upload.title, upload.place, upload.incident) == (title, place, incident)
     assert upload.bodycam is not False and not upload.dated and upload.url.startswith("https://")
     assert upload.youtube_id in (None, "v" * 11, "e" * 11)
-    assert list(READERS[name]("https://list/", pages, set()))  # a second read still finds the list
-    assert not [u for u in READERS[name]("https://list/", pages, {upload.id})]
+    # Later reads follow what the list says, but do not open an item's own page again.
+    asked = []
+    again = list(READERS[name]("https://list/", lambda url: asked.append(url) or pages(url), {upload.id}))
+    assert again in ([], [upload]) and asked == ["https://list/"]
+
+
+def test_a_list_can_have_several_folders_for_one_incident(store):
+    drive = "https://drive.google.com/drive/folders/"
+    page = f"""<h2>7/17/2022 - 20th Street and Larimer Street - Officer-Involved Shooting</h2><p><a href="/release.pdf">Officer-Involved Shooting Release (PDF, 502KB)</a></p>
+        <p><a href="{drive}1">BWC - HALO - Beer Hall Footage Folder</a></p><p><a href="{drive}2">Critical Incident Briefing Video Folder</a></p>"""
+    denver = agency(id="denver-pd", kind="denver", source="https://denver/", city="Denver", state="CO", curated=True)
+    # An earlier version took the names of the links for the title.
+    old = Upload(f"link:{drive}2", "Officer-Involved Shooting Release (PDF, 502KB) BWC - HALO Briefing Video Folder, 20th Street", "", drive + "2", NOW, incident=date(2022, 7, 17))
+    _keep(denver, old, store, NOW)
+    check_stored([denver], store)
+    assert store.all() == []
+    poll_agency(denver, fetcher(lambda r: httpx.Response(200, text=page)), store)
+    assert {v["url"]: v["title"] for v in store.all()} == {
+        drive + "1": "Officer-Involved Shooting, 20th Street and Larimer Street", drive + "2": "Officer-Involved Shooting briefing, 20th Street and Larimer Street"}
+    assert {v["proof"] for v in store.all()} == {"page"}
+
+
+def test_a_name_that_is_added_to_a_list_later_is_taken_over(store):
+    row = "<tr><td>7/3/2026</td><td>Baltimore County</td><td>Some Police</td><td>Fatal shooting</td><td>{}</td><td><a href='https://youtu.be/" + "v" * 11 + "'>Footage</a></td></tr>"
+    maryland = agency(kind="maryland_ag", source="https://maryland/", state="MD", city="Baltimore", statewide=True, curated=True)
+    for name in ("Not yet released", "John Doe"):
+        poll_agency(maryland, fetcher(lambda r: httpx.Response(200, text=row.format(name))), store)
+    assert [v["title"] for v in store.all()] == ["Fatal shooting of John Doe: Some Police"]
 
 
 def test_linked_pages_without_footage_are_left_out():

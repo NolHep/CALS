@@ -313,7 +313,8 @@ def chicago_copa(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
 
 
 # Pages that list every incident at once. Each rule turns one item of the list
-# into (date, title, place, link to the footage), or None when it has none.
+# into (date, title, place, link to the footage), or None when it has none. An
+# item with several links gives a list.
 
 Item = tuple[str, str, str | None, str]
 
@@ -400,10 +401,11 @@ def _anchorage(part: str) -> Item | None:
     return (found[1], "Officer-involved shooting", None, video) if found and video else None
 
 
-def _denver(part: str) -> Item | None:
-    folder = next((h for h, t in _links(part) if h.startswith("https://drive.google.com/") and "Video" in t), None)
-    found = re.match(r"([\d/]+)\s*[-\u2013]\s*(.+?)\s+[-\u2013]\s+(.+?)\s*(?:\d+\w\w Judicial|Audio|Denver|$)", text_of(part))
-    return (found[1], f"{found[3]}, {found[2]}", found[2], folder) if found and folder else None
+def _denver(part: str) -> list[Item]:
+    """Most incidents have one folder, and some one more with the briefing."""
+    found = re.match(r"([\d/]+)\s*[-\u2013]\s*(.+?)\s+[-\u2013]\s+(.+)", text_of(re.split(r"</(?:h\d|p)>", part)[0]))
+    folders = [(h, t) for h, t in _links(part) if h.startswith("https://drive.google.com/") and re.search(r"Video|BWC|Footage", t)]
+    return [(found[1], f"{found[3]}{' briefing' if 'Briefing' in t else ''}, {found[2]}", found[2], h) for h, t in folders] if found else []
 
 
 def _glendale(part: str) -> Item | None:
@@ -521,11 +523,11 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
     details = _DETAILS.get(name)
 
     def read(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
-        found, seen = False, set(known)
+        found, seen = False, set()
         for page_url in url.split():
             page = re.sub(r"<(script|style)\b.*?</\1>", "", get(page_url), flags=re.S)
-            for part in re.split(split, page)[1:]:
-                item = rule(part)
+            items = [(part, rule(part)) for part in re.split(split, page)[1:]]
+            for part, item in [(part, x) for part, some in items for x in (some if isinstance(some, list) else [some])]:
                 incident = _when(item[0]) if item else None
                 if not item or not incident:
                     continue
@@ -534,7 +536,9 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
                 video = youtube_id(link)
                 link = urljoin(page_url, link)
                 key = f"yt:{video}" if video else f"link:{link}"
-                if key in seen:
+                # A known item is listed again, because lists get corrected and
+                # names are added. Its own page is not read again.
+                if key in seen or key in known and details and not video:
                     continue
                 seen.add(key)
                 bodycam = name in _ALL_WORN or says_so(text_of(part)) or None
