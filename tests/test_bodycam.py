@@ -534,7 +534,8 @@ def test_single_releases_belong_to_a_source_and_load():
                                    "Body Worn Cameras Can Now Auto-Translate 57 Languages", "BWC Introduction",
                                    "Body Camera and Dash Cameras for Deputies", "Body Worn Camera Informational Meeting", "Chief's 2022 Annual Report: body camera use",
                                    "Weekly Wrap up: Toy Drives, Body Camera Audit", "National Law Enforcement Day 2025 #bodycam", "Public Safety Committee Hearing: Body Worn Cameras",
-                                   "Inside Look: body camera unit", "Chief Speaks to Reporters About an Officer-Involved Shooting", "Sheriff addresses the media after a deputy-involved shooting"])
+                                   "Inside Look: body camera unit", "Chief Speaks to Reporters About an Officer-Involved Shooting", "Sheriff addresses the media after a deputy-involved shooting",
+                                   "$10,000 Body Camera Donation!", "Deployment of Body Cams and Dash Cam Video Systems"])
 def test_talk_about_cameras_is_not_footage(title):
     assert not classify(title).keep
 
@@ -655,6 +656,19 @@ def test_a_proven_video_is_still_read_for_its_clock(store):
     store.record_checks({"yt:" + "p" * 11: "title"}, NOW)
     assert check_new(HERE, store, lambda ids: {"p" * 11: (None, [], [])}) == 0
     assert [v["proof"] for v in store.all()] == ["title"] and store.unchecked(NOW) == []
+
+
+def test_what_does_not_fit_in_the_time_waits_for_the_next_poll(store):
+    ids = [f"{n:011}" for n in range(30)]
+    for n, i in enumerate(ids):
+        store.add(video_row(f"yt:{i}", f"Traffic stop {n}", i, published=NOW - timedelta(days=30 + n)))
+    asked = []
+
+    def read(some):
+        asked.append(some)
+        return dict.fromkeys(some, ("overlay", [], []))
+    assert check_new(HERE, store, read, seconds=0) == 25 and asked == [ids[:25]]
+    assert check_new(HERE, store, read, seconds=0) == 5 and asked[1:] == [ids[25:]]
 
 
 def test_a_failed_reader_is_tried_again(store):

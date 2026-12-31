@@ -34,10 +34,10 @@ _ABOUT = re.compile(
     r"|\badvances\b.*\bwith body[\s-]*(?:worn )?cameras\b"
     r"|^\s*(?:the\s+)?body[\s-]*worn\s+(?:and|&)\s+in[\s-]?car\s+cameras\s*$"
     r"|\bcameras? (?:program|policy|policies|demo|training|grant|FAQ|update)\b|\bnew body[\s-]*(?:worn )?cam(?:era)?s\b"
-    rf"|\b{_CAMS} (?:pilot|project|demonstration|systems?|unit(?! block)|study|translat\w+|presentation|discussion|deployment|implementation|introduction|announcement|instructional|models|PSA|technology|transfer|intro|presser)\b"
+    rf"|\b{_CAMS} (?:pilot|project|demonstration|systems?|unit(?! block)|study|translat\w+|presentation|discussion|deployment|implementation|introduction|announcement|donations?|instructional|models|PSA|technology|transfer|intro|presser)\b"
     rf"|^\s*(?:sample|revising|next generation of)\b.*\b{_CAMS}\b|\b(?:in[\s-]?car|dash) camera technology\b"
     rf"|^\s*{_CAMS} (?:press|news) conference\s*$"
-    rf"|\b(?:announc|launch|implement|equip|deploy|introduc|unveil)\w*\b(?:(?!footage|video|releas).)*\b{_CAMS}(?!.*(?:footage|video|releas))"
+    rf"|\b(?:announc|launch|implement|equip|deploy|introduc|unveil)\w*\b(?:(?!footage|video|releas).)*\b{_CAMS}(?!.*(?:footage|videos?\b(?! systems?)|releas))"
     r"|\bannual report\b|\buse of force data\b|\binformational meeting\b|\bcameras? (?:audit|policy|program)\b|\bcam(?:era)?s for (?:deputies|officers|police)\b"
     r"|(?<!\bon )(?<!\bfrom )(?<!\bby )\bbody[\s-]*(?:worn )?cameras$|\bhow .*\bcameras? work|\bmedia availability\b.*\bcameras?\b",
     re.I,

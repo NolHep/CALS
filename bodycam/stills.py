@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 import sys
 from functools import lru_cache
@@ -52,16 +53,32 @@ def read(video_ids: list[str]) -> dict[str, tuple[str | None, list[list[str]], l
     return {video: (proof, corners, card) for video, proof, corners, card in map(json.loads, _run(video_ids).stdout.splitlines())}
 
 
+# What a camera's name may look like when a small picture is read in a hurry.
+_HINT = re.compile(r"B[O0]DY|CAM|W[O0]RN|BWC|AX[O0]N|BWL|V[3578]00|M500|LE[45]")
+
+
 def _main() -> None:
     import cv2
     import numpy as np
+    import onnxruntime
+
+    class OneThread(onnxruntime.SessionOptions):
+        """The pictures are small. With a thread for every core of a large server
+        the threads wait for each other, and reading takes fifty times the work."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.intra_op_num_threads = self.inter_op_num_threads = 1
+
+    onnxruntime.SessionOptions = OneThread
+    cv2.setNumThreads(1)
     from rapidocr_onnxruntime import RapidOCR
 
     @lru_cache
     def reader(size: str) -> RapidOCR:
         # A camera's stamp is a few small lines, read best when the corner is not blown up.
-        corner = {"det_model_path": None, "det_limit_side_len": 480} if size == "maxres" else {}
-        return RapidOCR(use_angle_cls=False, **corner)
+        side = {"maxres": 480, "hq": 448}.get(size)
+        return RapidOCR(use_angle_cls=False, **({"det_model_path": None, "det_limit_side_len": side} if side else {}))
 
     reader("maxres")
     with httpx.Client(timeout=20, headers={"User-Agent": "bodycam-map/0.1"}) as client:
@@ -84,6 +101,9 @@ def _main() -> None:
                         picture = picture[: len(picture) // 3, width // 2 :]
                     found, _ = reader(size)(picture)
                     lines = [line[1] for line in found or []]
+                    if size == "hq" and not in_picture([lines]) and _HINT.search(" ".join(lines).upper()):
+                        found, _ = reader("whole")(picture)
+                        lines = [line[1] for line in found or []]
                     # Older videos have only the small stills.
                     if size == "maxres" or in_picture([lines]) == "overlay":
                         corners.append(lines)

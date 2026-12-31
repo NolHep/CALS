@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
@@ -265,9 +266,11 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     store.record_checks(proofs, now)
 
 
-def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int = 500) -> int:
+def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int = 500, seconds: int = 1200) -> int:
     """Look inside new videos, for proof that a body camera filmed them and for
-    the camera's clock. Returns how many were proven."""
+    the camera's clock. Returns how many were proven. What does not fit in the
+    time is left for the next poll, which must not come late."""
+    began = time.monotonic()
     now, state = datetime.now(timezone.utc), {a.id: a.state for a in agencies}
     waiting = store.unchecked(now)
     # Only YouTube offers stills. The rest has no more to look at.
@@ -278,6 +281,8 @@ def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int
             videos.setdefault(row["youtube_id"], []).append(row)
     proven, ids = 0, list(videos)[:limit]
     for start in range(0, len(ids), 25):
+        if start and time.monotonic() - began > seconds:
+            break
         found = read(ids[start : start + 25])
         if not found:
             break  # Not one could be read, so something is wrong. Try at the next poll.
@@ -350,6 +355,7 @@ class Poller(threading.Thread):
         if stills.works():
             log.info("stills can be read")
         while not self._stopping.is_set():
+            began = time.monotonic()
             self._step("poll found %d new video(s)", poll_all, self._agencies, self._fetcher, self._store)
             self._step("release pages play %d new recording(s)", read_pages, self._fetcher, self._store)
             self._step("stills proved %d video(s)", check_new, self._agencies, self._store)
@@ -357,7 +363,7 @@ class Poller(threading.Thread):
                 self._step("asked how %d video(s) play", ask_player, self._fetcher, self._store, self._site)
             self._step("read the text under %d video(s)", read_posts, self._agencies, self._fetcher, self._store)
             self._step("told followers in %d message(s)", self._tell)
-            self._stopping.wait(self._seconds)
+            self._stopping.wait(max(60, self._seconds - (time.monotonic() - began)))
 
     def stop(self) -> None:
         self._stopping.set()

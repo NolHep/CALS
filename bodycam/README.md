@@ -115,9 +115,10 @@ about 400 MB while it runs. That goes for every new upload of a channel, because
 agencies post many arrests and rescues without a word about the camera. One whose
 title does not say what it is gets listed when a camera's stamp is found, and is
 dropped when all three stills show none. YouTube can take days to make stills, so a
-video without proof is looked at daily in its first week. The reader needs `libGL`
-and `glib`, which `railpack.json` adds on Railway. Without them the site still
-runs, says so in its log, and leaves new videos unconfirmed.
+video without proof is looked at daily in its first week. Reading stops after
+twenty minutes, so that the next check is not late, and goes on after it. The
+reader needs `libGL` and `glib`, which `railpack.json` adds on Railway. Without
+them the site still runs, says so in its log, and leaves new videos unconfirmed.
 
 `checked.json` holds what was found for every release listed when this check was
 added.
