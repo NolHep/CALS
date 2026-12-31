@@ -77,6 +77,24 @@ def listed(page):
     return re.findall(r'<li data-key="([\w-]+)"', page.text)
 
 
+def test_a_still_from_the_camera_stands_in_for_a_logo(store):
+    def picture(video):
+        home = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE)).get("/").text
+        return re.search(rf"i\.ytimg\.com/vi/{video}/mq(\w+)\.jpg", home)[1]
+
+    assert picture(CRASH) == "default"
+    store.learn(f"yt:{CRASH}", front=2)
+    assert picture(CRASH) == "2"
+    store.learn(f"yt:{CRASH}", plays="age")  # YouTube shows it to adults only
+    assert picture(CRASH) == "default"
+    store.learn(f"yt:{SHOT}", front=3)
+    assert picture(SHOT) == "default"  # a still of a shooting may show anything
+    store.learn(f"yt:{CHASE}", front=1)
+    assert picture(CHASE) == "1"
+    store.add(row(CHASE, "Bodycam: Pursuit ends at a donut shop", days=200, description="The driver was pronounced dead at the scene."))
+    assert picture(CHASE) == "default"
+
+
 NY = key_of("ny:1")
 
 

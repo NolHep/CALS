@@ -820,6 +820,24 @@ def test_a_broken_reader_process_harms_nothing(monkeypatch):
     assert not stills.works()
 
 
+def test_a_still_stands_in_for_a_logo():
+    np = pytest.importorskip("numpy")
+    noise = np.random.default_rng(1)
+    logo, view = np.full((180, 320), 20, np.uint8), noise.integers(20, 220, (180, 320), np.uint8)
+    logo[60:120, 120:200] = 230
+    dark, blocks = view // 8, np.kron(noise.integers(0, 255, (9, 16), np.uint8), np.ones((20, 20), np.uint8))
+    assert stills.in_front(logo, {1: dark, 3: view, 2: blocks}) == 3
+    assert stills.in_front(logo, {1: dark, 2: blocks}) is None and stills.in_front(logo, {}) is None
+    assert stills.in_front(view, {3: 255 - view}) is None  # the agency's picture shows something
+    assert stills.in_front(logo, {2: logo + 1, 3: view}) is None  # its picture is from the camera as well
+
+
+def test_the_still_to_show_is_kept(store):
+    store.add(video_row("yt:" + "s" * 11, "Bodycam: foot chase", "s" * 11))
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", [], ["POLICE"], 3)))
+    assert store.all()[0]["front"] == 3
+
+
 def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     checked, read = tmp_path / "checked.json", tmp_path / "read.json"
     p, q, r = ("yt:" + letter * 11 for letter in "pqr")
@@ -827,7 +845,7 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     read.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "videos": {
         p: {"length": 61, "plays": "age", "recorded": "2026-11-28T23:55:00", "description": "In the 1200 block of Main Street."},
         r: {"length": 5, "recorded": "2026-11-12T08:44:24"},  # universal time, taken for local time
-    }}))
+    }, "fronts": {"1": "", "2": "r" * 11, "3": ""}}))
     monkeypatch.setattr("bodycam.poller.CHECKED", checked)
     monkeypatch.setattr("bodycam.poller.READ", read)
     store.add(video_row(p, "Traffic stop", "p" * 11))
@@ -840,6 +858,7 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     assert now["link:z"]["youtube_id"] == "z" * 11
     assert (now[p]["length"], now[p]["plays"], now[p]["recorded"], now[p]["place"]) == (61, "age", "2026-11-28T23:55:00", "1200 block of Main Street")
     assert now[r]["recorded"] == "2026-11-12T00:44:24"
+    assert (now[p]["front"], now[r]["front"]) == (None, 2)
     assert q in store.known("x")
     # What was read then is not read again, and does not undo what the server finds out itself.
     store.learn(p, plays="yes", length=62)

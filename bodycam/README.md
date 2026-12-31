@@ -173,6 +173,10 @@ A page shows what is known and no more:
 - **The place** is the town that a county's or a state's agency names, in words or
   on the title card. Without one it is the county.
 - **The summary** is taken from the agency's own text. Birth dates are left out.
+- **The picture** in a list is the agency's. Where that is only a logo or a title, a
+  still with a camera's stamp stands in for it, but not when the text tells of
+  somebody hurt or of a child, when it tells nothing, or when YouTube shows the
+  video to adults only. Those stills can show anything.
 
 About half of the newest videos do not play on other sites, mostly because YouTube
 limits them to adults who are signed in. The site asks YouTube's player about 60

@@ -226,6 +226,7 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     checked, read, recorded = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED))
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
+    fronts = {video: int(n) for n, videos in read["fronts"].items() for video in videos.split()}
     store.record_checks({i: proof for i, proof in proofs.items() if i in recorded["pages"]}, now)
     for row in store.all():
         if row["id"] in recorded["pages"] and not row["opened_at"]:
@@ -251,6 +252,8 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
             continue
         if facts:
             store.learn(row["id"], **facts, looked_at=read["when"], asked_at=read["when"] if "plays" in facts else None)
+        if row["front"] is None and (front := fronts.get(row["youtube_id"])):
+            store.learn(row["id"], front=front)
         if row["agency_id"] in by_id:
             place = row["place"]
             if ". " in (place or ""):  # Earlier versions could read on into the next sentence.
@@ -292,16 +295,16 @@ def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int
         found = read(ids[start : start + 25])
         if not found:
             break  # Not one could be read, so something is wrong. Try at the next poll.
-        for video, (_, corners, card) in found.items():
+        for video, (_, corners, card, *front) in found.items():
             # The picture that stands for a video is often one more still from the camera.
             shown = [*corners, card] if in_picture([card]) == "overlay" else corners
             for row in videos[video]:
                 said = row["incident_date"] and date.fromisoformat(row["incident_date"])
                 when = clock.recorded(shown, state.get(row["agency_id"], ""), datetime.fromisoformat(row["published"]), off(row) or 2, said)
-                store.learn(row["id"], recorded=when and when.isoformat(), card="\n".join(card) or None, looked_at=stamp(datetime.now(timezone.utc)))
+                store.learn(row["id"], recorded=when and when.isoformat(), card="\n".join(card) or None, front=front[0] if front else None, looked_at=stamp(datetime.now(timezone.utc)))
         store.record_checks({row["id"]: proof or "" for v, (proof, *_) in found.items() for row in videos[v]}, now)
         proven += sum(bool(proof) for proof, *_ in found.values())
-        for video, (proof, corners, _) in found.items():
+        for video, (proof, corners, *_) in found.items():
             for row in videos[video]:
                 # YouTube may still be making the stills of a new video.
                 complete = len(corners) >= 3 or datetime.fromisoformat(row["published"]) < now - timedelta(days=7)

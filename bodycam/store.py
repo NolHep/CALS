@@ -57,6 +57,7 @@ _LATER = {
     "asked_at": "TEXT",       # when YouTube was last asked how it plays
     "recorded": "TEXT",       # local time on the camera's clock, or only the day
     "card": "TEXT",           # the text in the picture that stands for it
+    "front": "INTEGER",       # the still to show instead of that picture, a logo or a title
     "by_month": "INTEGER NOT NULL DEFAULT 0",  # "published" is right to the month, not the day
     "read_at": "TEXT",        # when its page on YouTube was read
     "looked_at": "TEXT",      # when its stills were read

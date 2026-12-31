@@ -171,6 +171,8 @@ def _with_card(row: dict, agency: Agency) -> dict:
     if (not row["located"] or row["city"] == agency.city) and (name := town(row["card"], agency)):
         lat, lon = _places()[agency.state][name]
         more |= {"city": name, "lat": lat, "lon": lon, "located": 1}
+    if row["plays"] == "age":  # YouTube shows these to adults only. No still from inside.
+        more["front"] = None
     return row | more
 
 
@@ -192,6 +194,17 @@ def _with_page(rows: list[dict]) -> list[dict]:
         out.append(r)
     return out
 
+
+_NOTHING_SAID = ("Body camera video", "Press conference", "On Patrol")
+# Where somebody was hurt, is a child, or nothing says otherwise, a list shows the
+# picture the agency chose and no still from inside the video.
+_SPARE = re.compile(
+    r"\b(?:fatal\w*|deaths?|dead|died|dying|deceased|kill\w*|homicid\w*|murder\w*|suicid\w*|succumb\w*|coroner|medical examiner|shot|shoot\w*|gunshot|gunfire|open(?:s|ed)? fire"
+    r"|stab\w*|slash\w*|wound\w*|injur\w*|bleed\w*|blood\w*|tourniquet|bit|bites?|bitten|cpr|unconscious|unresponsive|overdos\w*|naloxone|narcan|cardiac|hospital\w*|medical (?:emergency|episode)"
+    r"|assault\w*|batter(?:y|ed)|beat(?:en|ing)|rape\w*|sexual\w*|tasers?|tased|(?:use|uses|used) of (?:\w+ )?force|excessive force|critical incident|in-custody|(?:k-?9|canine) (?:incident|contact)"
+    r"|kids?|child(?:ren)?|teen\w*|juveniles?|minors?|students?|schools?|boys?|girls?|bab(?:y|ies)|toddlers?|infants?|(?:\d|1[0-7])[- ]years?[- ]old)\b",
+    re.I,
+)
 
 # What an agency says a camera saw, the best to open with first.
 _SAW = [re.compile(words, re.I) for words in (
@@ -255,7 +268,10 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     told = [*papers, *sorted(videos, key=lambda v: v is not lead)]
     written = [tidy(v["description"]) for v in told if v["description"]]
     text, story = next(((text, s) for text in written if (s := summary(text))), ("", ""))
-    if headline in ("Body camera video", "On Patrol") and 0 < len(story) <= 120 and text.startswith(story):
+    if named or headline in _NOTHING_SAID or _SPARE.search(" ".join([title, headline, *written])):
+        for v in videos:
+            v["front"] = None
+    if headline in _NOTHING_SAID and 0 < len(story) <= 120 and text.startswith(story):
         headline, story = story.rstrip("."), ""  # the title says nothing, the text begins with what happened
     happened = (named or {}).get("happened") or day(told)
     agency = agencies[lead["agency_id"]]

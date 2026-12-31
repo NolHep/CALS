@@ -182,10 +182,14 @@ def _page(title: str, body: str, head: Head | None = None, kind: str = "", scrip
 
 # Lists of incidents
 
+def _still(v: dict, size: str) -> str:
+    return f"https://i.ytimg.com/vi/{v['youtube_id']}/{size}{v['front'] or 'default'}.jpg"
+
+
 def _picture(i: Incident) -> str:
     v = i.lead
     if v["youtube_id"] and v["plays"] != "gone":
-        return f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy">'
+        return f'<img src="{escape(_still(v, "mq"))}" alt="" width="320" height="180" loading="lazy">'
     return f"<span>{escape(_host(_page_of(i, v)))}</span>"
 
 
@@ -412,7 +416,7 @@ def _screen(i: Incident, v: dict) -> str:
             "gone": "The agency has taken this video off YouTube.",
         }.get(v["plays"], "The agency lets this video play only on YouTube.")
         link = "" if v["plays"] == "gone" else f"<p>{_link(v['url'], 'Watch on YouTube')}</p>"
-        still = "" if v["plays"] == "gone" else f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/hqdefault.jpg" alt="">'
+        still = "" if v["plays"] == "gone" else f'<img src="{escape(_still(v, "hq"))}" alt="">'
         return f'<div class="player away">{still}<div><p>{why}</p>{link}</div></div>'
     return f'<div class="player away"><div><p>This one is on the agency\'s own page.</p><p>{_link(v["url"], f"Watch on {_host(v["url"])}")}</p></div></div>'
 
@@ -527,7 +531,7 @@ def watch_head(i: Incident, v: dict, site: str) -> Head:
     if len(i.videos) > 1 and v is not i.lead:
         title += f" ({v['label']})"
     about = i.story or f"Body camera footage published by {i.publisher.name}. {_when(i)}."
-    image = f"https://i.ytimg.com/vi/{v['youtube_id']}/hqdefault.jpg" if v["youtube_id"] and v["plays"] != "gone" else ""
+    image = _still(v, "hq") if v["youtube_id"] and v["plays"] != "gone" else ""
     data = {"name": title}
     if (source := player(v)) and image and v["proof"]:
         data |= {

@@ -46,13 +46,30 @@ def works() -> bool:
         return False
 
 
-def read(video_ids: list[str]) -> dict[str, tuple[str | None, list[list[str]], list[str]]]:
+def read(video_ids: list[str]) -> dict[str, tuple[str | None, list[list[str]], list[str], int | None]]:
     """For each video the proof found, or None, the text of each still that can show
-    the camera's clock, and the text on its title card. Videos that could not be
-    read are left out."""
-    return {video: (proof, corners, card) for video, proof, corners, card in map(json.loads, _run(video_ids).stdout.splitlines())}
+    the camera's clock, the text on its title card, and the number of the still that
+    says more than that card. Videos that could not be read are left out."""
+    return {video: tuple(found) for video, *found in map(json.loads, _run(video_ids).stdout.splitlines())}
 
 
+def _plain(grey) -> float:
+    """How much of a picture, 320 by 180, is one shade. A logo or a slide mostly is, a view is not."""
+    squares = grey[:176].reshape(22, 8, 40, 8).swapaxes(1, 2).reshape(-1, 64)
+    return float((squares.std(axis=1) < 3).mean())
+
+
+def in_front(card, stills: dict) -> int | None:
+    """Which still from the camera to show in a list, where the agency's own
+    picture is only a logo or a title. None leaves that picture."""
+    if _plain(card) < 0.25 or any(abs(s.astype(int) - card).mean() <= 12 for s in stills.values()):
+        return None
+    clear = {n: s.std() - 60 * _plain(s) for n, s in stills.items() if s.mean() >= 35 and s.std() >= 25 and _plain(s) < 0.4}
+    return max(clear, key=clear.get, default=None)
+
+
+# A slide about a person, laid over the footage. Not a picture for a list.
+SLIDE = re.compile(r"arrest|warrant|wanted|offen[sc]e|charge|d\.?o\.?b\b", re.I)
 # What a camera's name may look like when a small picture is read in a hurry.
 _HINT = re.compile(r"B[O0]DY|CAM|W[O0]RN|BWC|AX[O0]N|BWL|V[3578]00|M500|LE[45]")
 
@@ -83,7 +100,7 @@ def _main() -> None:
     reader("maxres")
     with httpx.Client(timeout=20, headers={"User-Agent": "bodycam-map/0.1"}) as client:
         for video in sys.stdin.read().split():
-            proof, stills, missing, corners, card = None, 0, 0, [], []
+            proof, stills, missing, corners, card, stamped, front = None, 0, 0, [], [], {}, None
             try:
                 for size, n in PICTURES:
                     if size == "hq" and proof and n != "default":
@@ -97,6 +114,7 @@ def _main() -> None:
                     height, width = picture.shape[:2]
                     if height * 4 == width * 3:  # YouTube adds black bars above and below a wide picture.
                         picture = picture[height // 8 : height * 7 // 8]
+                    small = cv2.cvtColor(cv2.resize(picture, (320, 180), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
                     if size == "maxres":
                         picture = picture[: len(picture) // 3, width // 2 :]
                     found, _ = reader(size)(picture)
@@ -105,16 +123,19 @@ def _main() -> None:
                         found, _ = reader("whole")(picture)
                         lines = [line[1] for line in found or []]
                     # Older videos have only the small stills.
-                    if size == "maxres" or in_picture([lines]) == "overlay":
+                    stamp = in_picture([lines]) == "overlay"
+                    if size == "maxres" or stamp:
                         corners.append(lines)
                     if n == "default":
-                        card = lines
+                        card, front = lines, None if stamp else in_front(small, stamped)
+                    elif stamp and not SLIDE.search(" ".join(lines)):
+                        stamped[n] = small
                     proof = proof or in_picture([lines])
             except httpx.HTTPError:
                 continue
             # A video that was taken down has no pictures, and there is nothing to wait for.
             if stills or missing == len(PICTURES):
-                print(json.dumps([video, proof, corners, card]), flush=True)
+                print(json.dumps([video, proof, corners, card, front]), flush=True)
 
 
 if __name__ == "__main__":
