@@ -1020,6 +1020,62 @@
       "released": "2026-12-21",
       "place": "100 block of Central Avenue",
       "url": "https://www.sanfranciscopolice.org/news/sfpd-concludes-virtual-town-hall-december-11-2026-officer"
+    },
+    {
+      "title": "Officer-involved shooting at Alameda and De Haro Streets",
+      "incident": "2018-02-17",
+      "released": "2018-02-27",
+      "place": "Alameda and De Haro Streets",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-during-presentation-february-27-2018-town-hall"
+    },
+    {
+      "title": "Officer-involved shooting of Jesus Adolfo Delgado Duarte on Capp Street",
+      "incident": "2018-03-06",
+      "released": "2018-03-12",
+      "place": "Capp Street",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-during-presentation-march-12-2018-town-hall"
+    },
+    {
+      "title": "Officer-involved shooting of Jehad Eid at a barber shop on Geneva Avenue",
+      "incident": "2018-03-21",
+      "released": "2018-03-29",
+      "place": "Geneva Avenue near Mission Street",
+      "url": "https://www.sanfranciscopolice.org/news/notes-used-during-presentation-march-29-2018-town-hall"
+    },
+    {
+      "title": "Officer's use of a baton at Fisherman's Wharf",
+      "incident": "2019-10-06",
+      "released": "2020-12-16",
+      "place": "Fisherman's Wharf",
+      "url": "https://www.sanfranciscopolice.org/news/sfpd-chief-scotts-statement-charges-filed-against-sfpd"
+    },
+    {
+      "title": "Arrest on Atoll Circle",
+      "incident": "2020-01-25",
+      "released": "2020-05-31",
+      "place": "Atoll Circle",
+      "url": "https://www.sanfranciscopolice.org/news/san-francisco-police-department-statement-social-media-post"
+    },
+    {
+      "title": "Investigation of a catalytic converter theft at 24th Avenue and Anza Street",
+      "incident": "2022-08-16",
+      "released": "2022-08-26",
+      "place": "24th Avenue and Anza Street",
+      "url": "https://www.sanfranciscopolice.org/news/san-francisco-police-chief-william-scott-releases-statement"
+    },
+    {
+      "title": "Officer-involved shooting on Capitol Avenue",
+      "incident": "2017-01-06",
+      "released": "2017-01-18",
+      "place": "Capitol Avenue",
+      "url": "https://vimeo.com/200115238"
+    },
+    {
+      "title": "Officer-involved shooting in North Beach",
+      "incident": "2018-06-09",
+      "released": "2018-06-14",
+      "place": "North Beach",
+      "url": "https://vimeo.com/275146772"
     }
   ],
   "nps-arches": [
@@ -1394,6 +1450,324 @@
       "place": "North Carolina Central University",
       "description": "Body camera video of campus police that a court ordered to be released.",
       "url": "https://southerncoalition.org/court-orders-full-release-of-police-bodycam-footage-from-nccu-protest-arrests/"
+    }
+  ],
+  "orange-county-sheriff-ca": [
+    {
+      "title": "Deputy-involved shooting in Lake Forest",
+      "incident": "2022-01-19",
+      "released": "2022-03-01",
+      "place": "Lake Forest",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video",
+      "video": "https://youtu.be/uTIX1HFZBrk",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Lake Forest",
+      "incident": "2022-02-10",
+      "released": "2022-03-24",
+      "place": "Lake Forest",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-0",
+      "video": "https://youtu.be/rgODbnZoCh0",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Midway City",
+      "incident": "2023-06-14",
+      "released": "2023-07-28",
+      "place": "Midway City",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-1",
+      "video": "https://youtu.be/lDgZkzuwx2c",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Lake Forest",
+      "incident": "2023-08-20",
+      "released": "2023-10-03",
+      "place": "Lake Forest",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-lake-forest-deputy-involved-shooting",
+      "video": "https://youtu.be/fvQf9bR6OSQ",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in San Juan Capistrano",
+      "incident": "2024-07-09",
+      "released": "2024-08-23",
+      "place": "San Juan Capistrano",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-2",
+      "video": "https://youtu.be/V6WHcCJCo7g",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Dana Point",
+      "incident": "2025-03-28",
+      "released": "2025-05-20",
+      "place": "Dana Point",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-3",
+      "video": "https://youtu.be/wDfysNI_cwc",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Laguna Hills",
+      "incident": "2025-05-10",
+      "released": "2025-07-07",
+      "place": "Laguna Hills",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-4",
+      "video": "https://youtu.be/ihbmhUvlIHY",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Lake Forest",
+      "incident": "2025-08-07",
+      "released": "2025-09-25",
+      "place": "Lake Forest",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-5",
+      "video": "https://youtu.be/N5Wkj4RisGI",
+      "bodycam": null
+    },
+    {
+      "title": "Deputy-involved shooting in Lake Forest",
+      "incident": "2026-04-24",
+      "released": "2026-06-08",
+      "place": "Lake Forest",
+      "url": "https://ocsheriff.gov/news/oc-sheriff-releases-critical-incident-video-6",
+      "video": "https://youtu.be/rTk2Db9vy9A",
+      "bodycam": null
+    }
+  ],
+  "claremont-pd": [
+    {
+      "title": "Use of force by officers",
+      "incident": "2025-11-28",
+      "url": "https://www.claremontca.gov/City-Services/Public-Safety/Police/Inquiries-and-Reports/Use-of-Force-Incident/Use-of-Force-Release-of-Records"
+    }
+  ],
+  "beverly-hills-pd": [
+    {
+      "title": "Officer stops a pedestrian at Camden Drive and Wilshire Boulevard",
+      "incident": "2020-10-01",
+      "released": "2020-10-02",
+      "place": "Camden Drive and Wilshire Boulevard",
+      "url": "https://www.beverlyhills.org/citymanager/newsroom/statementregardingpedestriansafetywarningissuedtosalehebembury"
+    }
+  ],
+  "wauwatosa-pd": [
+    {
+      "title": "Officer-involved shooting in Milwaukee",
+      "incident": "2017-09-03",
+      "place": "Milwaukee",
+      "url": "https://www.wauwatosa.net/government/departments/police/milwaukee-area-investigative-team"
+    }
+  ],
+  "lakeville-ma-pd": [
+    {
+      "title": "Officer-involved shooting at Precinct and Pickens Streets",
+      "incident": "2023-09-29",
+      "released": "2023-10-03",
+      "place": "Precinct and Pickens Streets",
+      "url": "https://vimeo.com/869656573"
+    }
+  ],
+  "fairfield-ca-pd": [
+    {
+      "title": "Arrest that was filmed by a bystander",
+      "incident": "2020-10-20",
+      "url": "https://vimeo.com/541819574"
+    },
+    {
+      "title": "Disruption at a city council meeting",
+      "incident": "2020-11-17",
+      "place": "City Hall",
+      "url": "https://vimeo.com/481037831"
+    }
+  ],
+  "pacifica-pd": [
+    {
+      "title": "Officer-involved shooting on Francisco Boulevard",
+      "incident": "2024-03-27",
+      "place": "Francisco Boulevard",
+      "url": "https://www.cityofpacifica.org/departments/police/transparency",
+      "bodycam": null
+    }
+  ],
+  "carlsbad-pd": [
+    {
+      "title": "Officer-involved shooting after an attack with a skateboard",
+      "incident": "2024-03-29",
+      "released": "2024-05-30",
+      "url": "https://www.carlsbadca.gov/Home/Components/News/News/2439/7032",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2023-10-20",
+      "released": "2023-12-08",
+      "url": "https://www.carlsbadca.gov/Home/Components/News/News/2111/7032",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of a 16-year-old",
+      "incident": "2023-09-09",
+      "released": "2023-10-11",
+      "url": "https://www.carlsbadca.gov/Home/Components/News/News/1999/7032?arch=1",
+      "bodycam": null
+    }
+  ],
+  "oceanside-pd": [
+    {
+      "title": "Shootout between officers and an armed man",
+      "incident": "2023-06-23",
+      "released": "2023-08-07",
+      "url": "https://www.ci.oceanside.ca.us/Home/Components/News/News/301/946",
+      "bodycam": null
+    }
+  ],
+  "solano-county-sheriff": [
+    {
+      "title": "Deputy-involved shooting in Fairfield",
+      "incident": "2022-11-27",
+      "place": "Fairfield",
+      "url": "https://app.solanocounty.gov/depts/sheriff/pubinfo/incidents_of_public_interest/ois_fairfield_november_27_2022.asp"
+    },
+    {
+      "title": "Deputy-involved shooting of Jason Thompson in Vallejo",
+      "incident": "2022-06-19",
+      "released": "2022-09-02",
+      "place": "Vallejo",
+      "url": "https://app.solanocounty.gov/depts/sheriff/pubinfo/incidents_of_public_interest/ois_vallejo_june_19_2022.asp"
+    },
+    {
+      "title": "Critical incident of August 6, 2020",
+      "incident": "2020-08-06",
+      "url": "https://www.solanocounty.com/depts/sheriff/pubinfo/incidents_of_public_interest/august_6_2020/default.asp"
+    }
+  ],
+  "mammoth-lakes-pd": [
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2025-03-04",
+      "released": "2025-03-27",
+      "url": "https://townofmammothlakes.ca.gov/CivicAlerts.aspx?AID=924"
+    }
+  ],
+  "rialto-pd": [
+    {
+      "title": "Officer-involved shooting after a man attacked officers with a knife",
+      "incident": "2020-11-06",
+      "place": "East Foothill Boulevard",
+      "url": "https://rialtopolice.com/man-attacks-officers-with-a-knife-resulting-in-officer-involved-shooting/",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting in San Bernardino",
+      "incident": "2019-06-29",
+      "place": "San Bernardino",
+      "url": "https://rialtopolice.com/officer-involved-shooting-june-29-2019/"
+    }
+  ],
+  "torrance-pd": [
+    {
+      "title": "Officer-involved shooting on Oregon Court",
+      "incident": "2024-12-02",
+      "released": "2025-01-15",
+      "place": "2900 block of Oregon Court",
+      "url": "https://www.torranceca.gov/government/police/critical-incident-community-briefing",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting",
+      "incident": "2018-12-09",
+      "released": "2019-04-24",
+      "url": "https://www.torranceca.gov/Government/Departments-Offices/Departments-Offices/Police/Transparency",
+      "bodycam": null
+    }
+  ],
+  "butte-county-da": [
+    {
+      "title": "Officer-involved shooting of Tyler Rushing in Chico",
+      "incident": "2017-07-23",
+      "released": "2017-09-28",
+      "place": "Chico",
+      "url": "https://www.buttecounty.net/350/Tyler-Rushing-Officer-Involved-Shooting"
+    }
+  ],
+  "santa-clara-county-da": [
+    {
+      "title": "Deputy-involved shooting of Jose Martinez-Nolasco in San Jose",
+      "incident": "2025-10-27",
+      "released": "2026-08-19",
+      "place": "San Jose",
+      "url": "https://da.santaclaracounty.gov/da-report-sheriffs-deputies-lawfully-shot-and-killed-suicidal-man-charging-them-knife",
+      "bodycam": null
+    }
+  ],
+  "napa-county-sheriff": [
+    {
+      "title": "Deputy-involved shooting on Henry Road",
+      "incident": "2019-02-17",
+      "released": "2019-02-20",
+      "place": "Henry Road",
+      "url": "https://www.napacounty.gov/CivicAlerts.aspx?AID=74&ARC=515"
+    }
+  ],
+  "walnut-creek-pd": [
+    {
+      "title": "Officer-involved shooting of June 2, 2019",
+      "incident": "2019-06-02",
+      "released": "2019-06-25",
+      "url": "https://www.walnutcreekpdca.gov/data-and-transparency/transparency/incidents-of-public-interest/officer-involved-shooting-june-2-2019"
+    }
+  ],
+  "davis-pd": [
+    {
+      "title": "Officer-involved shooting in North Davis",
+      "incident": "2019-12-19",
+      "released": "2020-01-02",
+      "place": "North Davis",
+      "url": "https://nixle.us/BJK26"
+    }
+  ],
+  "antioch-pd": [
+    {
+      "title": "Officer-involved shooting on Lone Tree Way",
+      "incident": "2026-02-20",
+      "released": "2026-04-23",
+      "place": "4500 Lone Tree Way",
+      "url": "https://www.antiochca.gov/DocumentCenter/View/4265/APD-Press-Release-26-1688-OIS-Video-Release"
+    }
+  ],
+  "westminster-ca-pd": [
+    {
+      "title": "Officer-involved shooting of Trent Millsap in Anaheim",
+      "incident": "2022-07-15",
+      "place": "3300 block of West Lincoln Avenue, Anaheim",
+      "url": "https://www.westminster-ca.gov/departments/police/our-department/transparency/assembly-bill-748",
+      "bodycam": null
+    }
+  ],
+  "yt-cityofwestsac": [
+    {
+      "title": "Officer-involved shooting on Ikea Court",
+      "incident": "2021-02-25",
+      "released": "2021-03-11",
+      "place": "Ikea Court",
+      "url": "https://www.cityofwestsacramento.org/Home/Components/News/News/2036/67"
+    },
+    {
+      "title": "Officer-involved shooting of Robert Coleman",
+      "incident": "2020-09-12",
+      "released": "2020-09-22",
+      "url": "https://www.cityofwestsacramento.org/Home/Components/News/News/1870/67",
+      "bodycam": null
+    }
+  ],
+  "yt-cityofforestgroveor": [
+    {
+      "title": "Immigration agent's visit to the police station",
+      "incident": "2026-10-07",
+      "released": "2026-10-30",
+      "place": "Forest Grove police station",
+      "url": "https://www.forestgrove-or.gov/m/newsflash/Home/Detail/193"
     }
   ]
 }

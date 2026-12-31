@@ -268,7 +268,7 @@ _VIEWS = (
     (re.compile(r"\bRAW\b", re.I), "Raw video"),
     (re.compile(r"\badditional (?:footage|videos?)\b", re.I), "More footage"),
     (re.compile(r"\b(?:press|news) (?:conference|briefing)\b|\bpresser\b|\bmedia availability\b", re.I), "Press conference"),
-    (re.compile(r"\bbriefings?\b|\bdebrief\w*|\boverview\b|\bsummary\b|\bupdate\b|\bnarrated\b|\breview\b|\bbriefs\b", re.I), "Briefing"),
+    (re.compile(r"\bbriefings?\b|\bdebrief\w*|\boverview\b|\bsummary\b|\bupdate\b|\bnarrated\b|\breview\b|\bbriefs\b|\bmessage\b", re.I), "Briefing"),
 )
 
 
@@ -336,8 +336,8 @@ def labels(videos: list[dict], headline: str) -> list[str]:
 
 
 def _lone(text: str) -> bool:
-    """Whether a headline is only somebody's name."""
-    return bool(re.fullmatch(r"(?!Arrest$)[A-Z][a-z]+(?:['\u2019-]?[A-Z]?[a-z]+)*", text)) and not topics(text)
+    """Whether a headline is only somebody's name, or "1st Day"."""
+    return bool(re.fullmatch(r"(?!Arrest$)[A-Z][a-z]+(?:['\u2019-]?[A-Z]?[a-z]+)*|\d+(?:st|nd|rd|th) [A-Z][a-z]+", text)) and not topics(text)
 
 
 def name(videos: list[dict]) -> str:

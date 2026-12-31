@@ -320,6 +320,30 @@ def test_san_francisco_reader():
         list(READERS["san_francisco"](SF_NEWS, lambda url: "<main>A new site</main>", set()))
 
 
+def test_orange_county_reader():
+    card = '<a href="/news/{}" class="card-bordered-link"><h2>{}</h2><time datetime="{}T12:00:00Z">x</time></a>'
+    page = """<nav><iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe></nav><main><p>Today, the Department released a
+        Critical Incident Video depicting the deputy-involved {} that occurred {}. No conclusions will be drawn.</p>{}</main>"""
+    embed = '<iframe src="https://www.youtube.com/embed/{}?si=x"></iframe>'
+    news = "https://oc/news"
+    pages = {
+        news: card.format("one", "OC Sheriff releases Critical Incident Video", "2026-06-08")
+        + card.format("two", "OC Sheriff Releases Critical Incident Video", "2023-10-03")
+        + card.format("gone", "OC Sheriff releases Critical Incident Video", "2022-03-01")
+        + card.format("talk", "Sheriff talks about traffic", "2026-06-01"),
+        news + "/one": page.format("shooting", "on April 24, 2026, in Lake Forest, Calif", embed.format("rTk2Db9vy9A")),
+        news + "/two": page.format("shooting", "in the city of San Juan Capistrano on August 20, 2023", embed.format("fvQf9bR6OSQ")),
+        news + "/gone": page.format("shooting", "on January 19, 2022, in Lake Forest", ""),
+    }
+    one, read, two, _ = READERS["orange_county"](news, pages.__getitem__, set())
+    assert (one.id, one.title, one.place) == ("yt:rTk2Db9vy9A", "Deputy-involved shooting in Lake Forest", "Lake Forest")
+    assert (one.incident, one.published.date(), one.bodycam, one.url) == (date(2026, 4, 24), date(2026, 6, 8), None, news + "/one")
+    assert (two.title, two.incident) == ("Deputy-involved shooting in San Juan Capistrano", date(2023, 8, 20))
+    assert read.bodycam is False and [u.id for u in READERS["orange_county"](news, pages.__getitem__, {read.id})][0] == two.id
+    with pytest.raises(FeedError):
+        list(READERS["orange_county"](news, lambda url: "<main>A new site</main>", set()))
+
+
 def test_words_of_a_release_kept_by_hand_prove_nothing(monkeypatch):
     monkeypatch.setattr(poller, "kept_by_hand", lambda: {"link:a": True, "link:b": None})
     said = lambda i: Upload(i, "Shooting, body camera video", "Body camera footage of a shooting", "https://x/", NOW)
@@ -845,8 +869,10 @@ def test_what_somebody_saw_is_no_footage_is_taken_out_for_good(store, tmp_path, 
     found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "not_footage": {"x": "a" * 11}, "videos": {}}))
     monkeypatch.setattr("bodycam.poller.FOUND", found)
     take_in(HERE, store)
-    poll_agency(agency(), quiet_channel(), store)
-    assert video not in {v["id"] for v in store.all()} and video in store.known("x")
+    # The channel still lists it, under a title that says it is footage.
+    page = playlist_page(("a" * 11, "Bodycam: Halloween at the jail", "2d ago"), ("b" * 11, "Bodycam: suspect hides in a dumpster", "3d ago"))
+    poll_agency(agency(), fetcher(lambda r: httpx.Response(200, text=page), youtube_key=None), store)
+    assert [v["youtube_id"] for v in store.all()] == ["b" * 11] and video in store.known("x")
 
 
 def test_what_was_found_says_how_well_it_is_known(store, tmp_path, monkeypatch):
@@ -977,6 +1003,7 @@ RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
     ("Fatal Crash Investigation 20220103 - 13", "", "2022-01-03"), ("B88 Allen at Mariner 06 17 24 1528 hours", "", "2024-06-17"),
     ("20180503 Media Release Body Camera Video", "", None), ("02152023 CIB Gray", "", None),
     ("Extraction 1 1 10 18 to metro", "", None), ("1200 S 10 20 block", "", None), ("Case 20-123456", "", None),
+    ("Dash Camera 2 01 14 2020", "", "2020-01-14"), ("State of the City Part 2 4 10 2024", "", None),
 ])
 def test_which_date_is_the_incidents(title, text, day):
     found = incident_date(title, text, RELEASED)

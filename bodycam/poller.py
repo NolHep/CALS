@@ -9,6 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -74,6 +75,12 @@ def _vouched(u: Upload) -> str | None:
     return in_words(u.title, u.description) or ("page" if u.bodycam else None)
 
 
+@lru_cache(maxsize=4)
+def _thrown_out(found: Path) -> frozenset[str]:
+    """Videos that somebody looked at and saw something else in, whatever their titles say."""
+    return frozenset(f"yt:{v}" for videos in json.loads(found.read_text())["not_footage"].values() for v in videos.split())
+
+
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # A playlist has titles only. What the video's own page said is stored.
     u = replace(u, description=u.description or store.description(u.id))
@@ -81,7 +88,7 @@ def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # Agencies post many arrests and rescues without a word about the camera.
     # Such a video is taken in to be looked into, and is not listed before that.
     look = verdict.unsure and u.youtube_id is not None and store.to_look_into(u.id)
-    if not (verdict.keep or look) or u.bodycam is False:
+    if not (verdict.keep or look) or u.bodycam is False or u.id in _thrown_out(FOUND):
         store.skip(agency.id, u.id)
         return False
     new = store.add({**_row(agency, u, now), "unsure": int(look)})

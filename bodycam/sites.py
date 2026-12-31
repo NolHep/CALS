@@ -705,6 +705,39 @@ def san_francisco(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
         )
 
 
+_DEPICTS = re.compile(r"\bdepicting the ([a-z][\w -]*?) that occurred (.{10,160}?\b20\d\d\b(?:,? in [A-Z][\w ]+)?)")
+
+
+def orange_county(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """The sheriff's videos of critical incidents are unlisted on YouTube. Only
+    the news release has the address. The news has only recent ones."""
+    cards = re.findall(r'<a href="([^"]+)" class="card-bordered-link">(.*?)</a>', get(url), re.S)
+    if not cards:
+        raise FeedError("ocsheriff.gov: no news found; the page layout may have changed")
+    for link, card in cards:
+        link, when = urljoin(url, link), re.search(r'<time datetime="([^"]+)"', card)
+        name = f"ocsd-news:{_slug(link)}"
+        if name in known or not when or "critical incident video" not in text_of(card).lower():
+            continue
+        page = get(link)
+        video, told = _embedded(page[max(0, page.find("<main")) :]), _DEPICTS.search(text_of(page))
+        if not video or not told:
+            continue
+        released = _midnight(datetime.fromisoformat(when[1]).date())
+        town = re.search(r"\bcity of ([A-Z][a-z]+(?: [A-Z][a-z]+)*)", told[2]) or re.search(r"\bin ([A-Z][a-z]+(?: [A-Z][a-z]+)*)", told[2])
+        yield Upload(
+            id=f"yt:{video}",
+            title=f"{told[1][0].upper()}{told[1][1:]}{f' in {town[1]}' if town else ''}",
+            description="",
+            url=link,
+            published=released,
+            youtube_id=video,
+            incident=incident_date(told[2], "", released),
+            place=town and town[1],
+        )
+        yield _marker(name, link)
+
+
 def nothing_else(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
     """For an agency whose releases are all in single_releases.json."""
     yield from ()
@@ -717,6 +750,7 @@ READERS = {
     "customs": customs,
     "internet_archive": internet_archive,
     "san_francisco": san_francisco,
+    "orange_county": orange_county,
     "single": nothing_else,
     **{name: _list_reader(name) for name in _LISTS},
 }

@@ -46,6 +46,20 @@ from bodycam.titles import headline
     ("FPD lapel camera 8-27-19", "Farmington Police Department", "Farmington", ""),
     ("Injury during an arrest, N/A", "Los Angeles Police Department", "Los Angeles", "Injury during an arrest"),
     ("Media on Officer-Involved Shooting, 7500 block of 29th Street", "Sacramento Police Department", "Sacramento", "Officer-involved shooting, 7500 block of 29th Street"),
+    # How much of the recording it is, who put it out, and what was left in a title by mistake.
+    ("9.24.19 Body Cam 1 (FULL)", "Raleigh Police Department", "Raleigh", ""),
+    ("Raleigh Police Officer-Involved Shooting | 3.10.20 | (SUMMARY)", "Raleigh Police Department", "Raleigh", "Officer-involved shooting"),
+    ("Body Cam 1 | After-the-Fact Recording (No Audio) | Raleigh Police | 6.18.20 |", "Raleigh Police Department", "Raleigh", ""),
+    ("Official Release by Modesto Police Department:  May 25, 2020 Officer Involved Shooting", "Modesto Police Department", "Modesto", "Officer-involved shooting"),
+    ("MPD Official Press Release:  Update to December 29, 2020 Officer Involved Shooting Investigation", "Modesto Police Department", "Modesto", "Officer-involved shooting"),
+    ("Video Press Release by Modesto Police Department", "Modesto Police Department", "Modesto", ""),
+    ("Hoof Pursuits Draft", "Modesto Police Department", "Modesto", "Hoof Pursuits"),
+    ("July 24, 2026 Officer Involved Shooting (OIS) Incident Video", "Fremont Police Department", "Fremont", "Officer-involved shooting"),
+    ("Loveland Police Chief, Tim Doran community message regarding May 20, 2023 incident", "City of Loveland, Colorado", "Loveland", ""),
+    ("A Message from Chief Metz Regarding Officer-Involved Shooting,10609 E. Montview Blvd.", "Aurora Police Department", "Aurora", "Officer-involved shooting, 10609 E. Montview Blvd"),
+    ("OIS   I 55 Milepost 177  02 24 2024 1 1", "Illinois State Police", "Springfield", "Officer-involved shooting, I 55 Milepost 177"),
+    # The digits after the dash are no date.
+    ("Anaheim PD Critical Incident Community Briefing - Incident #25-173216", "Anaheim Police Department", "Anaheim", "Critical incident"),
 ])
 def test_headline(title, agency, city, says):
     assert headline(title, agency, city) == says
@@ -121,6 +135,15 @@ def test_two_spellings_of_a_case_number_are_one_case():
     assert together(video("a", nth.format("11th"), "2018-07-04"), video("b", nth.format("12th"), "2018-07-04")) == [["a"], ["b"]]
 
 
+def test_numbered_cameras_of_one_day_are_one_incident():
+    day = {"day": "2019-09-24", "agency": "raleigh", "city": "Raleigh"}
+    cameras = [video(n, f"9.24.19 {which} (FULL)", **day) for n, which in (("a", "Body Cam 1"), ("b", "Body Cam 2"), ("c", "Dash Cam 3"))]
+    assert together(*cameras) == [["a", "b", "c"]] and name(cameras) == "Body camera video"
+    # English and Spanish, filed under one number.
+    briefing = "Anaheim PD Critical Incident Community Briefing - Incident #25-173216"
+    assert together(video("a", briefing), video("b", f"(ESPA\u00d1OL) {briefing}", posted="2026-12-20T00:00:00Z")) == [["a", "b"]]
+
+
 def test_a_911_call_joins_the_days_only_incident():
     chase = "Body-Worn Camera Video from August 14, 2022 Officer Involved Critical Incident Houston Police"
     call = video("b", "9-1-1Call From August 14, 2022 Officer Involved Critical Incident", "2022-08-14")
@@ -187,6 +210,8 @@ def test_each_camera_gets_a_name():
 
 
 def test_cameras_keep_the_agencys_numbers():
+    raleigh = [video(n, f"{which} 01 14 2020") for n, which in (("a", "body camera 1"), ("b", "Dash Camera 2"), ("c", "Dash camera 1"))]
+    assert labels(raleigh, "Body camera video") == ["Video 1", "Car camera, part 2", "Car camera, part 1"]
     some = [video("a", "Jovontay Williams Incident BWC Release (2)"), video("b", "Jovontay Williams Incident BWC Release (14)"), video("c", "Jovontay Williams Critical Incident Briefing")]
     assert labels(some, name(some)) == ["Video 2", "Video 14", "Briefing"]
     some = [video("a", "Critical Incident Briefing: Short Court OIS"), video("b", "Press Conference: Short Court OIS")]
@@ -239,6 +264,7 @@ def test_a_headline_never_comes_from_one_camera_or_a_translation():
     assert name(some) == "Officer-involved shooting, Main Street"
     assert name([video("a", "BWC Footage - P.O. Smith")]) == "Body camera video, Officer Smith"
     assert name([video("a", "26-123456")]) == "Incident 26-123456"
+    assert name([video("a", "KCPD Body Cam Footage - 1st Day")]) == "Body camera video, 1st Day"
     assert name([video("a", "Critical Incident"), video("b", "OIS Briefing 5/1/2026")]) == "Officer-involved shooting"
 
 

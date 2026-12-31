@@ -289,6 +289,16 @@ def test_a_known_case_is_found_by_its_name(store, tmp_path, monkeypatch):
     assert "Name from" not in client.get(f"/v/{SHOT}", follow_redirects=True).text
 
 
+def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    names.write_text(json.dumps({f"yt:{CRASH}": {"by": "Houston Police Department", "source": "https://hpd.example/1", "happened": "2026-02-27"}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=True)
+    page = client.get(f"/v/{CRASH}").text
+    assert "<h1>Rollover crash" in page and "Feb 27, 2026" in page and "Name from" not in page
+    assert "Well-known" not in client.get("/").text
+
+
 def test_a_title_that_says_nothing_gives_way_to_the_text(store):
     store.add(row("e" * 11, "On Patrol #police", "hpd", description="K-9 Milo captures an armed suspect behind a store."))
     store.add(row("f" * 11, "On Patrol: Burglary", "hpd", days=9, description="K-9 Milo captures a burglar behind a store."))

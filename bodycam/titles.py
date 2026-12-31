@@ -22,9 +22,10 @@ DATE = re.compile(
     r"(?:\b(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s*)?(?:"
     rf"\b{_MONTH},?\s*\d{{1,2}}(?:st|nd|rd|th)?(?:\s*,?\s*20\d\d\b|\b(?!\s*(?:block|blk|hundred|precinct)))"
     r"|(?<![\d/#-])(?<!\d\.)\d{1,2}\s?([/.-])\s?\d{1,2}\s?\1\s?(?:20)?\d\d(?![\d/]|-\S)"
-    r"|(?<!\d)(?<!\d )[01]?\d [0-3]?\d (?:20)?[12]\d(?![\d/-])(?! ?(?:block|hours|st\b|nd\b|rd\b|th\b))"
+    r"|(?<!\d)(?<!\d )[01]?\d [0-3]?\d (?:20)?[12]\d(?![\d/-])(?! 20[12]\d\b)(?! ?(?:block|hours|st\b|nd\b|rd\b|th\b))"
+    r"|(?<=\d )[01]\d [0-3]\d 20[12]\d(?![\d/-])"  # "Dash Camera 2 01 14 2020"
     r"|(?<![\d-])20\d\d[-_ ][01]\d[-_ ][0-3]\d(?:T\d\d[: ]\d\d[: ][\d.]+Z?)?(?!\d)|(?<!\d)20[12]\d[01]\d[0-3]\d(?:\d{6})?(?!\d)"
-    r"|(?<![0-9A-Za-z])[01]\d[0-3]\d(?:20)?[12]\d(?!\d)"
+    r"|(?<![0-9A-Za-z])(?<!\d-)(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:20)?[12]\d(?!\d)"
     rf"|\b{_MONTH},?\s*20\d\d\b|\b\d{{1,2}} {_MONTH} 20\d\d\b"
     r")",
     re.I,
@@ -40,7 +41,7 @@ _CAMERA = (
 )
 _RANK = r"(?:officers?|ofcr?s?|deput(?:y|ies)|sergeants?|sgt|detectives?|det|lieutenants?|lt|captain|corporal|cpl|troopers?|tpr|agents?|p\.?o|sro)\.?"
 _NAME = r"[A-Z][\w'\u2019-]*\.?"
-_CHIEF = r"(?:(?:[Ii]nterim|[Dd]eputy|[Aa]ssistant|[Aa]cting|[Pp]olice) )*(?:[Cc]hief|[Ss]heriff|[Mm]ayor|[Cc]ommissioner|[Ss]uperintendent)(?: (?!Officer|Deputy|Trooper|Police|Critical|Fatal)[A-Z][\w.'\u2019-]+){1,2}"
+_CHIEF = r"(?:(?:[Ii]nterim|[Dd]eputy|[Aa]ssistant|[Aa]cting|[Pp]olice) )*(?:[Cc]hief|[Ss]heriff|[Mm]ayor|[Cc]ommissioner|[Ss]uperintendent),?(?: (?!Officer|Deputy|Trooper|Police|Critical|Fatal)[A-Z][\w.'\u2019-]+){1,2}"
 
 # In Las Vegas the radio code of the call may follow, "LLV230800048529 401B #1",
 # and NPR stands before the number of a records request.
@@ -52,7 +53,7 @@ _ASIDE = re.compile(
     r"[(\[]?\b(?:viewer discretion(?: is)?(?: advised)?|(?:(?:content |trigger )?warning[\s:-]*)?graphic(?: content| video| footage)?(?: warning)?\b(?! (?:novel|design))|(?:content|trigger) warning|audio[\s-]*described(?: version)?"
     r"|(?:in |with )?(?:spanish|english|asl) (?:version|subtitles|captions)|(?:versi\u00f3n )?en espa[n\u00f1]ol|espa\u00f1ol"
     r"|redact(?:ed|ion)?(?: for privacy)?|no redaction needed|HD ?1080p?|16x9|CICB|recap|media edit|media kit|for media|(?:without|no) narration|(?:reduced|slow) speed|SD 480p"
-    r"|blurred|closed caption(?:ed|s)?|audio only|social media version|confidential briefing version|(?:FPDT )?website video|final[\s\d]*$|v\d$|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full version|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
+    r"|blurred|closed caption(?:ed|s)?|audio only|social media version|confidential briefing version|(?:FPDT )?website video|final[\s\d]*$|v\d$|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full(?: version)?|summary|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
     re.I,
 )
 # "Chief Garcia Press Conference - OIS Bahama Dr", "Statement From The Dallas Police Department Concerning", "Sheriff Gualtieri releases"
@@ -60,7 +61,7 @@ _TALKS = re.compile(
     rf"(?:\b{_CHIEF}\s+|(?i:\bduring (?:the )?)?\b[\w/]+['\u2019]s\s+(?=[Pp]resser))?"
     rf"(?i:\b(?:(?:press|news) (?:conferences?|briefings?)|presser|media availability)\b(?:\s+(?:update|was held|at \d{{1,2}} ?[ap]m))*)(?:\s+with (?:[A-Z]{{2,5}} )?{_CHIEF})?"
     r"(?i:(?:\s+(?:regarding|concerning|on|about|for|in reference to)(?=\s))?(?:\s+the\b)?)"
-    rf"|(?:\b{_CHIEF}\s+)?(?i:\bstatement(?: and video)?(?: (?:from|by) the [\w ]{{3,40}}?)? (?:regarding|concerning)\b)|\b{_CHIEF} (?i:releases|speaks (?:about|on)|discus+es)(?=\s)"
+    rf"|(?:\b{_CHIEF}\s+)?(?i:\b(?:statement(?: and video)?(?: (?:from|by) the [\w ]{{3,40}}?)? (?:regarding|concerning)|(?:community |video )?message(?: from [\w ]{{3,40}}?)? (?:regarding|concerning|about|on))\b)|\b{_CHIEF} (?i:releases|speaks (?:about|on)|discus+es)(?=\s)"
     rf"|\bwith {_CHIEF}$|(?i:\bedited video used for\b|/ bi-?weekly\b|(?:\band |& )?\brelease of (?:the )?videos?\b(?: (?:in|of|from)(?=\s))?)"
 )
 _TOPIC = re.compile(r"\b(?:regarding|concerning|on|about|for|in reference to)(?: the)?$", re.I)
@@ -74,12 +75,17 @@ _FILING = [
     ),
     re.compile(r"^LCMCT(?: / SWIIRT)?\b|(?:\bInv\. by )?\bISP D[CI]I(?: Z\d)?\b|\bRev\. (?:by )?[\w ]+? S\.?A\b\.?|(?<=, )PI(?=,)|\bby (?:Chief|Sheriff) [A-Z]\w+$|\s(?:&|and) [Rr]ecommends\b.*"),
     # "Axon Body 3 Video 2022 09 15 1723 X60A0524C" is a file name, and " 1 1" the end of one.
-    re.compile(r"(?<=[a-z]) 1 1$|\b(?:Extraction[\s\d]+)?Axon (?:Body|Fleet|Flex) ?\d?(?: Video)?(?: 20\d\d[ -]\d\d[ -]\d\d(?: \d{4})?(?: UTC)?)?(?:\s+[XD][0-9A-Z]{7,8}\b)?", re.I),
+    re.compile(r"(?:(?<=[a-z])|(?<= 20[12]\d)) 1 1$|\b(?:Extraction[\s\d]+)?Axon (?:Body|Fleet|Flex) ?\d?(?: Video)?(?: 20\d\d[ -]\d\d[ -]\d\d(?: \d{4})?(?: UTC)?)?(?:\s+[XD][0-9A-Z]{7,8}\b)?", re.I),
     # "[00:25:00 - 00:50:00]" says which stretch of a long recording it is.
     re.compile(r"[(\[]?\b\d{1,2}:\d\d(?::\d\d)?\s*[-\u2013]\s*\d{1,2}:\d\d(?::\d\d)?\b[)\]]?|\b\d{1,2}:\d\d ?[ap]\.?m\b\.?", re.I),
     DATE,
     # "OIS #13 for 2018" is a count.
     re.compile(r"\s?# ?\d{1,3} (?:for|of|in) 20\d\d\b|\(no music\)|\.(?:mp4|m4v|mov|wmv|avi)\b", re.I),
+    # "Official Release by Modesto Police Department:", "MPD Official Press Release:", and what was not meant to stay in a title.
+    re.compile(
+        r"(?:\bofficial )?(?:\b(?:video|press|news|media) )*\brelease by (?:the )?(?:[\w.'\u2019]+ ){1,4}?(?:department|office|PD)\b"
+        r"|(?:\b(?-i:[A-Z]{2,5}) )?\bofficial (?:(?:video|press|news|media) )+(?:release|statement|update)\b|\bafter[\s-]the[\s-]fact recording\b|\bdraft$", re.I
+    ),
     _TALKS,
     _FILED,
     _ASIDE,
@@ -209,6 +215,7 @@ def _cut(text: str, pattern: re.Pattern) -> str:
 
 # "Riverside Police Department Ohio"
 _POLICE_OF = re.compile(rf"\b((?:Police|Sheriff)(?:['\u2019]?s)?(?: Department| Office)),? (?:{'|'.join(STATE_NAMES.values())})\b(?! State| Highway)")
+_IN_SHORT = re.compile(rf"({_KIND.pattern})\s*\((?:C?UOF|OI[SD]|OICI|ICD|PIS|LERI)\)", re.I)  # "Officer Involved Shooting (OIS)"
 OFCR = re.compile(r"\bOfcr?\.? ?(?=\d)", re.I)  # "MPD Ofcr1"
 
 
@@ -223,8 +230,9 @@ def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str]
     text = spaced(POSTED.sub("", " ".join(title.replace("_", " ").split())))
     if day := DATE.match(text):
         text = text[day.end():].lstrip(_EDGE) or text
-    text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", text))
+    text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", re.sub(r"(?<=[a-z]),(?=\d{2})", ", ", text)))
     text = re.sub(r"\b(i)nvoled\b", r"\1nvolved", _POLICE_OF.sub(r"\1", text), flags=re.I)
+    text = _IN_SHORT.sub(r"\1", text)
     text = re.sub(r"\b9-1-1\b", "911", re.sub(r"\b9-?1-?1(?=[A-Z][a-z])", "911 ", text))
     if len(re.findall(r"\w I(?= |$)", text)) > 1:  # "Rammed I Wrapped I Arrested I"
         text = re.sub(r"(?<=\w) I(?= |$)", " |", text)

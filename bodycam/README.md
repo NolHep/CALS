@@ -34,40 +34,46 @@ that searches a long list of cameras.
 
 ## Sources
 
-Listed in `agencies.json`, 380 in all. Channels that re-cut, compile or narrate
+Listed in `agencies.json`, 451 in all. Channels that re-cut, compile or narrate
 footage are not used.
 
-- 296 YouTube channels run by the agencies or their cities. Their newest 100
+- 321 YouTube channels run by the agencies or their cities. Their newest 100
   videos and any playlists of footage are read from YouTube's public playlist
   pages every hour, and only incidents are kept. Each channel also has a page with
   an embedded player. What is older than that is in `found.json`, see below.
-- 28 agency web pages that are checked for new releases: two attorneys general,
-  Customs and Border Protection (five entries, by state) and 21 local agencies.
+- 30 agency web pages that are checked for new releases: two attorneys general,
+  Customs and Border Protection (five entries, by state) and 23 local agencies.
+  The Orange County sheriff's videos are unlisted on YouTube, so its pages are the
+  only way to them.
 - 33 Internet Archive copies of city channels, read once a day. They hold videos
   the city may since have removed. A copy of a video already listed is not
   listed twice.
-- 23 places that put out footage once, on a page of its own. These are listed by
-  hand in `single_releases.json` and are not checked for more. Five of them are
-  not agencies: two sets of court exhibits, two records-request releases and what
-  a senator's office was given. The file also holds a few releases that other
-  sources in the list no longer show.
+- 67 places whose releases are listed by hand in `single_releases.json` and are not
+  checked for more, because they put out footage once, or because their sites do
+  not let a program in, such as the New Jersey attorney general's with 65 releases.
+  Six of them are not agencies: three sets of court exhibits, two records-request
+  releases and what a senator's office was given. The file also holds releases
+  that other sources in the list no longer show.
 
 Some release pages play the recordings themselves. For those of Chicago's
-oversight office, the New York attorney general, the Sacramento, Colorado Springs
-and South Portland police and Judicial Watch, `recordings.py` finds every player
-on the page and works out from its title whose camera it was. `recorded.json` holds
-the 5,550 that were found before the server did so itself. A page is read when it
+oversight office, the New York attorney general, the Sacramento, San Francisco,
+Colorado Springs and South Portland police and Judicial Watch, `recordings.py` finds
+every player on the page and works out from its title whose camera it was.
+`recorded.json` holds the 5,698 that were found before the server did so itself, and
+those of some pages that are listed by hand, such as Vallejo's and Claremont's. A page is read when it
 turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
 taken off it disappear here at the next reading. YouTube says itself when a video
 is gone. A page that cannot be read is tried again after six hours.
 
-- New York, Chicago, Judicial Watch, Colorado Springs and South Portland use Vimeo.
-  Its `robots.txt` does not allow automated visits, so nothing is ever read from
+- New York, Chicago, San Francisco, Judicial Watch, Colorado Springs, South Portland
+  and most of the pages that are listed by hand use Vimeo. Its `robots.txt` does not allow automated visits, so nothing is ever read from
   Vimeo: there are no lengths (except where the agency's page gives them) and no
   pictures, and only the visitor's browser finds out whether a video plays here.
   A line under the player links to the agency's page in case it does not.
 - Sacramento uses YouTube playlists, of which YouTube shows 100 videos. Eight are
   longer, and those incidents say so.
+- The National Park Service has the video files on its own site, and they play from
+  there.
 - Chicago's calls and radio traffic are on SoundCloud and are not listed.
 
 A source is one of these kinds:
@@ -165,7 +171,8 @@ A page shows what is known and no more:
 - **The name** of a well-known case comes from `names.json`, which gives an official
   document for each, unless the agency says the name itself. Nobody else is named
   unless the agency's title does it. A case counts as well known when it was in the
-  news across the country. That is a judgment made by hand.
+  news across the country. That is a judgment made by hand. Entries without a name
+  only give a day that the agency or a news report told somewhere else.
 - **Happened** is the day the agency gives. A date in the title of a YouTube video
   can be the day of its release, so the clock of a worn camera counts more when
   the two are over two days apart. Where nothing is written, it is the day on the

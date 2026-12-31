@@ -155,7 +155,9 @@ def classify(title: str, description: str = "", *, curated: bool = False) -> Ver
 _NOT_OF_A_BRIEFING = r"(?! (?i:(?:media|press|news) release|cib|briefing)\b)"
 _BARE_DATES = (
     (re.compile(rf"(?<![\w-])(20[12]\d)([ -]?)([01]\d)\2([0-3]\d)(?![\w/]){_NOT_OF_A_BRIEFING}"), (1, 3, 4)),
-    (re.compile(rf"(?<![\w/-])(?<!\d )([01]?\d) ([0-3]?\d) (20[12]\d|[12]\d(?! \d\d?\b))(?![\w/-])(?! ?(?:block|blk|hours|st|nd|rd|th)\b){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
+    (re.compile(rf"(?<![\w/-])(?<!\d )([01]?\d) ([0-3]?\d) (20[12]\d|[12]\d(?! (?:20)?\d\d?\b))(?![\w/-])(?! ?(?:block|blk|hours|st|nd|rd|th)\b){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
+    # "Dash Camera 2 01 14 2020"
+    (re.compile(rf"(?<=\d )([01]\d) ([0-3]\d) (20[12]\d)(?![\w/-]){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
     (re.compile(rf"(?<![\w/-])([01]\d)([0-3]\d)((?:20)?[12]\d)(?![\w/-]){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
 )
 

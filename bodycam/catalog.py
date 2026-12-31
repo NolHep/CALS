@@ -390,9 +390,11 @@ class Catalog:
         by_id, by_source = {a.id: a for a in agencies}, _publishers(agencies)
         # A video that says nothing about itself is not even shown as unconfirmed.
         kept = (row for row in store.all() if row["agency_id"] in by_id and key_of(row["id"]) not in withheld and (row["proof"] or not row["unsure"]))
-        rows = _with_page([_with_card(row, by_id[row["agency_id"]]) for row in kept])
-        house = {source: publisher.slug for source, publisher in by_source.items()}
         known = json.loads(NAMES.read_text())
+        # An entry without a name is there for the day, which the agency told somewhere else.
+        days = {i: {"incident_date": known.pop(i)["happened"]} for i in list(known) if "name" not in known[i]}
+        rows = _with_page([_with_card(row, by_id[row["agency_id"]]) | days.get(row["id"], {}) for row in kept])
+        house = {source: publisher.slug for source, publisher in by_source.items()}
         found = [_incident(videos, by_id, by_source, known) for videos in group(rows, house, known)]
         self.incidents = sorted(found, key=lambda i: (i.published, i.key), reverse=True)
         # A release page stands for what it plays: addresses given out before
