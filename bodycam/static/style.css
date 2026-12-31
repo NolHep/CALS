@@ -38,7 +38,7 @@ form[role=search] input { flex: 1 1 260px; min-width: 0; }
 .new { font-weight: 400; color: var(--quiet); }
 .turns { margin: 18px 0; }
 .columns { columns: 190px; font-size: 15px; }
-.columns span { display: block; padding: 2px 0; }
+.columns span { display: block; padding: 2px 0; break-inside: avoid; }
 
 #map { aspect-ratio: 1.35; background: none; }
 .leaflet-container { font: inherit; }
@@ -59,6 +59,7 @@ form[role=search] input { flex: 1 1 260px; min-width: 0; }
 .actions { margin: 0 0 4px; }
 details { padding: 6px 0; border-top: 1px solid var(--line); }
 details:last-of-type { border-bottom: 1px solid var(--line); }
+details.places { margin: -6px 0 14px; padding: 0; border: 0; font-size: 15px; }
 summary { cursor: pointer; }
 #among { width: min(320px, calc(100% - 90px)); height: 38px; padding: 0 8px; }
 .cameras { columns: 220px; margin: 0; padding: 0; list-style: none; }
@@ -90,6 +91,7 @@ td:not(.main) { white-space: nowrap; font-variant-numeric: tabular-nums; }
   form[role=search] select { flex: 1; }
   .kinds { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; white-space: nowrap; }
   .rows li { grid-template-columns: 116px minmax(0, 1fr); gap: 12px; }
+  .columns { columns: 150px; }
   thead { display: none; }
   tr { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   td, td:last-child { padding: 0; border: 0; color: var(--quiet); font-size: 14px; }

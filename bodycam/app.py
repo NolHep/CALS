@@ -500,7 +500,7 @@ def create_app(
         more = {"title": spot.name, "path": spot.path, "box": box, "scope": {"location": spot.name}, "follow": (spot.path[1:], spot.city or spot.name)}
         about = f"Police body camera footage from {spot.name}, published by the agencies themselves."
         if not spot.city:
-            lead += "\n" + pages.towns(sorted((x for x in now.places() if x[0].state == spot.state), key=lambda x: -x[1]))
+            lead += "\n" + pages.towns([x for x in now.places() if x[0].state == spot.state])
             return listing(request, asked, page, lead=lead, about=about, **more)
         here = now.agencies_in(spot)
         if here:

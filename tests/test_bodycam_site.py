@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from bodycam import pages, push
 from bodycam.app import create_app
-from bodycam.catalog import Catalog, key_of, locate_zip, miles
+from bodycam.catalog import Catalog, Place, key_of, locate_zip, miles
 from bodycam.poller import ask_player, check_stored, poll_all, read_posts
 from bodycam.registry import Agency
 from bodycam.store import Store, stamp
@@ -498,3 +498,12 @@ def test_what_a_message_says(store):
     assert one == {"title": "Austin, TX", "body": "100% real shooting on Main Street", "url": f"{SITE}/v/{SHOT}/100-real-shooting-on-main-street-austin"}
     many = push._message(catalog, SITE, "agency/austin-police-department-tx", catalog.find(city="Austin", state="TX"))
     assert many == {"title": "Austin Police Department: 2 new incidents", "body": "100% real shooting on Main Street and 1 more", "url": f"{SITE}/agency/austin-police-department-tx"}
+
+
+def test_a_state_with_many_places_folds_the_smaller_ones_away():
+    many = [(Place("TX", f"Town {n:02}", None), n) for n in range(1, 15)]
+    few = pages.towns(many[:12])
+    assert "<details" not in few and few.index("Town 12") < few.index("Town 01")  # most footage first
+    shown, _, folded = pages.towns(many).partition("<details")
+    assert shown.count("<span>") == 8 and "Town 14" in shown and "<summary>6 more places</summary>" in folded
+    assert folded.index("Town 01") < folded.index("Town 06") and pages.towns([]) == ""

@@ -28,10 +28,18 @@
     scrollWheelZoom: false, zoomControl: false, attributionControl: false,
     dragging: !L.Browser.mobile, // One finger scrolls the page; two move the map.
   });
+  let around = []; // the places this page is about
+  // Zoomed in, a state on the coast may stand in the middle.
+  const hold = (loose) => map.setMaxBounds(loose ? country.pad(0.5) : country);
   const settle = () => {
+    hold(false);
     map.setMinZoom(-3);
     map.fitBounds(country, { animate: false, padding: [12, 12] });
     map.setMinZoom(map.getZoom());
+    if (around.length) {
+      hold(true);
+      map.fitBounds(around, { maxZoom: map.getMinZoom() + 1.8, padding: [50, 50], animate: false });
+    }
   };
   settle();
   L.control.zoom({ position: "bottomright" }).addTo(map);
@@ -80,7 +88,10 @@
       }).on("click", () => go(p.path)).addTo(pins);
     }
   }
-  map.on("zoomend", draw);
+  map.on("zoomend", () => {
+    hold(map.getZoom() > map.getMinZoom() + 0.3);
+    draw();
+  });
   map.on("resize", settle);
 
   get("/static/vendor/us-states.json").then((states) =>
@@ -91,7 +102,7 @@
     }).addTo(map));
   get(box.dataset.places).then((body) => {
     [places, quiet] = [body.places, body.quiet].map((list) => list.map((p) => ({ ...p, at: flat(p.lon, p.lat) })));
-    let around = "zoom" in box.dataset ? [...places, ...quiet].map((p) => p.at) : [];
+    around = "zoom" in box.dataset ? [...places, ...quiet].map((p) => p.at) : [];
     if (box.dataset.near) {
       const [lat, lon] = box.dataset.near.split(",").map(Number);
       const here = flat(lon, lat);
@@ -99,7 +110,7 @@
       around = [here, ...closest];
       L.marker(here, { interactive: false, icon: L.divIcon({ html: "\u00d7", className: "here", iconSize: [20, 20] }) }).addTo(map);
     }
-    if (around.length) map.fitBounds(around, { maxZoom: map.getMinZoom() + 1.8, padding: [50, 50], animate: false });
+    if (around.length) settle();
     draw();
   }).catch(() => {});
 }

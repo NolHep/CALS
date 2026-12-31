@@ -331,8 +331,15 @@ def states(counts: dict[str, int]) -> str:
 
 
 def towns(counts: list[tuple[Place, int]]) -> str:
-    links = " ".join(f"<span>{_link(p.path, p.city)} {n:,}</span>" for p, n in counts)
-    return f'<p class="columns">{links}</p>' if counts else ""
+    """The places of a state, most footage first. Of many, the rest are folded away."""
+    def names(some: list[tuple[Place, int]]) -> str:
+        return f'<p class="columns">{" ".join(f"<span>{_link(p.path, p.city)} {n:,}</span>" for p, n in some)}</p>'
+
+    counts = sorted(counts, key=lambda x: (-x[1], x[0].city))
+    if len(counts) <= 12:
+        return names(counts) if counts else ""
+    rest = sorted(counts[8:], key=lambda x: x[0].city)
+    return f'{names(counts[:8])}\n<details class="places"><summary>{len(rest)} more places</summary>\n{names(rest)}\n</details>'
 
 
 def nearby(places: list[tuple[Place, int]]) -> str:
