@@ -71,8 +71,8 @@ that nothing in writing vouches for have their stills read by
 [RapidOCR](https://github.com/RapidAI/RapidOCR), in a separate process that needs
 about 400 MB while it runs. YouTube can take days to make stills, so a video
 without proof is looked at daily in its first week. The reader needs `libGL` and `glib`,
-which `railpack.json` adds on Railway. Without them the site still runs, and new
-videos stay unconfirmed.
+which `railpack.json` adds on Railway. Without them the site still runs, says so
+in its log, and leaves new videos unconfirmed.
 
 `checked.json` holds what was found for every release listed when this check was
 added.

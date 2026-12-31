@@ -131,6 +131,8 @@ class Poller(threading.Thread):
             check_stored(store)
         except Exception:
             log.exception("stored releases could not be checked")
+        if stills.works():
+            log.info("stills can be read")
         while not self._stopping.is_set():
             try:
                 log.info("poll found %d new video(s)", poll_all(*self._args))

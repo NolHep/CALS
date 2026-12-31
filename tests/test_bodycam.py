@@ -684,6 +684,7 @@ def test_a_failed_reader_is_tried_again(store):
 def test_a_broken_reader_process_harms_nothing(monkeypatch):
     monkeypatch.setattr(stills.sys, "executable", "/bin/false")
     assert stills.read(["p" * 11]) == {}
+    assert not stills.works()
 
 
 def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):

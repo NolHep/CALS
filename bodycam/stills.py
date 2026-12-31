@@ -23,15 +23,28 @@ log = logging.getLogger(__name__)
 _STILL = "https://i.ytimg.com/vi/{}/{}{}.jpg"
 
 
-def read(video_ids: list[str]) -> dict[str, str | None]:
-    """The proof found in each video, or None. Videos that could not be read are left out."""
+def _run(video_ids: list[str]) -> subprocess.CompletedProcess:
     done = subprocess.run(
         [sys.executable, "-m", "bodycam.stills"], input="\n".join(video_ids),
         capture_output=True, text=True, timeout=60 + 30 * len(video_ids), check=False,
     )
     if done.returncode:
         log.warning("stills could not be read: %s", (done.stderr.strip().splitlines() or ["no reason given"])[-1])
-    return dict(json.loads(line) for line in done.stdout.splitlines())
+    return done
+
+
+def works() -> bool:
+    """Whether the text reader starts here. It needs system libraries that a server may lack."""
+    try:
+        return _run([]).returncode == 0
+    except subprocess.TimeoutExpired:
+        log.warning("stills could not be read: the reader took too long to start")
+        return False
+
+
+def read(video_ids: list[str]) -> dict[str, str | None]:
+    """The proof found in each video, or None. Videos that could not be read are left out."""
+    return dict(json.loads(line) for line in _run(video_ids).stdout.splitlines())
 
 
 def _main() -> None:
