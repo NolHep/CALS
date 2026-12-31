@@ -37,10 +37,16 @@ CREATE TABLE IF NOT EXISTS polls (
   ok_at TEXT,
   error TEXT
 );
+-- What shows that a release is body camera footage. Empty: looked, found nothing.
+CREATE TABLE IF NOT EXISTS checks (video_id TEXT PRIMARY KEY, proof TEXT NOT NULL, checked_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS views (video_id TEXT PRIMARY KEY, count INTEGER NOT NULL);
 """
 
-_VIDEO = "SELECT *, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views FROM videos"
+_VIDEO = (
+    "SELECT *, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views,"
+    " COALESCE((SELECT proof FROM checks WHERE video_id = videos.id), '') AS proof FROM videos"
+)
+_PROVEN = "id IN (SELECT video_id FROM checks WHERE proof != '')"
 
 
 def stamp(value: datetime) -> str:
@@ -62,8 +68,10 @@ def _where(
     text: str = "",
     topic: str = "",
     days: int | None = None,
+    unproven: bool = False,
 ) -> tuple[str, list]:
-    where, args = ["1=1"], []
+    """``unproven`` also lets in releases nothing shows to be body camera footage."""
+    where, args = ["1=1" if unproven else _PROVEN], []
     if agency_ids is not None:
         where.append(f"agency_id IN ({','.join('?' * len(agency_ids))})")
         args += agency_ids
@@ -131,6 +139,46 @@ class Store:
         with self._lock, self._conn:
             self._conn.execute("INSERT OR IGNORE INTO skipped VALUES (?, ?)", (upload_id, agency_id))
 
+    def drop(self, agency_id: str, upload_id: str) -> None:
+        """Take out a release that turned out not to be footage."""
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM videos WHERE id = ?", (upload_id,))
+            self._conn.execute("INSERT OR IGNORE INTO skipped VALUES (?, ?)", (upload_id, agency_id))
+
+    def set_videos(self, videos: dict[str, str]) -> None:
+        """Give releases that were stored without one the YouTube video on their page."""
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "UPDATE videos SET youtube_id = ? WHERE id = ? AND youtube_id IS NULL",
+                [(video, upload_id) for upload_id, video in videos.items()],
+            )
+
+    def titles(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute("SELECT id, agency_id, title, description FROM videos").fetchall()
+        return [dict(r) for r in rows]
+
+    def record_checks(self, proofs: dict[str, str], when: datetime) -> None:
+        """Keep what each check found. Proof is never replaced by a lack of it."""
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "INSERT INTO checks VALUES (?, ?, ?) ON CONFLICT(video_id) DO UPDATE"
+                " SET proof = excluded.proof, checked_at = excluded.checked_at WHERE checks.proof = ''",
+                [(video_id, proof, stamp(when)) for video_id, proof in proofs.items()],
+            )
+
+    def unchecked(self, now: datetime) -> list[dict]:
+        """Releases to look at, newest first. YouTube can take days to make its
+        stills, so a new release without proof is looked at daily for a week."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, youtube_id FROM videos LEFT JOIN checks ON video_id = id"
+                " WHERE proof IS NULL OR (proof = '' AND youtube_id IS NOT NULL AND published > ? AND checked_at < ?)"
+                " ORDER BY published DESC, id",
+                (stamp(now - timedelta(days=7)), stamp(now - timedelta(days=1))),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def get(self, video_id: str) -> dict | None:
         with self._lock:
             row = self._conn.execute(f"{_VIDEO} WHERE id = ?", (video_id,)).fetchone()
@@ -168,6 +216,11 @@ class Store:
                 [*args, limit, offset],
             ).fetchall()
         return [_row(r) for r in rows]
+
+    def count(self, **filters) -> int:
+        where, args = _where(**filters)
+        with self._lock:
+            return self._conn.execute(f"SELECT COUNT(*) FROM videos WHERE {where}", args).fetchone()[0]
 
     def places(self, **filters) -> list[dict]:
         """How many matching releases there are at each point on the map."""

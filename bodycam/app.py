@@ -34,8 +34,9 @@ def _filters(
     q: str = Query("", max_length=200, description="Words in the title or description"),
     topic: str = Query("", max_length=20),
     days: str = Query("365", max_length=5, description="0 for all time"),
+    unproven: str = Query("", max_length=1, description="1 to include releases not confirmed as body camera footage"),
 ) -> dict:
-    return {"location": location.strip(), "q": q.strip(), "topic": topic, "days": days}
+    return {"location": location.strip(), "q": q.strip(), "topic": topic, "days": days, "unproven": unproven}
 
 
 def create_app(
@@ -93,6 +94,7 @@ def create_app(
             "text": query["q"],
             "topic": query["topic"],
             "days": int(query["days"]) or None,
+            "unproven": query["unproven"] == "1",
         }
 
     def resolve_or_400(query: dict = Depends(_filters)) -> dict:
@@ -126,10 +128,11 @@ def create_app(
             filters = resolve(query)
         except ValueError as exc:
             return HTMLResponse(pages.index(query, [], 0, 1, PAGE_SIZE, str(exc)), 400)
-        total = sum(p["releases"] for p in store.places(**filters))
+        total = store.count(**filters)
         rows = store.search(**filters, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+        hidden = 0 if filters["unproven"] else store.count(**{**filters, "unproven": True}) - total
         nearby = channels_in(filters) if query["location"] else []
-        return pages.index(query, [label(r) for r in rows], total, page, PAGE_SIZE, channels=nearby)
+        return pages.index(query, [label(r) for r in rows], total, page, PAGE_SIZE, channels=nearby, hidden=hidden)
 
     @app.get("/release", response_class=HTMLResponse)
     def release(id: str = Query(max_length=300)):

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from bodycam import pages
 from bodycam.app import create_app
+from bodycam import evidence, stills
 from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
     Fetcher, parse_page, parse_rss, parse_youtube_page,
@@ -15,7 +16,7 @@ from bodycam.feeds import (
 from bodycam.models import FeedError, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city
-from bodycam.poller import poll_agency
+from bodycam.poller import check_new, check_stored, poll_agency
 from bodycam.registry import Agency, load
 from bodycam.store import Store
 
@@ -181,7 +182,7 @@ def test_youtube_without_a_key_reads_the_public_page(store):
     assert poll_agency(agency(), fetcher(answer, youtube_key=None), store) == 1
     # A playlist picked for its footage keeps everything in it.
     assert poll_agency(agency(id="y", source="UUx PLx"), fetcher(answer, youtube_key=None), store) == 1
-    assert {v["agency_id"] for v in store.search()} == {"x", "y"}
+    assert {v["agency_id"] for v in store.search(unproven=True)} == {"x", "y"}
 
 
 def test_later_playlists_are_read_once_a_day():
@@ -469,11 +470,11 @@ def test_every_list_reader_has_a_sample():
 @pytest.mark.parametrize("name", LISTS)
 def test_list_readers(name):
     page, title, place, incident = LISTS[name]
-    pages = lambda url: page if url == "https://list/" else "a body-worn camera video https://www.youtube.com/embed/x"
+    pages = lambda url: page if url == "https://list/" else 'a body-worn camera video <iframe src="https://www.youtube.com/embed/eeeeeeeeeee">'
     (upload,) = READERS[name]("https://list/", pages, set())
     assert (upload.title, upload.place, upload.incident) == (title, place, incident)
-    assert upload.bodycam and not upload.dated and upload.url.startswith("https://")
-    assert upload.youtube_id in (None, "v" * 11)
+    assert upload.bodycam is not False and not upload.dated and upload.url.startswith("https://")
+    assert upload.youtube_id in (None, "v" * 11, "e" * 11)
     assert list(READERS[name]("https://list/", pages, set()))  # a second read still finds the list
     assert not [u for u in READERS[name]("https://list/", pages, {upload.id})]
 
@@ -550,9 +551,163 @@ def test_single_releases_belong_to_a_source_and_load():
         assert all(u.title and u.url.startswith("https://") and u.published for u in uploads)
 
 
-@pytest.mark.parametrize("title", ["APD Body-Worn Cameras", "How TPD's Body Worn Cameras Work", "Body Worn Cameras Community Meeting", "How to Use the Officer Involved Shooting Dashboard"])
+@pytest.mark.parametrize("title", ["APD Body-Worn Cameras", "How TPD's Body Worn Cameras Work", "Body Worn Cameras Community Meeting", "How to Use the Officer Involved Shooting Dashboard", "Body Worn and In Car Cameras",
+                                   "Body Worn Cameras Can Now Auto-Translate 57 Languages", "BWC Introduction"])
 def test_talk_about_cameras_is_not_footage(title):
     assert not classify(title).keep
+
+
+def test_detail_pages_give_the_video_and_say_what_it_is():
+    def read(name, detail):
+        page = LISTS[name][0]
+        (upload,) = READERS[name]("https://list/", lambda u: page if u == "https://list/" else detail, set())
+        return upload.bodycam, upload.youtube_id
+
+    video = '<iframe src="https://www.youtube.com/embed/eeeeeeeeeee"></iframe>'
+    assert read("minneapolis", "<p>Body-worn camera video - Officer A</p>" + video) == (True, "e" * 11)
+    assert read("tempe", video) == (None, "e" * 11)
+    assert read("sacramento", "<p>In-car camera</p>") == (None, None)
+    assert read("sacramento", "<p>Radio traffic</p>") == (False, None)
+
+
+@pytest.mark.parametrize("text,yes", [
+    ("Body-worn camera footage of the arrest", True),
+    ("BWC Footage - P.O. Smith", True),
+    ("No body camera footage exists. The report is attached.", False),
+    ("Officer-involved shooting briefing", False),
+    ("Dash camera video", False),
+    ("BWC Release Letter.pdf", False),
+    ("Links to the body worn footage can be found here", False),
+    ("All body worn camera video will be released after the investigation.", False),
+    ("Detectives have reviewed body camera footage.", False),
+    ("The body-worn camera footage has been released to the family.", False),
+    ("The agency has released to its website: body-worn cameras (BWC), 911 calls.", True),
+    ("Body Worn Camera Footage - Deputy Smith - Incident No. 26-31729", True),
+    ("There was no body camera footage.", False),
+    ("Search near the high school, body and dash camera", True),
+    ("Agency releases Body-Worn & Vehicle Dashboard Camera from the incident", True),
+    ("Body Worn and In Car Cameras", True),
+    ("All 3 body cameras from the arrest (without narration)", True),
+    ("\u201cI Can\u2019t Even Do This Sober\u201d - traffic stop #bodycam", True),
+    ("\"It's a Turkey, Not a Tiger!\" | BTS Body Cam", True),
+    ("Dashcam of first responding officer", False),
+    ("Subscribe to our channel for more police bodycam footage.", False),
+    ("NOTE: Body Worn Cameras (BWCs) are worn in the middle of the officer's chest.", False),
+])
+def test_written_proof(text, yes):
+    assert evidence.says_so(text) is yes
+
+
+def test_a_press_conference_is_not_footage():
+    assert evidence.in_words("Press Conference: Body-Worn Camera Footage Release", "") is None
+    assert evidence.in_words("Press Conference: Shooting", "The video includes body-worn camera footage.") == "description"
+
+
+@pytest.mark.parametrize("lines,proof", [
+    (["2023-05-07 02:12:54 -0400", "AXON BODY 3 X6B33581N"], "overlay"),
+    (["2822-12-1882:12:55-0680", "AXONB0DY3X68A8B38V"], "overlay"),  # as the reader sees it
+    (["AXON FLEET 3 X81234567"], None),  # in-car
+    (["AXON BODY 3 X6B33581N", "AXON FLEET 3 X81234567"], "overlay"),
+    (["Body-Worn Camera: Officer Jones"], "caption"),
+    (["MOTOROLA SOLUTIONS", "12/04/202509:01:34BWC2-062521"], "overlay"),
+    (["MOTOROLA SOLUTIONS", "06/09/202508:55:24M500-028376"], None),  # in-car
+    (["2020/06/27 18:04:53 GMT-6", "LE5-010018"], "overlay"),
+    (["04-04-2025 22:37:05", "O.UTILITY"], "overlay"),
+    (["PUBLIC UTILITY COMMISSION", "04-04-2025"], None),
+    (["The police use body-worn cameras that are designed to self-activate"], None),
+    (["State law prohibits the release of body-worn camera video taken inside a home"], None),
+    (["Press conference", "Chief of Police"], None),
+    ([], None),
+])
+def test_proof_in_a_still(lines, proof):
+    assert evidence.in_picture([lines]) == proof
+
+
+def video_row(upload_id, title, youtube=None, published=NOW):
+    return dict(id=upload_id, agency_id="x", title=title, description="", url="https://e.com", youtube_id=youtube,
+                published=published.strftime("%Y-%m-%dT%H:%M:%SZ"), dated=1, incident_date=None, place=None, city="Austin", state="TX",
+                lat=30.0, lon=-97.0, located=0, topics="", first_seen=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
+def test_only_proven_releases_are_listed_until_asked(client, store):
+    store.add(video_row("yt:" + "p" * 11, "Officer-involved shooting briefing", "p" * 11))
+    assert len(titles(client)) == 3 and len(titles(client, unproven=1)) == 4
+    home = client.get("/").text
+    assert "3 releases" in home and "Show 1 unconfirmed" in home and "unproven=1" in home
+    home = client.get("/", params={"unproven": 1}).text
+    assert "4 releases" in home and "Hide unconfirmed" in home
+    assert home.count("Not confirmed") == 1 and 'type="hidden" name="unproven"' in home
+    assert client.get("/feed.xml").text.count("<item>") == 3
+    assert sum(p["releases"] for p in client.get("/api/places").json()["places"]) == 3
+    # Its own page always works, and says so.
+    assert "Not confirmed" in client.get("/release", params={"id": "yt:" + "p" * 11}).text
+    assert evidence.PROOFS["title"] in client.get("/release", params={"id": "yt:" + "a" * 11}).text
+
+
+def test_new_videos_are_looked_into_and_looked_at_again_later(store):
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
+    store.add(video_row("yt:" + "q" * 11, "Foot chase", "q" * 11))
+    store.add(video_row("link:z", "Shooting, Main St"))
+    asked = []
+
+    def read(ids):
+        asked.append(set(ids))
+        return {"p" * 11: "overlay", "q" * 11: None}
+    assert check_new(store, read) == 1
+    assert asked == [{"p" * 11, "q" * 11}]
+    assert [v["proof"] for v in store.search()] == ["overlay"]
+    assert check_new(store, read) == 0 and len(asked) == 1  # nothing left to do today
+    assert [r["youtube_id"] for r in store.unchecked(NOW + timedelta(days=2))] == ["q" * 11]
+    assert store.unchecked(NOW + timedelta(days=9)) == []
+
+
+def test_an_old_video_is_looked_into_once(store):
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11, published=NOW - timedelta(days=30)))
+    assert store.unchecked(NOW)
+    check_new(store, lambda ids: dict.fromkeys(ids))
+    assert store.unchecked(NOW + timedelta(days=2)) == []
+
+
+def test_two_releases_of_one_video_are_both_proven(store):
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
+    store.add(video_row("link:p", "Critical incident", "p" * 11))
+    check_new(store, lambda ids: dict.fromkeys(ids, "overlay"))
+    assert [v["proof"] for v in store.search()] == ["overlay", "overlay"]
+
+
+def test_a_failed_reader_is_tried_again(store):
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
+    assert check_new(store, lambda ids: {}) == 0
+    assert store.unchecked(NOW)
+
+
+def test_a_broken_reader_process_harms_nothing(monkeypatch):
+    monkeypatch.setattr(stills.sys, "executable", "/bin/false")
+    assert stills.read(["p" * 11]) == {}
+
+
+def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
+    checked = tmp_path / "checked.json"
+    checked.write_text(json.dumps({"proofs": {"yt:" + "p" * 11: "viewed", "link:z": ""}, "videos": {"link:z": "z" * 11}}))
+    monkeypatch.setattr("bodycam.poller.CHECKED", checked)
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
+    store.add(video_row("yt:" + "q" * 11, "Deputies Now Equipped with Body Worn Cameras", "q" * 11))
+    store.add(video_row("yt:" + "r" * 11, "Body camera: foot chase", "r" * 11))
+    store.add(video_row("link:z", "Critical incident"))
+    check_stored(store)
+    assert {v["title"]: v["proof"] for v in store.search(unproven=True)} == {
+        "Traffic stop": "viewed", "Body camera: foot chase": "title", "Critical incident": ""}
+    assert store.get("link:z")["youtube_id"] == "z" * 11
+    assert store.unchecked(NOW) == []  # what was already looked at is not looked at again
+    assert "yt:" + "q" * 11 in store.known("x")
+
+
+@pytest.mark.parametrize("title", [
+    "Officer-involved shooting captured on body worn cameras", "Body camera: fight at a town meeting",
+    "Body camera footage: man now using a stolen car", "Bodycam: suspect begins using officer's radio",
+])
+def test_footage_is_not_mistaken_for_talk(title):
+    assert classify(title).keep
 
 
 def test_a_changed_layout_is_reported(store):

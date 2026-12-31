@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from cals.courts import STATE_NAMES
 
 from .classify import TOPICS
+from .evidence import PROOFS
 
 PERIODS = {"7": "Past week", "30": "Past month", "90": "Past 3 months", "365": "Past year", "0": "All time"}
 
@@ -69,11 +70,11 @@ def _options(choices: dict[str, str], chosen: str) -> str:
     )
 
 
-def index(query: dict, videos: list[dict], total: int, page: int, size: int, error: str = "", channels=()) -> str:
+def index(query: dict, videos: list[dict], total: int, page: int, size: int, error: str = "", channels=(), hidden: int = 0) -> str:
     kept = {k: v for k, v in query.items() if v}
     rows = "\n".join(
         f"<tr><td>{_date(v)}</td>"
-        f"<td class=\"main\">{_link('/release?' + urlencode({'id': v['id']}), v['title'])}</td>"
+        f"<td class=\"main\">{_link('/release?' + urlencode({'id': v['id']}), v['title'])}{'' if v['proof'] else ' <span class="quiet">Not confirmed</span>'}</td>"
         f"<td>{escape(_where(v))}</td><td>{_views(v['views'])}</td></tr>"
         for v in videos
     )
@@ -102,6 +103,11 @@ def index(query: dict, videos: list[dict], total: int, page: int, size: int, err
     count = f"<span>{escape(error or count)}</span>"
     if query["location"] or query["q"] or query["topic"]:
         count += ' <a href="/">Clear search</a>'
+    if query["unproven"]:
+        kept.pop("unproven")
+        count += f' <a href="/?{escape(urlencode(kept))}">Hide unconfirmed</a>'
+    elif hidden:
+        count += f' <a href="/?{escape(urlencode({**kept, "unproven": 1}))}">Show {hidden:,} unconfirmed</a>'
     return _page(
         "Bodycam Map",
         f"""{_header('<h1><a href="/">Bodycam Map</a></h1>', '/feed.xml?' + urlencode(kept))}
@@ -111,7 +117,7 @@ def index(query: dict, videos: list[dict], total: int, page: int, size: int, err
 <label>Keyword <input type="search" name="q" value="{escape(query['q'])}"></label>
 <label>Type <select name="topic">{_options({'': 'Any', **TOPICS}, query['topic'])}</select></label>
 <label>Date <select name="days">{_options(PERIODS, query['days'])}</select></label>
-<button>Search</button>
+{'<input type="hidden" name="unproven" value="1">' if query['unproven'] else ''}<button>Search</button>
 </form>
 <div id="map"></div>
 <p class="quiet">Numbers are releases. Small dots are agencies with their own video channel.</p>
@@ -134,6 +140,7 @@ def release(v: dict) -> str:
     elif v["published"][:10] != v["incident_date"]:
         facts.append(("Released", "About " + _date(v)))
     facts.append(("Published by", v["agency"]))
+    facts.append(("Body camera", PROOFS.get(v["proof"], "Not confirmed")))
     player = ""
     if v["youtube_id"]:
         player = (

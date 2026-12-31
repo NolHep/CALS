@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from .evidence import about_cameras
+
 _FOOTAGE = re.compile(
     r"\bbody[\s-]*(?:worn)?[\s-]*cam(?:era)?s?\b|\bbodycams?\b|\bBWC\b"
     r"|\bdash[\s-]*cam(?:era)?s?\b|\bin[\s-]car (?:camera|video)\b",
@@ -27,9 +29,8 @@ _OIS = re.compile(r"\bOIS\b")
 # About cameras or the agency rather than an incident.
 _NOT_INCIDENT = re.compile(
     r"\brecruit|\bnow hiring\b|\bjoin (?:our|the) team\b|\bpodcast\b"
-    r"|\bbody[\s-]*(?:worn)?[\s-]*cam(?:era)?s? (?:program|policy|policies|rollout|demo)"
     r"|\b(?:commission|community|council|committee) meeting\b|\bforums?\b|\btown hall\b|\btraining\b|\bacademy\b"
-    r"|\bshooting dashboard\b|\bhow .*\bcameras? work|\bbody[\s-]*worn cameras$",
+    r"|\bshooting dashboard\b",
     re.I,
 )
 
@@ -84,6 +85,8 @@ def classify(title: str, description: str = "", *, curated: bool = False) -> Ver
 
     if _NOT_VIDEO.search(title) and not (_FOOTAGE.search(title) or _HAS_VIDEO.search(title)):
         return Verdict(False, "title names a recording or statement other than camera footage")
+    if about_cameras(title):
+        return Verdict(False, "title is about cameras, not from one")
     if curated:
         return Verdict(True, "published on an incident release page", topics)
     if _NOT_INCIDENT.search(title):

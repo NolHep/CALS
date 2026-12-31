@@ -16,12 +16,18 @@ from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
 from .classify import incident_date
+from .evidence import BODY, says_so
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 
 Get = Callable[[str], str]
 
 
 _POLICE_CAMERA = re.compile(r"\bbody[\s-]*(?:worn|cam)|\bBWC|\bdash|\bin-car", re.I)
+
+
+def _worn(text: str, stated: Callable[[str], bool] = says_so) -> bool | None:
+    """True for body camera footage, None for in-car only, False for neither."""
+    return True if stated(text) else None if _POLICE_CAMERA.search(text) else False
 
 
 def text_of(fragment: str) -> str:
@@ -93,7 +99,7 @@ def new_york(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
             url=urljoin(url, footage),
             published=released,
             incident=incident_date(died.group(1), "", released) if died else None,
-            bodycam=bool(_POLICE_CAMERA.search(text)),
+            bodycam=_worn(text),
         )
 
     rows = [r for r in re.findall(r"<tr\b.*?</tr>", get(url), re.S) if "/osi/footage/" in r]
@@ -125,7 +131,7 @@ def new_york(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
             dated=released is not None,
             incident=incident,
             # Prison and transit cases are often fixed security cameras only.
-            bodycam=not text or bool(_POLICE_CAMERA.search(text)),
+            bodycam=_worn(text) if text else None,
         )
 
 
@@ -147,6 +153,7 @@ def dc_police(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
     for page_url in dict.fromkeys(pages):
         page = get(page_url)
         body = page[page.find("field-name-body"):].split("<footer")[0]
+        stated = says_so(text_of(body)) or None
         # A briefing starts at a heading and runs to the next one.
         for section in re.split(r"(?=<h[34]\b)", body)[1:]:
             heading, _, rest = re.sub(r"</h[34]>", "</h>", section, count=1).partition("</h>")
@@ -175,6 +182,7 @@ def dc_police(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
                 dated=False,
                 incident=incident,
                 place=place,
+                bodycam=stated,
             )
     yield _marker("dc-archive")
 
@@ -194,13 +202,15 @@ def _copa_title(title: str) -> str:
     return title
 
 
-def _copa_case(page: str) -> tuple[str, bool]:
-    """(its text, whether it holds police camera video) for a case page."""
+def _copa_case(page: str) -> tuple[str, bool | None]:
+    """(its text, whether it holds body camera video) for a case page."""
     text = text_of(re.sub(r"<script.*?</script>", " ", page[page.find("<h1"):], flags=re.S))
     text = text.split("Toggle Search")[0]
     # "Body-Worn Camera Violation" is a type of complaint, not a clip.
     clips = re.sub(r"Body[- ]Worn Camera Violation", "", text, flags=re.I)
-    return text, bool(_POLICE_CAMERA.search(clips) or re.search(r"\bICC \d", clips))
+    if re.search(r"\bICC \d", clips) and not BODY.search(clips):
+        return text, None  # in-car camera only
+    return text, _worn(clips, BODY.search)
 
 
 def chicago_copa(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
@@ -229,7 +239,7 @@ def chicago_copa(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
             if when and case and _copa_id(case.group(1)) not in seen:
                 case_url = f"https://www.chicagocopa.org/case/{case.group(1)}/"
                 # Many posts say only "video". The case page labels each clip.
-                bodycam = bool(_POLICE_CAMERA.search(text)) or _copa_case(get(case_url))[1]
+                bodycam = says_so(text) or _copa_case(get(case_url))[1]
                 seen.add(_copa_id(case.group(1)))
                 title = text_of(page.split("</h1>")[0])
                 published = as_utc(datetime.fromisoformat(when.group(1)))
@@ -476,7 +486,23 @@ _LISTS: dict[str, tuple[str, Callable[[str], Item | None]]] = {
 
 
 # Some lists link to a page per incident, and not every page has footage.
-_MUST_HAVE = {"minneapolis": re.compile(r"youtube\.com/embed/|youtu\.be/"), "sacramento": _POLICE_CAMERA}
+def _embedded(page: str) -> str | None:
+    urls = [html.unescape(u) for u in re.findall(r"""(?:src|href)=["']([^"']+)""", page)]
+    return next((v for v in map(youtube_id, urls) if v), None)
+
+
+# Lists whose items link to a page of their own. Each rule reads that page and
+# gives (what Upload.bodycam should say, its YouTube video).
+_DETAILS: dict[str, Callable[[str], tuple[bool | None, str | None]]] = {
+    # Some pages hold documents only.
+    "minneapolis": lambda page: (_worn(text_of(page), BODY.search), v) if (v := _embedded(page)) else (False, None),
+    "sacramento": lambda page: (_worn(text_of(page), BODY.search), None),
+    "tempe": lambda page: (None, _embedded(page)),
+    "glendale": lambda page: (None, _embedded(page)),
+}
+
+# The whole page is body camera footage, and says so once.
+_ALL_WORN = {"orlando", "boulder"}
 
 
 def _when(text: str) -> date | None:
@@ -490,7 +516,7 @@ def _when(text: str) -> date | None:
 
 def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
     split, rule = _LISTS[name]
-    must_have = _MUST_HAVE.get(name)
+    details = _DETAILS.get(name)
 
     def read(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
         found, seen = False, set(known)
@@ -509,10 +535,11 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
                 if key in seen:
                     continue
                 seen.add(key)
-                bodycam = True
-                if must_have:
+                bodycam = name in _ALL_WORN or says_so(text_of(part)) or None
+                embedded = video
+                if details and not video:
                     try:
-                        bodycam = bool(must_have.search(get(link)))
+                        bodycam, embedded = details(get(link))
                     except FeedError:
                         continue  # tried again at the next check
                 yield Upload(
@@ -521,7 +548,7 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
                     description="",
                     url=page_url if video else link,
                     published=_midnight(incident),
-                    youtube_id=video,
+                    youtube_id=embedded,
                     dated=False,  # These lists give the incident's date, not the release's.
                     incident=incident,
                     place=place,
@@ -562,6 +589,7 @@ def customs(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
             published=_midnight(incident),
             dated=False,
             incident=incident,
+            bodycam=True,  # The page is titled "Body-Worn Camera Video Releases".
         )
     if not rows:
         raise FeedError("cbp.gov: no videos found; the page layout may have changed")
@@ -619,6 +647,7 @@ def single_releases(agency_id: str) -> Iterator[Upload]:
             incident=incident,
             place=row.get("place"),
             curated=True,
+            bodycam=row.get("bodycam", True),  # null where the page does not say
         )
 
 

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from pathlib import Path
 
+from . import stills
 from .classify import classify, incident_date, incident_place
+from .evidence import in_words
 from .feeds import Fetcher
 from .models import FeedError, Upload
 from .places import locate
@@ -16,15 +20,19 @@ from .store import Store, stamp
 
 log = logging.getLogger(__name__)
 
+# What reading and looking at every release found before this check was added.
+# An empty proof means it was looked at and nothing was found.
+CHECKED = Path(__file__).with_name("checked.json")
+
 
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     verdict = classify(u.title, u.description, curated=agency.curated or u.curated)
-    if not (verdict.keep and u.bodycam):
+    if not verdict.keep or u.bodycam is False:
         store.skip(agency.id, u.id)
         return False
     happened = u.incident or incident_date(u.title, u.description, u.published)
     spot = locate(agency, u.title, f"in {u.place}\n{u.description}" if u.place else u.description)
-    return store.add(
+    new = store.add(
         {
             "id": u.id,
             "agency_id": agency.id,
@@ -44,6 +52,10 @@ def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
             "first_seen": stamp(now),
         }
     )
+    proof = in_words(u.title, u.description) or ("page" if u.bodycam else None)
+    if proof:
+        store.record_checks({u.id: proof}, now)
+    return new
 
 
 def poll_agency(agency: Agency, fetcher: Fetcher, store: Store) -> int:
@@ -69,6 +81,43 @@ def poll_all(agencies: list[Agency], fetcher: Fetcher, store: Store) -> int:
         return sum(pool.map(lambda a: poll_agency(a, fetcher, store), agencies))
 
 
+def check_stored(store: Store) -> None:
+    """Apply today's rules, and the checks already made, to what earlier versions stored."""
+    now = datetime.now(timezone.utc)
+    checked = json.loads(CHECKED.read_text())
+    store.set_videos(checked["videos"])
+    proofs = checked["proofs"]
+    for row in store.titles():
+        # Whether its source is curated is not stored, so only the rules that
+        # hold for every source are applied.
+        if not classify(row["title"], row["description"], curated=True).keep:
+            store.drop(row["agency_id"], row["id"])
+        elif proof := in_words(row["title"], row["description"]):
+            proofs[row["id"]] = proof
+    store.record_checks(proofs, now)
+
+
+def check_new(store: Store, read=stills.read) -> int:
+    """Look inside the videos nothing in writing vouches for. Returns how many were proven."""
+    waiting = store.unchecked(datetime.now(timezone.utc))
+    # Only YouTube offers stills. The rest has no more to look at.
+    proofs = {row["id"]: "" for row in waiting if not row["youtube_id"]}
+    videos: dict[str, list[str]] = {}  # two sources can link the same video
+    for row in waiting:
+        if row["youtube_id"]:
+            videos.setdefault(row["youtube_id"], []).append(row["id"])
+    store.record_checks(proofs, datetime.now(timezone.utc))
+    proven, ids = 0, list(videos)
+    for start in range(0, len(ids), 25):
+        found = read(ids[start : start + 25])
+        if not found:
+            break  # Not one could be read, so something is wrong. Try at the next poll.
+        proofs = {release: proof or "" for i, proof in found.items() for release in videos[i]}
+        store.record_checks(proofs, datetime.now(timezone.utc))
+        proven += sum(map(bool, found.values()))
+    return proven
+
+
 class Poller(threading.Thread):
     def __init__(self, agencies, fetcher, store, minutes: int) -> None:
         super().__init__(name="bodycam-poller", daemon=True)
@@ -77,9 +126,15 @@ class Poller(threading.Thread):
         self._stopping = threading.Event()
 
     def run(self) -> None:
+        store = self._args[2]
+        try:
+            check_stored(store)
+        except Exception:
+            log.exception("stored releases could not be checked")
         while not self._stopping.is_set():
             try:
                 log.info("poll found %d new video(s)", poll_all(*self._args))
+                log.info("stills proved %d video(s)", check_new(store))
             except Exception:
                 log.exception("poll failed; trying again next time")
             self._stopping.wait(self._seconds)

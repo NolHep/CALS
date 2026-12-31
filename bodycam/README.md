@@ -45,6 +45,38 @@ a second apart, and reading stops for six hours if YouTube turns one down. Setti
 `YOUTUBE_API_KEY` uses YouTube's own Data API instead, which also gives exact
 dates and older videos.
 
+## What counts as body camera footage
+
+A release is listed only when something shows that it has body camera footage.
+Its page says which of these it was:
+
+- the title or description says so
+- the agency's own page says so
+- a still from the video has a worn camera's stamp, such as `AXON BODY 3`, a
+  Motorola `BWL7-` serial number or Utility's name and time
+- a still has a caption such as "Body-worn camera: Officer Smith"
+- the stills themselves show a body camera's view, such as the wearer's hands
+
+Stamps from in-car cameras (`AXON FLEET`, Motorola `M500-`) do not count, nor do
+stock sentences such as "Subscribe for more bodycam footage".
+
+Everything else is kept but hidden until someone follows the "Show unconfirmed"
+link, or adds `unproven=1` to an address. The map, `/feed.xml` and the API follow
+the same rule. Unconfirmed does not mean there is no such footage: it is mostly
+briefings where the stills show an officer talking, and videos on Vimeo, Google
+Drive and Facebook, which are not looked into.
+
+YouTube keeps three stills from inside each video. After every check, new videos
+that nothing in writing vouches for have their stills read by
+[RapidOCR](https://github.com/RapidAI/RapidOCR), in a separate process that needs
+about 400 MB while it runs. YouTube can take days to make stills, so a video
+without proof is looked at daily in its first week. The reader needs `libGL` and `glib`,
+which `railpack.json` adds on Railway. Without them the site still runs, and new
+videos stay unconfirmed.
+
+`checked.json` holds what was found for every release listed when this check was
+added.
+
 ## View counts
 
 Opening a release's page counts as one view, once a day per browser. The count is

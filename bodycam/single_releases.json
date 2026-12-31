@@ -49,7 +49,8 @@
       "title": "National Guard shooting of Tyrin Johnson, downtown Memphis",
       "incident": "2026-07-05",
       "released": "2026-11-02",
-      "url": "https://www.scdag.com/news-releases/shelby-county-das-office-releases-video-in-ois-shooting-death-of-tyrin-johnson"
+      "url": "https://www.scdag.com/news-releases/shelby-county-das-office-releases-video-in-ois-shooting-death-of-tyrin-johnson",
+      "bodycam": null
     }
   ],
   "providence-pd": [
@@ -215,7 +216,8 @@
       "incident": "2024-08-03",
       "released": "2024-08-23",
       "url": "https://www.watsonville.gov/m/newsflash/Archive/Item/2310?arcId=5110",
-      "video": "https://youtu.be/X99YeoLjFzA"
+      "video": "https://youtu.be/X99YeoLjFzA",
+      "bodycam": null
     }
   ],
   "yt-tallahasseepolicedepartment": [
@@ -223,25 +225,29 @@
       "title": "DUI arrest of Calvin Riley, initial stop",
       "url": "https://www.talgov.com/publicsafety/News/5607",
       "video": "https://youtu.be/K-gEPKb-CAU",
-      "released": "2024-04-09"
+      "released": "2024-04-09",
+      "incident": "2023-05-07"
     },
     {
       "title": "DUI arrest of Calvin Riley, supervisor",
       "url": "https://www.talgov.com/publicsafety/News/5607",
       "video": "https://youtu.be/wfRAUQq-mi8",
-      "released": "2024-04-09"
+      "released": "2024-04-09",
+      "incident": "2023-05-07"
     },
     {
       "title": "DUI arrest of Calvin Riley, transport",
       "url": "https://www.talgov.com/publicsafety/News/5607",
       "video": "https://youtu.be/4gMMkSs_9IU",
-      "released": "2024-04-09"
+      "released": "2024-04-09",
+      "incident": "2023-05-07"
     },
     {
       "title": "DUI arrest of Calvin Riley, second officer",
       "url": "https://www.talgov.com/publicsafety/News/5607",
       "video": "https://youtu.be/Y0iD5oVZn-A",
-      "released": "2024-04-09"
+      "released": "2024-04-09",
+      "incident": "2023-05-07"
     }
   ],
   "la-county-da": [
@@ -249,7 +255,8 @@
       "title": "Officer-involved shooting of Anthony Lowe in Huntington Park, case briefing",
       "incident": "2023-01-26",
       "url": "https://da.lacounty.gov/media/news/district-attorneys-office-declines-file-charges-2023-fatal-shooting-knife-wielding",
-      "video": "https://youtu.be/pY48bIT8jCs"
+      "video": "https://youtu.be/pY48bIT8jCs",
+      "bodycam": null
     }
   ],
   "huntsville-pd": [
@@ -306,7 +313,8 @@
       "incident": "2024-07-27",
       "released": "2024-09-18",
       "url": "https://dps.arkansas.gov/news/dash-camera-video-released-from-july-officer-involved-shooting-on-i-49-in-rogers/",
-      "video": "https://youtu.be/oX69Ld_G46U"
+      "video": "https://youtu.be/oX69Ld_G46U",
+      "bodycam": null
     }
   ]
 }
