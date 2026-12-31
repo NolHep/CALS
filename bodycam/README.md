@@ -21,7 +21,7 @@ that it checks for new releases every hour and keeps what it finds in
   words stand for each other, so "chase" finds a pursuit. When nothing has all of
   the words, it shows what has most of them and says so.
 - Finds well-known cases by the person's name, even where the agency's title is
-  only a case number or a date.
+  only a case number or a date, and lists them all by name.
 - Has a page for every state, town, county and agency with footage, and lists
   what is near a ZIP code or the visitor.
 - Tells a visitor's browser when an agency or a place they follow has something
@@ -138,14 +138,18 @@ Videos are put together only on something the agency said: a playlist for one
 incident, a case number, or the same date with nothing in the titles that tells
 the two apart. Two cameras of one agency that ran within half an hour of each
 other also count as one incident, and so do the videos of a well-known case that
-have one name and one day. The rules are in `incidents.py`.
+have one name and one day, and two copies of one video. The rules are in
+`incidents.py`.
 
 A page shows what is known and no more:
 
 - **The headline** is the title that says the most, without what the page shows
-  elsewhere: the date, the agency, the camera, the case number.
+  elsewhere: the date, the agency, the camera, the case number. Where the title is
+  only the name of a series, it is the first sentence of the agency's text.
 - **The name** of a well-known case comes from `names.json`, which gives an official
-  document for each. Nobody else is named unless the agency's title does it.
+  document for each, unless the agency says the name itself. Nobody else is named
+  unless the agency's title does it. A case counts as well known when it was in the
+  news across the country. That is a judgment made by hand.
 - **Happened** is the day the agency gives. A date in the title of a YouTube video
   can be the day of its release, so the clock of a worn camera counts more when
   the two are over two days apart. Where nothing is written, it is the day on the

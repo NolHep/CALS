@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
@@ -181,13 +181,12 @@ def create_app(
         if not filters["unproven"] and "note" not in more and status == 200:
             hidden = len(catalog().find(**{**filters, "unproven": True})) - len(found)
         part = found[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
-        it = Listing(
-            title, path, kept, part, len(found), page, PAGE_SIZE, hidden, {k: n for k, n in kinds.most_common()}, lead,
-            near=filters.get("near"), **more,
-        )
-        # Only the plain list of a place or an agency is worth a search engine's while.
-        plain = not (kept or page > 1 or near or "note" in more) and bool(found)
-        return HTMLResponse(pages.listing(it, Head(site=base(request), path=path, about=about, index=plain)), status)
+        kinds = dict(sorted(kinds.items(), key=lambda x: (x[0] != "known", -x[1])))
+        it = Listing(title, path, kept, part, len(found), page, PAGE_SIZE, hidden, kinds, lead, near=filters.get("near"), **more)
+        # Only the plain list of a place, an agency or the well-known cases is worth a search engine's while.
+        cases = path == "/" and kept == {"topic": "known"}
+        plain = (cases or not kept) and not (page > 1 or near or "note" in more) and bool(found)
+        return HTMLResponse(pages.listing(it, Head(site=base(request), path=path + "?topic=known" * cases, about=about, index=plain)), status)
 
     def missing() -> HTMLResponse:
         return HTMLResponse(pages.message("Not found", "There is nothing at this address."), 404)
@@ -220,6 +219,10 @@ def create_app(
             return listing(request, asked, page, title="Near you", path="/", lead="<h1>Closest to you</h1>")
         if asked["q"]:
             return search(request, asked, page)
+        if asked["topic"] == "known":
+            cases = now.find(**where(asked))
+            about = f"Police body camera footage of {len(cases)} well-known cases, listed by name."
+            return listing(request, asked, page, title="Well-known cases", path="/", lead=pages.cases_lead(cases), about=about)
         shown = [i for i in now.incidents if i.confirmed]
         lead = pages.home_lead(len(shown), sum(v["camera"] != "audio" for i in shown for v in i.videos), len({i.publisher.slug for i in shown}))
         return listing(request, asked, page, title="Bodycam Map", path="/", lead=lead, after=pages.states(Counter(i.state for i in shown)))
@@ -262,6 +265,9 @@ def create_app(
             return RedirectResponse(i.path_to(v), 301)
         now, more, shown = catalog(), [], {i.key}
 
+        def on(x: Incident) -> int:
+            return date.fromisoformat((x.happened or x.published)[:10]).toordinal()
+
         def add(title: str, href: str, some: list[Incident], size: int = 5) -> None:
             picked = [x for x in some if x.key not in shown][:size]
             shown.update(x.key for x in picked)
@@ -269,7 +275,9 @@ def create_app(
 
         if i.located:
             add(f"More from {i.city}", i.place_path, now.find(state=i.state, city=i.city))
-        for kind in i.topics[:1]:
+        if i.named:  # the ones closest in time
+            add("More well-known cases", "/?topic=known", sorted(now.find(topic="known", here=True), key=lambda x: abs(on(x) - on(i))))
+        for kind in i.topics[: not i.named]:
             add(f"More {TOPICS[kind].lower() if kind != 'dui' else 'DUI arrests'}", f"/?topic={kind}", now.find(topic=kind, here=True))
         return pages.watch(i, v, pages.watch_head(i, v, base(request)), more)
 
@@ -459,7 +467,7 @@ def create_app(
         shown = [i for i in catalog().incidents if i.confirmed]
         paths: dict[str, str] = {}
         for i in shown:
-            for path in ("/", f"/{i.state.lower()}", i.place_path, i.publisher.path, i.path):
+            for path in ("/", *(["/?topic=known"] if i.named else []), f"/{i.state.lower()}", i.place_path, i.publisher.path, i.path):
                 paths[path] = max(paths.get(path, ""), i.published[:10])
         root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for path, changed_on in [*paths.items(), ("/about", ""), ("/sources", "")]:

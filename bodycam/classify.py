@@ -64,7 +64,8 @@ _TOPICS: tuple[tuple[str, str, re.Pattern], ...] = tuple(
 )
 # What agencies call a shooting, a death or a serious injury without saying which.
 _CRITICAL = re.compile(r"\bcritical incident|\b(?:officer|deputy|trooper|agent|police)s?[\s-]*involved (?:critical )?incident", re.I)
-TOPICS = {key: label for key, label, _ in _TOPICS} | {"critical": "Critical incidents"}
+# "known" is not read out of the words: the names file says which cases those are.
+TOPICS = {key: label for key, label, _ in _TOPICS} | {"critical": "Critical incidents", "known": "Well-known cases"}
 
 
 def topics(title: str, description: str = "") -> tuple[str, ...]:

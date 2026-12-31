@@ -233,6 +233,39 @@ def test_a_known_case_is_found_by_its_name(store, tmp_path, monkeypatch):
     assert "Name from" not in client.get(f"/v/{SHOT}", follow_redirects=True).text
 
 
+def test_a_title_that_says_nothing_gives_way_to_the_text(store):
+    store.add(row("e" * 11, "On Patrol #police", "hpd", description="K-9 Milo captures an armed suspect behind a store."))
+    store.add(row("f" * 11, "On Patrol: Burglary", "hpd", days=9, description="K-9 Milo captures a burglar behind a store."))
+    store.record_checks({"yt:" + "e" * 11: "overlay", "yt:" + "f" * 11: "overlay"}, NOW)
+    shown = {i.key: (i.headline, i.story) for i in Catalog(AGENCIES, store).incidents}
+    assert shown["e" * 11] == ("K-9 Milo captures an armed suspect behind a store", "")
+    assert shown["f" * 11] == ("On Patrol: Burglary", "K-9 Milo captures a burglar behind a store.")
+
+
+def test_well_known_cases_have_a_list(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    names.write_text(json.dumps({f"yt:{CRASH}": {"name": "Jane O'Roe"}, f"yt:{CHASE}": {"name": "Interstate chase", "happened": "2025-05-06"}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    assert sorted(found(client, topic="known")) == sorted([CRASH, CHASE])
+    page = client.get("/?topic=known").text
+    assert "<h1>Well-known cases</h1>" in page and "<b>Well-known cases 2</b>" in page and "noindex" not in page
+    assert f'<link rel="canonical" href="{SITE}/?topic=known">' in page and f"<loc>{SITE}/?topic=known</loc>" in client.get("/sitemap.xml").text
+    assert re.search(rf'<dt>2025</dt><dd><a href="/v/{CHASE}/[^"]*">Interstate chase</a></dd>\n<dt>Undated</dt><dd><a href="/v/{CRASH}/[^"]*">Jane O&#x27;Roe</a></dd>', page)
+    assert "noindex" in client.get("/?topic=known&sort=long").text and "noindex" in client.get("/?topic=chase").text
+    assert re.search(r'<b>All</b> <a href="[^"]*topic=known">Well-known cases 2</a>', client.get("/").text)
+    # A page of one leads to the others. The agency's own word needs no document.
+    crash = client.get(f"/v/{CRASH}", follow_redirects=True).text
+    assert '<h2><a href="/?topic=known">More well-known cases</a></h2>' in crash and "Interstate chase" in crash and "Name from" not in crash
+    assert "Well-known" not in client.get(f"/v/{SHOT}", follow_redirects=True).text
+
+
+def test_without_well_known_cases_there_is_no_list(client):
+    assert "Well-known" not in client.get("/").text and "/?topic=known" not in client.get("/sitemap.xml").text
+    empty = client.get("/?topic=known").text
+    assert "<h1>Well-known cases</h1>" in empty and "All names" not in empty and "noindex" in empty
+
+
 def test_watch_pages(client):
     path = f"/v/{SHOT}/100-real-shooting-on-main-street-austin"
     assert client.get(f"/v/{SHOT}").headers["location"] == client.get(f"/release?id=yt:{SHOT}").headers["location"] == path

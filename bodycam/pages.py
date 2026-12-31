@@ -292,7 +292,7 @@ def listing(it: Listing, head: Head) -> str:
         f"""<main>
 {it.lead}{follow}
 <form action="/" role="search">
-<input type="search" name="q" value="{escape(it.box)}" placeholder="City, ZIP, agency or what happened" aria-label="Search" maxlength="200">
+<input type="search" name="q" value="{escape(it.box)}" placeholder="City, ZIP, agency, case or what happened" aria-label="Search" maxlength="200">
 <select name="days" aria-label="Released">{_options(PERIODS, asked.get('days', ''))}</select>
 {kept}<button>Search</button>
 <button type="button" id="near" hidden>Near me</button>
@@ -323,6 +323,16 @@ def home_lead(incidents: int, videos: int, agencies: int) -> str:
         f"<p>{videos:,} videos of {incidents:,} incidents, published by {agencies:,} US agencies themselves. Checked for new releases every hour. "
         '<a href="/random">Play one at random</a></p>'
     )
+
+
+def cases_lead(found: list[Incident]) -> str:
+    """Every well-known case by name, for those who would rather look through names than pictures."""
+    years: dict[str, dict[str, Incident]] = {}
+    for i in sorted(found, key=lambda i: _plain(i.named["name"])):
+        years.setdefault((i.happened or "")[:4], {}).setdefault(i.named["name"], i)
+    rows = "\n".join(f"<dt>{year or 'Undated'}</dt><dd>{', '.join(_link(i.path, name) for name, i in names.items())}</dd>" for year, names in sorted(years.items(), reverse=True))
+    index = f'\n<details class="places"><summary>All names, by year</summary>\n<dl>\n{rows}\n</dl>\n</details>' if found else ""
+    return f"<h1>Well-known cases</h1>\n<p>Footage of cases that were in the news across the country, under the name they are known by.</p>{index}"
 
 
 def states(counts: dict[str, int]) -> str:
@@ -468,7 +478,7 @@ def _facts(i: Incident, v: dict) -> str:
     if (out := released(v)) and out != released(i.release):
         facts.append(("Released", out))
     facts.append(("Published by", _link(i.publisher.path, i.publisher.name)))
-    if i.named:
+    if i.named and i.named.get("source"):
         facts.append(("Name from", _link(i.named["source"], i.named["by"])))
     if i.topics:
         facts.append(("Kind", ", ".join(_link(f"/?topic={k}", TOPICS[k]) for k in i.topics)))
@@ -598,7 +608,7 @@ def about(head: Head, numbers: dict) -> str:
 <h2>Places and dates</h2>
 <p>A pin stands for a town, never for an exact address. Where a county's agency does not name the town, the pin stands for the county.</p>
 <p>"Happened" is the day the agency gives. Without one, or when a title gives a different day than the body camera's own clock, it is the day on that clock, read from stills of the video. "Released" is a month or a year when that is all that is known.</p>
-<p>The person in a well-known case is named only where an official document does it. The incident's page links to that document.</p>
+<p>The person in a well-known case is named only where the agency or another official document does it. The incident's page links to that document.</p>
 
 <h2>People in the footage</h2>
 <p>Somebody shown being stopped or arrested may never have been charged, or may have been found not guilty. If you are in a video, use "Report a problem" under it.</p>

@@ -209,7 +209,7 @@ def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str]
     if day := DATE.match(text):
         text = text[day.end():].lstrip(_EDGE) or text
     text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", text))
-    text = _POLICE_OF.sub(r"\1", text)
+    text = re.sub(r"\b(i)nvoled\b", r"\1nvolved", _POLICE_OF.sub(r"\1", text), flags=re.I)
     text = re.sub(r"\b9-1-1\b", "911", re.sub(r"\b9-?1-?1(?=[A-Z][a-z])", "911 ", text))
     if len(re.findall(r"\w I(?= |$)", text)) > 1:  # "Rammed I Wrapped I Arrested I"
         text = re.sub(r"(?<=\w) I(?= |$)", " |", text)
@@ -252,7 +252,7 @@ def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str]
 
 # Which recording this is, when another part says what happened.
 _RECORDING = re.compile(
-    r"(?:and )?(?:20\d\d \d{4,6} )?(?:(?:dispatch|police|radio) )?(?:9-?1-?1|radio|dispatch)(?: (?:calls?|audio|tapes?|recordings?|traffic|video|dispatch|and|&))*(?: #?\d+)?"
+    r"(?:and )?(?:20\d\d \d{4,6} )?(?:(?:dispatch|police|radio|metrosafe) )?(?:9-?1-?1|radio|dispatch|calls for service)(?: (?:calls?|audio|tapes?|recordings?|traffic|transmissions?|video|dispatch|and|&))*(?: #?\d+)?"
     r"|(?:[a-z]+ ){0,2}(?:security|surveillance|store|restaurant|doorbell|cell ?phone)(?: (?:camera|cam|video|footage|system|patio|interior|exterior|door|front|rear|view))+(?: #?\d+)?", re.I
 )
 _INITIALS = r"(?-i:[A-Z]{1,4}(?:PD|SO|PS))"

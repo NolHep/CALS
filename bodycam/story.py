@@ -16,7 +16,8 @@ _LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+")
 _BORN = re.compile(
     r"\s*\((?:D\.?O\.?B\.?|date of birth)[\s:-]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\)"
     r"|[\s,;]*\b(?:D\.?O\.?B\.?|date of birth)[\s:-]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
-    r"|,\s*\d{1,2}/\d{1,2}/(?:19\d\d|200\d)\b,?",
+    r"|,\s*\d{1,2}/\d{1,2}/(?:19\d\d|200\d)\b,?"
+    r"|\s*\(\d{1,2}[/-]\d{1,2}[/-](?:19\d\d|200\d|[4-9]\d|0\d)\)",  # older than any body camera
     re.I,
 )
 # A full stop after one of these, or after an initial, does not end a sentence.
@@ -40,8 +41,19 @@ _NOT_STORY = re.compile(
     r"|\buse[\s-]of[\s-]force investigations?\b|\bcan be found\b|\binformation regarding\b|\bindependent investigation\b|\bfuller picture\b|\bwould have been arrested\b",
     re.I,
 )
+# "TAMPA, FL. (October 10, 2024) -- During the storm, ..."
+_OPENING = re.compile(
+    r"^\W*(?:[A-Z][A-Z ,.'-]{2,40}(?::|\s[-\u2013\u2014]|\([\w ,]{4,25}\)\s*[-\u2013\u2014]{1,2})\s*)?"
+    r"(?:(?:Los Angeles|Synopsis|Summary|Background|Details|Description|Incident)\s*:\s*)?"
+)
 # Such a sentence needs the one before it.
 _MIDWAY = re.compile(r"(?:shortly |soon )?(?:thereafter|afterwards?|after that|then)\b|(?:the|an?|both|he|she|they)(?: [\w'\u2019-]+){0,3} then\b|this (?:page|post|incident involves)\b", re.I)
+
+# One line that is all an agency wrote is the story, unless it is about the video.
+_ABOUT_VIDEO = re.compile(
+    r"\b(?:BWC|body[\s-]*cams?|body[\s-]*worn|dash[\s-]*cams?|redacted|briefing|conference|updates?|videos?|footage|episode|edition|part \d|discuss\w*|address(?:es|ed)|provides?|shares?|announces?|awarded|commend\w*"
+    r"|copy of|involved (?:shooting|incident)|committed to|reminder|welcome|thank\w*|channel|learn|watch|click|here|enjoy)\b", re.I,
+)
 
 
 @lru_cache(maxsize=8000)
@@ -69,11 +81,13 @@ def summary(description: str, limit: int = 260) -> str:
     text = _joined(tidy(description))
     if m := _DEATH.search(text):
         return f"{m[1][0].upper()}{m[1][1:]} died {m[2]}."
-    for sentence in _ENDS.split(text):
-        sentence = re.sub(r"^\W*(?:[A-Z][A-Z ,.'-]{2,40}(?::|\s[-\u2013\u2014])\s*)?(?:(?:Los Angeles|Synopsis|Summary|Background|Details|Description|Incident)\s*:\s*)?", "", sentence).strip()
+    sentences = [_OPENING.sub("", sentence).strip() for sentence in _ENDS.split(text)]
+    for sentence in sentences:
         if len(sentence) < 45 or not _STORY.search(sentence) or _NOT_STORY.search(sentence) or _MIDWAY.match(sentence):
             continue
         if len(sentence) > limit:
             sentence = sentence[:limit].rsplit(" ", 1)[0].rstrip(" ,;") + "\u2026"
         return sentence
-    return ""
+    alone = sentences[0]
+    said = len(sentences) == 1 and 30 <= len(alone) <= limit and len(re.findall(r"(?<!\S)[a-z]{2,}\b", alone)) >= 4
+    return alone if said and not _ABOUT_VIDEO.search(alone) and not _NOT_STORY.search(alone) else ""

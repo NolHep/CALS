@@ -153,7 +153,7 @@ def group(videos: list[dict], house: dict[str, str] | None = None, known: dict[s
     videos of well-known cases: one name and one day are one incident, even if
     the police gave it two numbers."""
     house, sets, facts = house or {}, _Sets(), {}
-    named, filed, dated, posted = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
+    named, filed, dated, posted, told = (defaultdict(list) for _ in range(5))
     here = {v["id"] for v in videos}
     for v in videos:
         i, agency = v["id"], house.get(v["agency_id"], v["agency_id"])
@@ -170,13 +170,15 @@ def group(videos: list[dict], house: dict[str, str] | None = None, known: dict[s
             filed[agency, case].append(i)
         if m := _OF_MANY.search(v["title"]):
             filed[agency, m.group(1)].append(i)
-        if (case := (known or {}).get(i)) and case["happened"]:
+        if (case := (known or {}).get(i)) and case.get("happened"):
             filed[case["name"], case["happened"]].append(i)
         for on in (days := _days(v)):
             dated[agency, on].append(i)
         if not days and not _EPISODE.search(v["title"]):
             f["known"] = bool(v["dated"] or v.get("by_month"))
             posted[agency].append((v["published"], i, " ".join(sorted(f["said"])) or re.sub(r"\b(?:body|dash|car)[\s-]*cam(?:era)?\b", "", v["title"].lower())))
+        if len(text := " ".join((v.get("description") or "").split())) >= 30 and v.get("length"):
+            told[agency, text].append((v["length"], i))
 
     for ids in (*named.values(), *filed.values()):
         for i in ids[1:]:
@@ -201,6 +203,13 @@ def group(videos: list[dict], house: dict[str, str] | None = None, known: dict[s
         for i in silent:
             if first and not differ(first[0], i):
                 sets.join(first[0], i)
+
+    # The vertical copy of a video has the same text and runs as long. A text that
+    # many videos have is not about one of them.
+    for same in told.values():
+        for (a, x), (b, y) in zip(same := sorted(same) if len(same) <= 4 else [], same[1:]):
+            if b - a <= 2 and not differ(x, y):
+                sets.join(x, y)
 
     # Cameras of one agency running at the same moment filmed the same thing.
     running = defaultdict(list)
@@ -249,6 +258,7 @@ _SORTS = (
     (re.compile(r"\baudio[\s-]*described\b", re.I), "audio described"),
 )
 _VIEWS = (
+    (re.compile(r"#shorts?\b", re.I), "Vertical version"),
     (re.compile(r"\bresistance (?:review )?board\b", re.I), "Review board"),
     (re.compile(r"\bhelicopter\b|\bair \d\b|\bdrone\b|\bUAS\b", re.I), "From the air"),
     (re.compile(r"\bdash|\bin[\s-](?:car|squad)\b|\bVMC\b|\bfleet cam|\bsquad\b|\bAxon Fleet\b", re.I), "Car camera"),

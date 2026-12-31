@@ -71,6 +71,15 @@ def test_one_address_on_one_day_is_one_incident():
     ) == [["a", "b"], ["c"], ["d"]]
 
 
+def test_a_vertical_copy_belongs_to_its_video():
+    same = {"description": "Deputies rescue a man from a burning car.", "length": 98}
+    first, copy = video("a", "On Patrol", recorded="2026-12-01T10:00:00", **same), video("b", "On Patrol #shorts", **same | {"length": 99})
+    assert together(first, copy) == [["a", "b"]] and labels([first, copy], "On Patrol") == ["Main video", "Vertical version"]
+    assert together(first, video("b", "Night shift", **same | {"length": 150})) == [["a"], ["b"]]
+    # What a department writes under every video tells nothing apart.
+    assert len(together(*(video(n, f"{word} on patrol", **same) for n, word in zip("abcde", ("Smith", "Jones", "Brown", "Clark", "Davis"))))) == 5
+
+
 def test_the_same_words_within_weeks_are_one_incident_if_the_dates_are_known():
     late = {"posted": "2026-12-20T00:00:00Z"}
     assert together(video("a", "K-9 Rocky finds a burglar"), video("b", "K-9 Rocky finds a burglar", **late)) == [["a", "b"]]
@@ -338,6 +347,18 @@ def test_the_story_is_the_first_sentence_that_tells_one():
     assert len(summary(long)) <= 261 and summary(long).endswith("\u2026")
 
 
+@pytest.mark.parametrize("text,story", [
+    ("A convicted felon faces DUI after a collision.", "A convicted felon faces DUI after a collision."),
+    ("TAMPA, FL. (October 10, 2024) -- A tree crashed into a home on Wood Street.", "A tree crashed into a home on Wood Street."),
+    ("Serious Use of Force, 10/24/2023, 1200 block of North Capitol Street, NW", ""),
+    ("News conference about the June 6th death on Grover Avenue.", ""),
+    ("The department is committed to a community where people want to live.", ""),
+    ("K-9 Milo", ""),
+])
+def test_one_line_is_the_story_if_it_is_about_the_incident(text, story):
+    assert summary(text) == story
+
+
 def test_a_state_investigation_says_who_died():
     text = ("NEW YORK \u2013 Attorney General James today released body-worn camera footage that her office obtained as part of its ongoing investigation "
             "into the death of Pat Doe , who died on November 14, 2026 following an encounter with members of the New York City Police Department (NYPD) in Brooklyn.")
@@ -350,6 +371,7 @@ def test_a_state_investigation_says_who_died():
     ("The driver, Pat Doe (B/M, DOB: 10/24/2001), fled.", "The driver, Pat Doe (B/M), fled."),
     ("The suspect, Pat Doe, 08/17/1996, was wanted", "The suspect, Pat Doe was wanted"),
     ("On 08/17/2026, deputies stopped a car.", "On 08/17/2026, deputies stopped a car."),
+    ("Officers arrested Pat Doe (5/15/91) on Friday (12/2/22).", "Officers arrested Pat Doe on Friday (12/2/22)."),
 ])
 def test_birth_dates_are_not_repeated(text, left):
     assert tidy(text) == left

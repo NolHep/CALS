@@ -253,10 +253,13 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     title = " \n".join(f"{v['title']} \n{v['kind']}" for v in [*papers, *others])
     told = [*papers, *sorted(videos, key=lambda v: v is not lead)]
     written = [tidy(v["description"]) for v in told if v["description"]]
+    text, story = next(((text, s) for text in written if (s := summary(text))), ("", ""))
+    if headline in ("Body camera video", "On Patrol") and 0 < len(story) <= 120 and text.startswith(story):
+        headline, story = story.rstrip("."), ""  # the title says nothing, the text begins with what happened
     happened = (named or {}).get("happened") or day(told)
     agency = agencies[lead["agency_id"]]
     publisher = publishers[agency.id]
-    kinds = topics(title, "\n".join(written)[:600])
+    kinds = topics(title, "\n".join(written)[:600]) + (("known",) if named else ())
     places = {place_path(agency.state), *(place_path(agency.state, city) for city in (placed["city"] if placed["located"] else "", agency.city if agency.countywide else "") if city)}
     names = {STATE_NAMES.get(agency.state, ""), agency.state, placed["city"], agency.name, publisher.name, *_short(publisher.name), *(TOPICS[k] for k in kinds)}
     return Incident(
@@ -264,8 +267,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
         city=placed["city"], located=bool(placed["located"]), lat=placed["lat"], lon=placed["lon"],
         place=next((v["place"] for v in told if v["place"]), None), happened=happened,
         published=newest["published"], release=newest, topics=kinds, confirmed=any(v["proof"] for v in videos),
-        story=next((s for text in written if (s := summary(text))), ""),
-        length=sum(v["length"] or 0 for v in videos), watched=sum(v["watched"] or 0 for v in videos), places=frozenset(places), named=named,
+        story=story, length=sum(v["length"] or 0 for v in videos), watched=sum(v["watched"] or 0 for v in videos), places=frozenset(places), named=named,
         words=_plain(" ".join([title, headline, *written, *names, *kinds, *{v["label"] for v in parts}])),
     )
 
