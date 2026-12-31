@@ -2,13 +2,13 @@
 
 import json
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 
 from bodycam import card, clock, details
 from bodycam.classify import TOPICS, topics
-from bodycam.incidents import group, labels, name, names_one
+from bodycam.incidents import day, group, labels, name, names_one, with_name
 from bodycam.registry import Agency
 from bodycam.story import summary, tidy
 from bodycam.titles import headline
@@ -31,6 +31,21 @@ from bodycam.titles import headline
     ("Officer Brandon Huddleston", "Little Rock Police Department", "Little Rock", ""),
     ("Deputy Survives Shooting", "Volusia Sheriff's Office", "Deltona", "Deputy Survives Shooting"),
     ("Axon Body 3 Video 2022 09 15 1723 X60A0524C", "Greensboro Police Department", "Greensboro", ""),
+    # Who speaks, which officer it was and which recording it is are filing.
+    ("Deputy Chief Chris Jones Discusses In-Custody Death", "Las Vegas Metropolitan Police Department", "Las Vegas", "In-custody death"),
+    ("7.14.23 OIS on Pioneers Way Officer 2 Video", "Orlando Police Department", "Orlando", "Officer-involved shooting on Pioneers Way"),
+    ("USPP Ofcr-Involved Shooting_031823: MPD Ofcr1 Initial Arrival BWC Video Redacted (08:58:25-09:00:40)", "Metropolitan Police Department", "Washington", "USPP officer-involved shooting"),
+    ("Officer Involved Shooting 01.08.22 - Area Video Footage", "Jacksonville Sheriff's Office", "Jacksonville", "Officer-involved shooting"),
+    ("LMPD WALMART OIS", "Louisville Metro Police Department", "Louisville", "Walmart officer-involved shooting"),
+    ("Dallas PD | Death in Custody | July 13, 2025", "Dallas Police Department", "Dallas", "In-custody death"),
+    ("Rammed I Wrapped I Arrested I Well Done Wednesday I Vol: 122 I", "Wichita Police Department", "Wichita", "Rammed \u2013 Wrapped \u2013 Arrested \u2013 Well Done Wednesday, volume 122"),
+    ("5. Senior Police Officer Doug Williams", "City of Asheville", "Asheville", ""),
+    ("Riverside Police Department Ohio, Pursuit/Officer Involved Shooting", "Riverside Police Department", "Riverside", "Pursuit/officer-involved shooting"),
+    ("Body Worn Camera Video 3 From 7.3.23 OIS", "Orlando Police Department", "Orlando", "Officer-involved shooting"),
+    ("Foot chase 02 15 2011 (2).mp4", "Orlando Police Department", "Orlando", "Foot chase"),
+    ("FPD lapel camera 8-27-19", "Farmington Police Department", "Farmington", ""),
+    ("Injury during an arrest, N/A", "Los Angeles Police Department", "Los Angeles", "Injury during an arrest"),
+    ("Media on Officer-Involved Shooting, 7500 block of 29th Street", "Sacramento Police Department", "Sacramento", "Officer-involved shooting, 7500 block of 29th Street"),
 ])
 def test_headline(title, agency, city, says):
     assert headline(title, agency, city) == says
@@ -39,12 +54,12 @@ def test_headline(title, agency, city, says):
 def video(n, title, day=None, recorded=None, posted="2026-12-01T00:00:00Z", city="Houston", agency="hpd", **more):
     return {
         "id": f"yt:{n}", "agency_id": agency, "agency": "Houston Police Department", "title": title, "city": city, "located": 1,
-        "incident_date": day, "recorded": recorded, "published": posted, "playlist": None, **more,
+        "incident_date": day, "recorded": recorded, "published": posted, "dated": 1, "playlist": None, **more,
     }
 
 
-def together(*videos, house=None):
-    return sorted(sorted(v["id"][3:] for v in some) for some in group(list(videos), house))
+def together(*videos, house=None, known=None):
+    return sorted(sorted(v["id"][3:] for v in some) for some in group(list(videos), house, known))
 
 
 def test_one_address_on_one_day_is_one_incident():
@@ -54,6 +69,17 @@ def test_one_address_on_one_day_is_one_incident():
         video("c", "HPD Critical Incident - 2026-11-28 at 100 Main Street", "2026-11-28"),
         video("d", title.format("Smith").replace("28", "29"), "2026-11-29"),
     ) == [["a", "b"], ["c"], ["d"]]
+
+
+def test_the_same_words_within_weeks_are_one_incident_if_the_dates_are_known():
+    late = {"posted": "2026-12-20T00:00:00Z"}
+    assert together(video("a", "K-9 Rocky finds a burglar"), video("b", "K-9 Rocky finds a burglar", **late)) == [["a", "b"]]
+    assert together(video("a", "Bodycam video"), video("b", "Bodycam video", **late)) == [["a"], ["b"]]
+    # "3 years ago" is not a date.
+    assert together(video("a", "K-9 track", dated=0), video("b", "K-9 track", dated=0)) == [["a"], ["b"]]
+    assert together(video("a", "K-9 track", dated=0, by_month=1), video("b", "K-9 track", dated=0, by_month=1)) == [["a", "b"]]
+    same = "Officers rescue woman, dog from burning house on Elm"
+    assert together(video("a", same, dated=0), video("b", same, dated=0, **late)) == [["a", "b"]]
 
 
 def test_a_case_number_or_a_playlist_puts_videos_together():
@@ -78,6 +104,45 @@ def test_cameras_that_ran_at_the_same_moment_filmed_the_same_thing():
     assert together(cameras[0], elsewhere, house={"hpd": "one", "other": "one"}) == [["a", "d"]]
 
 
+def test_two_spellings_of_a_case_number_are_one_case():
+    assert together(video("a", "Harbor Area OIS (NRFO38-18)"), video("b", "Update NRF038-18")) == [["a", "b"]]
+    assert together(video("a", "P18-1854 Beckwith OIS"), video("b", "P18 01854 Rowden OIS"), video("c", "P18 1855 Sherf OIS")) == [["a", "b"], ["c"]]
+    # Las Vegas counts its shootings. The day of two of them can be the same, or misread.
+    nth = "LVMPD Investigates {} OIS for 2018"
+    assert together(video("a", nth.format("11th"), "2018-07-04"), video("b", nth.format("12th"), "2018-07-04")) == [["a"], ["b"]]
+
+
+def test_a_911_call_joins_the_days_only_incident():
+    chase = "Body-Worn Camera Video from August 14, 2022 Officer Involved Critical Incident Houston Police"
+    call = video("b", "9-1-1Call From August 14, 2022 Officer Involved Critical Incident", "2022-08-14")
+    assert together(video("a", chase, "2022-08-14"), call) == [["a", "b"]]
+    # With two incidents on that day nothing says which one it was about.
+    assert ["b"] in together(video("a", "OIS on Main Street", "2022-08-14"), video("c", "OIS on Elm Avenue", "2022-08-14"), call)
+    # What officers did is not the agency's name.
+    assert together(video("a", "Houston Police Officers rescue a dog", "2022-08-14"), video("b", "OIS on Main Street", "2022-08-14")) == [["a"], ["b"]]
+
+
+def test_a_release_of_very_many_videos_is_one_incident():
+    assert together(video("a", "Officer Smith BWC Video 7 of 104", "2022-08-21"), video("b", "Dispatch, Video 101 of 104")) == [["a", "b"]]
+    assert together(video("a", "Officer Smith BWC Video 1 of 2"), video("b", "Dispatch, Video 2 of 2")) == [["a"], ["b"]]
+
+
+def test_a_date_that_is_the_releases_does_not_keep_cameras_apart():
+    late = video("a", "Officer-involved shooting, Red Deer Circle, 12/17/25", "2025-12-17", recorded="2025-12-04T10:00:00")
+    assert together(late, video("b", "Officer-involved shooting, Red Deer Circle", "2025-12-04")) == [["a", "b"]]
+    assert day([late]) == "2025-12-04"
+    assert day([{**late, "firm": True}]) == "2025-12-17"  # an agency's page has a line for the date
+    assert day([{**late, "recorded": "2025-12-04"}]) == "2025-12-17"  # a clock without a time can be a shop's
+    assert day([{**late, "recorded": "2025-12-15T23:00:00"}]) == "2025-12-17"
+    assert day([video("a", "Traffic stop", recorded="2025-12-04")]) == "2025-12-04"
+    # Every camera has to disagree.
+    assert day([late, video("b", "Red Deer Circle", recorded="2025-12-17T01:00:00")]) == "2025-12-17"
+
+
+def test_two_cameras_of_an_officer_without_a_name():
+    assert together(video("a", "Bodycam of Second Responding Officer"), video("b", "Dashcam of Second Responding Officer")) == [["a", "b"]]
+
+
 def test_episodes_with_one_name_stay_apart():
     assert together(video("a", "Bodycam of the week"), video("b", "Bodycam of the week")) == [["a"], ["b"]]
 
@@ -88,6 +153,15 @@ def test_each_camera_gets_a_name():
             video("e", f"{title} (in Spanish)"), video("f", f"{title} - Video 2 of 4")]
     assert name(some) == "Critical incident at 8417 Eastover Street"
     assert labels(some, name(some)) == ["Main video", "Smith", "Involved officer 2", "Car camera", "Video, in Spanish", "Video 2 of 4"]
+
+
+def test_cameras_keep_the_agencys_numbers():
+    some = [video("a", "Jovontay Williams Incident BWC Release (2)"), video("b", "Jovontay Williams Incident BWC Release (14)"), video("c", "Jovontay Williams Critical Incident Briefing")]
+    assert labels(some, name(some)) == ["Video 2", "Video 14", "Briefing"]
+    some = [video("a", f"OIS at 4100 Westheimer - Sauceda {n}") for n in (1, 2)]
+    assert labels(some, name(some)) == ["Sauceda 1", "Sauceda 2"]
+    some = [video("a", "BWC 393 03112026 1"), video("b", "BWC 393 03112026 2"), video("c", "BWC 347 03112026")]
+    assert labels(some, name(some)) == ["Body camera 393 (1)", "Body camera 393 (2)", "Body camera 347"]
 
 
 @pytest.mark.parametrize("lines,said", [
@@ -129,13 +203,77 @@ def test_a_headline_never_comes_from_one_camera_or_a_translation():
             video("c", "Tiroteo que involucra a un oficial, Main Street, en espa\u00f1ol")]
     assert name(some) == "Officer-involved shooting, Main Street"
     assert name([video("a", "BWC Footage - P.O. Smith")]) == "Body camera video, Officer Smith"
-    assert name([video("a", "26-123456")]) == "Incident 26123456"
+    assert name([video("a", "26-123456")]) == "Incident 26-123456"
     assert name([video("a", "Critical Incident"), video("b", "OIS Briefing 5/1/2026")]) == "Officer-involved shooting"
+
+
+def test_the_las_vegas_records_unit():
+    """Its titles have an event number, a radio code and a count, and little else."""
+    fire = [video(n, f"LLV220600071990  Fire #{x}", playlist="LLV220600071990 -  402 - DTAC Fire") for n, x in (("a", 2), ("b", 72))]
+    assert names_one(fire[0]["playlist"]) and name(fire) == "DTAC Fire" and labels(fire, "DTAC Fire") == ["Video 2", "Video 72"]
+    numbers = [video("a", "LLV200500142688 PR305"), video("b", "200500142688 05-29-20")]
+    for dash in "-\u2013":
+        assert name([{**v, "playlist": f"LLV200500142688 {dash} 416B - Protest"} for v in numbers]) == "Protest"
+    assert name(numbers) == "Incident LLV200500142688"
+    assert name([video("a", "LLV230800048529 401B #10"), video("b", "LLV230800048529 401B #1")]) == "Incident LLV230800048529"
+    assert name([video("a", "NPR2020 0005003 Clipped Video 2 of 4")]) == "Body camera video"
+    rage = [video("a", "YOUTUBE Road Rage Shooting 1 1", recorded="2025-11-14"), video("b", "YOUTUBE Road Rage Shooting 4", recorded="2025-11-14T08:04:42")]
+    assert together(*rage) == [["a", "b"]]
+    smiths = [video("a", "Smith's shooting #5  YouTube"), video("b", "Smith's shooting #3"), video("c", "SMITH'S SHOOTING  #1")]
+    assert name(rage) == "Road Rage Shooting" and name(smiths) == "Smith's shooting" and labels(smiths, name(smiths)) == ["Video 5", "Video 3", "Video 1"]
+
+
+@pytest.mark.parametrize("known_as,headline,shown", [
+    ("Tyre Nichols", "Officer-involved death", "Tyre Nichols: Officer-involved death"),
+    ("Sonya Massey", "Fatal shooting of Sonya Massey", "Fatal shooting of Sonya Massey"),
+    ("UNLV shooting", "UNLV", "UNLV shooting"),
+    ("Henry Ruggs crash", "Incident LLV211100004646", "Henry Ruggs crash"),
+    ("Stephon Clark", "Body camera video", "Stephon Clark"),
+    ("Tyre Nichols", "Incident at Castlegate Lane", "Tyre Nichols: Incident at Castlegate Lane"),
+])
+def test_a_well_known_name_goes_with_the_headline(known_as, headline, shown):
+    assert with_name(known_as, headline) == shown
+
+
+def test_one_name_and_one_day_are_one_incident():
+    two = [video("a", "LLV210700121769 #7", recorded="2021-07-27T12:35:12"), video("b", "LLV210700121660 #1", recorded="2021-07-27T11:23:35")]
+    assert together(*two) == [["a"], ["b"]]
+    assert together(*two, known={v["id"]: {"name": "Death of Douglas Claiborne", "happened": "2021-07-27"} for v in two}) == [["a", "b"]]
+    # Without a day, a name can stand for several incidents.
+    assert together(*two, known={v["id"]: {"name": "Shane Tamura", "happened": ""} for v in two}) == [["a"], ["b"]]
+
+
+def test_a_headline_says_what_most_titles_share():
+    assert name([video("a", "Randleman Road Video #5"), video("b", "Randleman Road Video #7"), video("c", "Officer Involved Shooting Briefing, Randleman Road")]) == "Officer-involved shooting, Randleman Road"
+    assert name([video("a", "Water Rescue 1"), video("b", "Water Rescue 2")]) == "Water Rescue"
+    # Each camera has its officer's name.
+    assert name([video(n, f"P18 01854 {who} OIS") for n, who in (("a", "Beckwith"), ("b", "Rowden"), ("c", "Worley"), ("d", "Hineman"))]) == "Officer-involved shooting"
+    # The one title that says more is worth more, and the full spelling wins.
+    assert name([video("a", "Serious Use of Force, 6700 block of Piney Branch Rd - Officer 1"), video("b", "Serious Use of Force, 6700 block of Piney Branch Road")]) == "Serious use of force, 6700 block of Piney Branch Road"
+    assert name([video("a", "Updates on Officer-Involved Shootings"), video("b", "Officer Involved Shooting 5/1/2026")]) == "Officer-involved shooting"
+    # A playlist's name may say less than its videos do.
+    row = {"playlist": "August 12, 2026 - Critical Incident"}
+    assert name([video("a", "Body-worn Camera Officer Abbott - August 12, 2026", **row), video("b", "Aug 12 | Officer Involved Shooting at 824 Camino La Costa.")]) == "Officer-involved shooting at 824 Camino La Costa"
+    assert name([video("a", "02-01-16 Martha St. Body Worn Camera Video #1"), video("b", "02-01-16 Martha St. Body Worn Camera Video #2")]) == "Body camera video, Martha St"
+    # A single video keeps all that its title says.
+    assert name([video("a", "Fatal Atlantic City Police-Involved Shooting")]) == "Fatal Atlantic City police-involved shooting"
+    assert name([video("a", "Andrews")]) == "Body camera video, Andrews"
+    joseph = [video(n, f"Joseph BWC Release 20260717021000 {n}", playlist="Joseph BWC Release") for n in "12"]
+    assert name(joseph) == "Body camera video, Joseph"
+    # It says little, but more than nothing.
+    assert name([video("a", "Video footage of Jan. 1, 2023 arrest")]) == "Arrest"
+    assert name([video("a", "North Houston Death Investigation")]) == "North Houston Death Investigation"
+    # Two of the five cameras are one officer's.
+    officers = [video(n, f"{n}. {who}") for n, who in enumerate(["Christopher Hickman", "Christopher Hickman", "Doug Williams", "Verino Ruggiero", "Lisa Taube"], 1)]
+    assert name(officers) == "Body camera video"
 
 
 @pytest.mark.parametrize("lines,state,reads", [
     (["2022-09-15 T17:23:00Z", "AXON BODY 3 X60A0524C"], "TX", "2022-09-15T12:23:00"),  # universal time
     (["2023-05-07 02:12:54 -0400", "AXON BODY 3 X6B33581N"], "NC", "2023-05-07T02:12:54"),  # local time
+    (["2024-11-12 08:44:27 +0000", "AXON BODY 4 P D01A29549"], "NV", "2024-11-12T00:44:27"),  # a new camera that keeps universal time
+    (["2026-05-1218:32:22+", "AXON BODY4 PD01AC97"], "NV", "2026-05-12T11:32:22"),
+    (["2021-10-03T19:08:12", "AX0N B0DY2X81173984"], "FL", "2021-10-03T15:08:12"),  # the Z is out of the picture
     (["08/14/2026 11:07:02 PM"], "CA", "2026-08-14T23:07:02"),
     (["2822-12-18 82:12:55 -0600"], "WI", "2022-12-18T02:12:55"),  # as the reader sees it
     (["2022-13-40 02:12:55"], "WI", None),
@@ -153,6 +291,37 @@ def test_a_clock_that_makes_no_sense_is_not_believed():
     assert clock.recorded(stills("12-20"), "TX", posted) is None  # after it was posted
     assert clock.recorded(stills("11-02", "10-01"), "TX", posted) is None  # two clocks that disagree
     assert clock.recorded([[], ["Chief of Police"]], "TX", posted) is None
+    # One still shows that the clock keeps universal time, so the others do too.
+    cut, axon = [["2025-08-21 01:0"], ["2025-08-21 01:02:05 +0000"], ["2025-08-21 00:58:11"]], "AXON BODY 4 P D01A8144F"
+    assert clock.recorded([[*lines, axon] for lines in cut], "NV", posted).isoformat() == "2025-08-20T17:58:11"
+
+
+def test_a_clock_whose_time_is_a_blur_still_gives_the_day():
+    axon = "AXON BODY 3 X60A0524C"
+    assert clock.only_day(["2023-05-07 82:l2:S4 -0400", axon], "NC") == date(2023, 5, 7)
+    # An older camera keeps universal time: at two in the night there it is still the day before here.
+    assert clock.only_day(["2019-06-17T15:92:152", "AXON BODY 2 X81"], "MD") == date(2019, 6, 17)
+    assert clock.only_day(["2019-06-17T02:92:152", "AXON BODY 2 X81"], "MD") == date(2019, 6, 16)
+    assert clock.only_day(["2019-06-17"], "MD") is None  # not known to be a camera's
+
+
+def test_stills_vote_on_the_day_and_one_vote_is_checked():
+    posted, said = datetime(2026, 12, 1, tzinfo=timezone.utc), date(2026, 6, 20)
+    stills = lambda *days: [[f"2026-{day} 10:00:00"] for day in days]
+    read = lambda *days, said=said: clock.recorded(stills(*days), "TX", posted, said=said)
+    assert read("08-20").date() == said  # an 8 that was a 6
+    assert read("08-20", "08-20").date() == date(2026, 8, 20)  # twice the same is no mistake
+    assert read("08-14").date() == date(2026, 8, 14)  # two digits off is another day
+    assert read("06-22").date() == date(2026, 6, 22)  # near enough to be right
+    assert read("08-20", said=None).date() == date(2026, 8, 20)
+    assert read("06-20", "09-01").date() == said and read("06-20", "09-01", said=None) is None
+
+
+def test_a_day_on_a_title_card():
+    latest = date(2026, 12, 1)
+    assert card.day("CRITICALINCIDENT\nSEPT5,2026\nHARBORAREA", latest) == card.day("September 5th, 2026", latest) == date(2026, 9, 5)
+    assert card.day("SEPTEMBER 5, 2026 10:33:12", latest) is None  # a clock, not a card
+    assert card.day("December 9, 2026", latest) is card.day("9/5/2026", latest) is card.day(None, latest) is None
 
 
 def test_the_story_is_the_first_sentence_that_tells_one():

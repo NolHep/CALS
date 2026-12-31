@@ -2,7 +2,8 @@
 
 YouTube playlists are read from their public pages, which YouTube's robots.txt
 allows, unlike its RSS feeds. A page lists 100 videos and gives rough ages, not
-dates. With a key, YouTube's Data API is used instead: more videos, exact dates.
+dates. Older ones are in found.json. With a key, YouTube's Data API is used
+instead: more videos, exact dates.
 """
 
 from __future__ import annotations
@@ -133,18 +134,18 @@ def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
         if item.get("contentType") != "LOCKUP_CONTENT_TYPE_VIDEO" or not (title and age):
             continue
         vid, count, unit = item["contentId"], int(age.group(1)), _UNIT[age.group(2).lower()]
-        latest = now - timedelta(days=count * unit)
-        happened = incident_date(title, "", latest)
         # "1y ago" is anything from one year to two, so take the middle, but
         # never before the incident itself.
-        published = latest if unit <= 1 else latest - timedelta(days=unit / 2)
+        off = 0 if unit <= 1 else unit / 2
+        published = now - timedelta(days=count * unit + off)
+        happened = incident_date(title, "", published, round(off))
         # Videos of one age keep the order the list has them in.
         published -= timedelta(seconds=len(uploads))
         if happened:
             published = max(published, datetime(happened.year, happened.month, happened.day, tzinfo=timezone.utc))
         uploads.append(
             Upload(
-                f"yt:{vid}", title, "", watch_url(vid), published, vid, dated=unit <= 1, incident=happened,
+                f"yt:{vid}", title, "", watch_url(vid), published, vid, dated=unit <= 1, off=round(off), incident=happened,
                 length=_seconds(_find(item, "thumbnailBadgeViewModel")), watched=_views(texts), playlist=playlist,
             )
         )

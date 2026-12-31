@@ -55,7 +55,7 @@ _LATER = {
     "playlist": "TEXT",       # the agency's own playlist it is in
     "plays": "TEXT",          # on other sites: "yes", "age", "no" or "gone"
     "asked_at": "TEXT",       # when YouTube was last asked how it plays
-    "recorded": "TEXT",       # local time on the camera's clock
+    "recorded": "TEXT",       # local time on the camera's clock, or only the day
     "card": "TEXT",           # the text in the picture that stands for it
     "by_month": "INTEGER NOT NULL DEFAULT 0",  # "published" is right to the month, not the day
     "read_at": "TEXT",        # when its page on YouTube was read
@@ -64,6 +64,7 @@ _LATER = {
     "opened_at": "TEXT",      # when that page was read for its recordings
     "refused_at": "TEXT",     # when that page could not be read
     "more_on": "TEXT",        # its YouTube playlists that hold more than can be read: "PL123:358"
+    "unsure": "INTEGER NOT NULL DEFAULT 0",  # its title does not say what it is, so only proof gets it listed
 }
 
 _VIDEO = (
@@ -74,6 +75,11 @@ _VIDEO = (
 
 def stamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def off(row: dict) -> int:
+    """How many days the release date of a stored video may be wrong by."""
+    return 0 if row["dated"] else 32 if row["by_month"] else 183
 
 
 class Store:
@@ -94,21 +100,25 @@ class Store:
                 self._conn.execute("ALTER TABLE videos DROP COLUMN topics")
 
     def add(self, row: dict) -> bool:
-        """Insert or refresh a video; True when it had not been seen before."""
-        row = {"length": None, "watched": None, "playlist": None, "part_of": None, **row}
+        """Insert or refresh a video; True when it had not been listed before."""
+        row = {"length": None, "watched": None, "playlist": None, "part_of": None, "unsure": 0, **row}
         with self._lock, self._conn:
             known = self._conn.execute(
-                "SELECT 1 FROM videos WHERE id = ?", (row["id"],)
+                "SELECT agency_id, unsure FROM videos WHERE id = ?", (row["id"],)
             ).fetchone()
+            told = known is not None and known["unsure"] > row["unsure"]
+            if told and known["agency_id"] != row["agency_id"]:
+                # The source that says what it is lists it, not the one that was waiting to find out.
+                self._conn.execute("DELETE FROM videos WHERE id = ?", (row["id"],))
             # A page source re-estimates "published" on every poll, so the
             # first value is kept. Titles do get corrected after posting.
             self._conn.execute(
                 "INSERT INTO videos (id, agency_id, title, description, url, youtube_id,"
                 " published, dated, incident_date, place,"
-                " city, lat, lon, located, first_seen)"
+                " city, lat, lon, located, first_seen, unsure)"
                 " VALUES (:id, :agency_id, :title, :description, :url, :youtube_id,"
                 " :published, :dated, :incident_date, :place,"
-                " :city, :lat, :lon, :located, :first_seen)"
+                " :city, :lat, :lon, :located, :first_seen, :unsure)"
                 " ON CONFLICT(id) DO UPDATE SET title = excluded.title,"
                 " description = excluded.description,"
                 " incident_date = excluded.incident_date, place = excluded.place,"
@@ -122,10 +132,10 @@ class Store:
             # Only YouTube knows these, whichever source listed the video first.
             self._conn.execute(
                 "UPDATE videos SET length = COALESCE(:length, length), watched = COALESCE(:watched, watched),"
-                " playlist = COALESCE(:playlist, playlist), part_of = COALESCE(part_of, :part_of) WHERE id = :id",
+                " playlist = COALESCE(:playlist, playlist), part_of = COALESCE(part_of, :part_of), unsure = MIN(unsure, :unsure) WHERE id = :id",
                 row,
             )
-        return known is None
+        return known is None or told
 
     def description(self, upload_id: str) -> str:
         with self._lock:
@@ -153,15 +163,27 @@ class Store:
             )
             return {r["id"] for r in rows}
 
-    def skip(self, agency_id: str, upload_id: str) -> None:
-        """Remember a release that is not footage, so its page is read only once."""
+    def skip(self, agency_id: str, *upload_ids: str) -> None:
+        """Remember releases that are not footage, so that each is looked into only once."""
         with self._lock, self._conn:
-            self._conn.execute("INSERT OR IGNORE INTO skipped VALUES (?, ?)", (upload_id, agency_id))
+            self._conn.executemany("INSERT OR IGNORE INTO skipped VALUES (?, ?)", [(i, agency_id) for i in upload_ids])
+
+    def unskip(self, upload_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM skipped WHERE id = ?", (upload_id,))
+
+    def to_look_into(self, upload_id: str) -> bool:
+        """Whether an upload that says nothing about itself is new, or still waiting for its stills."""
+        with self._lock:
+            return not self._conn.execute(
+                "SELECT 1 FROM skipped WHERE id = :id UNION SELECT 1 FROM videos WHERE id = :id AND NOT unsure", {"id": upload_id}
+            ).fetchone()
 
     def drop(self, agency_id: str, upload_id: str) -> None:
         """Take out a release that turned out not to be footage."""
         with self._lock, self._conn:
             self._conn.execute("DELETE FROM videos WHERE id = :id OR part_of = :id", {"id": upload_id})
+            self._conn.execute("DELETE FROM checks WHERE video_id = ? AND proof = ''", (upload_id,))
             self._conn.execute("INSERT OR IGNORE INTO skipped VALUES (?, ?)", (upload_id, agency_id))
 
     def set_videos(self, videos: dict[str, str]) -> None:
@@ -186,9 +208,9 @@ class Store:
         stills, so a new release without proof is looked at daily for a week."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT id, agency_id, youtube_id, published, dated, by_month FROM videos LEFT JOIN checks ON video_id = id"
+                "SELECT id, agency_id, youtube_id, published, dated, by_month, incident_date, unsure FROM videos LEFT JOIN checks ON video_id = id"
                 " WHERE proof IS NULL OR (youtube_id IS NOT NULL AND (looked_at IS NULL"
-                " OR (proof = '' AND published > ? AND looked_at < ?)))"
+                " OR (proof = '' AND (published > ? OR unsure) AND looked_at < ?)))"
                 " ORDER BY published DESC, id",
                 (stamp(now - timedelta(days=7)), stamp(now - timedelta(days=1))),
             ).fetchall()
@@ -228,7 +250,9 @@ class Store:
 
     def _some(self, which: str, order: str, limit: int) -> list[dict]:
         with self._lock:
-            rows = self._conn.execute(f"{_VIDEO} WHERE youtube_id IS NOT NULL AND {which} ORDER BY {order} LIMIT ?", (limit,)).fetchall()
+            rows = self._conn.execute(
+                f"{_VIDEO} WHERE youtube_id IS NOT NULL AND (proof != '' OR NOT unsure) AND {which} ORDER BY {order} LIMIT ?", (limit,)
+            ).fetchall()
         return [dict(r) for r in rows]
 
     def all(self) -> list[dict]:

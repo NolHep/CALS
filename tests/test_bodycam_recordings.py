@@ -93,6 +93,7 @@ def test_the_address_of_a_recording_has_its_key():
     ("21-78997 Officer-Involved Shooting 5900 block of Tangerine Ave - Narrated Video", "", "Briefing"),
     # New York
     ("Officer Cianfrocco", "person", "Officer Cianfrocco"),
+    ("PO Josiah Harris", "person", "Officer Josiah Harris"),
     ("Sgt. Liadka BWC", "body", "Sergeant Liadka"),
     ("Security Camera - 4 Bedford Street North", "fixed", "Security camera, 4 Bedford Street North"),
     # The District of Columbia

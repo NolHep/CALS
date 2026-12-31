@@ -13,13 +13,13 @@ from urllib.parse import urlparse
 
 from . import clock, stills
 from .classify import classify, incident_date, incident_place, up_to_street
-from .evidence import in_words
+from .evidence import in_picture, in_words
 from .feeds import Fetcher
-from .models import FeedError, Upload
+from .models import FeedError, Upload, watch_url
 from .places import locate
 from .recordings import Recording, at, camera, readable
 from .registry import Agency
-from .store import Store, stamp
+from .store import Store, off, stamp
 
 log = logging.getLogger(__name__)
 
@@ -31,11 +31,15 @@ CHECKED = Path(__file__).with_name("checked.json")
 READ = Path(__file__).with_name("read.json")
 # The recordings on each release page, read the same way and before the server did.
 RECORDED = Path(__file__).with_name("recorded.json")
+# What a channel's list does not show by itself: footage older than its newest 100
+# videos, and footage whose title does not say so. Under "nothing" are the uploads
+# that were looked into in vain.
+FOUND = Path(__file__).with_name("found.json")
 
 
 def _row(agency: Agency, u: Upload, now: datetime) -> dict:
     """What the store keeps, with the date and place read out of the agency's words."""
-    happened = u.incident or incident_date(u.title, u.description, u.published)
+    happened = u.incident or incident_date(u.title, u.description, u.published, u.off)
     spot = locate(agency, u.title, f"in {u.place}\n{u.description}" if u.place else u.description)
     return {
         "id": u.id,
@@ -62,10 +66,16 @@ def _row(agency: Agency, u: Upload, now: datetime) -> dict:
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # A playlist has titles only. What the video's own page said is stored.
     u = replace(u, description=u.description or store.description(u.id))
-    if not classify(u.title, u.description, curated=agency.curated or u.curated).keep or u.bodycam is False:
+    verdict = classify(u.title, u.description, curated=agency.curated or u.curated)
+    # Agencies post many arrests and rescues without a word about the camera.
+    # Such a video is taken in to be looked into, and is not listed before that.
+    look = verdict.unsure and u.youtube_id is not None and store.to_look_into(u.id)
+    if not (verdict.keep or look) or u.bodycam is False:
         store.skip(agency.id, u.id)
         return False
-    new = store.add(_row(agency, u, now))
+    new = store.add({**_row(agency, u, now), "unsure": int(look)})
+    if look:
+        return False
     proof = in_words(u.title, u.description) or ("page" if u.bodycam else None)
     if proof:
         store.record_checks({u.id: proof}, now)
@@ -178,8 +188,33 @@ def _stored(row: dict, **changes) -> Upload:
     happened = date.fromisoformat(row["incident_date"]) if row["incident_date"] else None
     return Upload(
         row["id"], row["title"], row["description"], row["url"], datetime.fromisoformat(row["published"]), row["youtube_id"],
-        dated=bool(row["dated"]), incident=happened, place=row["place"],
+        dated=bool(row["dated"]), off=off(row), incident=happened, place=row["place"],
     )
+
+
+def _clock(recorded: str) -> datetime | date:
+    return datetime.fromisoformat(recorded) if len(recorded) > 10 else date.fromisoformat(recorded)
+
+
+def take_in(agencies: list[Agency], store: Store) -> None:
+    """List what was found on the channels before the server looked for it itself."""
+    now, found = datetime.now(timezone.utc), json.loads(FOUND.read_text())
+    here = {row["id"] for row in store.all() if row["proof"] or not row["unsure"]}
+    for agency in agencies:
+        store.skip(agency.id, *({f"yt:{v}" for v in found["nothing"].get(agency.id, "").split()} - here))
+        for video, facts in found["videos"].get(agency.id, {}).items():
+            if f"yt:{video}" in here:
+                continue
+            upload = Upload(
+                f"yt:{video}", facts["title"], facts.get("said", ""), watch_url(video), datetime.fromisoformat(facts["published"]), video,
+                dated=bool(facts.get("dated")), off=off({"dated": 0, "by_month": 0, **facts}), length=facts.get("length"), watched=facts.get("watched"), playlist=facts.get("playlist"),
+            )
+            store.unskip(upload.id)  # An earlier version went by its title.
+            _keep(agency, upload, store, now)
+            known = {k: facts.get(k) for k in ("by_month", "recorded", "card", "plays")}
+            store.learn(upload.id, **known, looked_at=found["when"], asked_at=known["plays"] and found["when"])
+            store.record_checks({upload.id: facts.get("proof", "")}, now)
+            store.announce({upload.id})  # It is new here, but it is not news.
 
 
 def check_stored(agencies: list[Agency], store: Store) -> None:
@@ -215,15 +250,22 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
             place = row["place"]
             if ". " in (place or ""):  # Earlier versions could read on into the next sentence.
                 place = up_to_street(place)
-            today = _row(by_id[row["agency_id"]], _stored(row | facts, description=text, place=place), now)
-            if any(today[k] != row[k] for k in ("description", "place", "city", "lat", "lon", "located")):
+            agency, again = by_id[row["agency_id"]], _stored(row | facts, description=text, place=place)
+            if agency.kind in ("youtube", "internet_archive"):  # The day was read out of the same words.
+                again = replace(again, incident=incident_date(again.title, text, again.published, again.off) or again.incident)
+            today = _row(agency, again, now)
+            if any(today[k] != row[k] for k in ("description", "incident_date", "place", "city", "lat", "lon", "located")):
                 store.add(today)
-        if proof := in_words(row["title"], text):
+            # Earlier versions took universal time for local time on some cameras.
+            shown = checked.get("clocks", {}).get(row["id"], (row | facts)["recorded"])
+            if shown and (when := clock.settle(_clock(shown), again.incident).isoformat()) != (row | facts)["recorded"]:
+                store.learn(row["id"], recorded=when)
+        if not row["unsure"] and (proof := in_words(row["title"], text)):
             proofs[row["id"]] = proof
     store.record_checks(proofs, now)
 
 
-def check_new(agencies: list[Agency], store: Store, read=stills.read) -> int:
+def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int = 500) -> int:
     """Look inside new videos, for proof that a body camera filmed them and for
     the camera's clock. Returns how many were proven."""
     now, state = datetime.now(timezone.utc), {a.id: a.state for a in agencies}
@@ -234,18 +276,26 @@ def check_new(agencies: list[Agency], store: Store, read=stills.read) -> int:
     for row in waiting:
         if row["youtube_id"]:
             videos.setdefault(row["youtube_id"], []).append(row)
-    proven, ids = 0, list(videos)
+    proven, ids = 0, list(videos)[:limit]
     for start in range(0, len(ids), 25):
         found = read(ids[start : start + 25])
         if not found:
             break  # Not one could be read, so something is wrong. Try at the next poll.
         for video, (_, corners, card) in found.items():
+            # The picture that stands for a video is often one more still from the camera.
+            shown = [*corners, card] if in_picture([card]) == "overlay" else corners
             for row in videos[video]:
-                slack = 2 if row["dated"] else 32 if row["by_month"] else 200
-                when = clock.recorded(corners, state.get(row["agency_id"], ""), datetime.fromisoformat(row["published"]), slack)
+                said = row["incident_date"] and date.fromisoformat(row["incident_date"])
+                when = clock.recorded(shown, state.get(row["agency_id"], ""), datetime.fromisoformat(row["published"]), off(row) or 2, said)
                 store.learn(row["id"], recorded=when and when.isoformat(), card="\n".join(card) or None, looked_at=stamp(datetime.now(timezone.utc)))
         store.record_checks({row["id"]: proof or "" for v, (proof, *_) in found.items() for row in videos[v]}, now)
         proven += sum(bool(proof) for proof, *_ in found.values())
+        for video, (proof, corners, _) in found.items():
+            for row in videos[video]:
+                # YouTube may still be making the stills of a new video.
+                complete = len(corners) >= 3 or datetime.fromisoformat(row["published"]) < now - timedelta(days=7)
+                if row["unsure"] and not proof and complete:
+                    store.drop(row["agency_id"], row["id"])
     return proven
 
 
@@ -267,7 +317,8 @@ def read_posts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit: in
         now = datetime.now(timezone.utc)
         known = {"published": stamp(posted), "dated": 1} if posted else {}
         store.learn(row["id"], **known, read_at=stamp(now))
-        if text and not row["description"] and row["agency_id"] in by_id:
+        # What a channel's search page says is cut short.
+        if text and (not row["description"] or row["description"].endswith("\u2026")) and row["agency_id"] in by_id:
             store.add(_row(by_id[row["agency_id"]], _stored(row | known, description=text), now))
             if proof := in_words(row["title"], text):
                 store.record_checks({row["id"]: proof}, now)
@@ -294,6 +345,7 @@ class Poller(threading.Thread):
             log.exception("%s failed", do.__name__)
 
     def run(self) -> None:
+        self._step("", take_in, self._agencies, self._store)
         self._step("", check_stored, self._agencies, self._store)
         if stills.works():
             log.info("stills can be read")

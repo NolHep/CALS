@@ -463,10 +463,13 @@ def _facts(i: Incident, v: dict) -> str:
         facts.append(("Place", escape(i.place)))
     if v["recorded"]:
         at = datetime.fromisoformat(v["recorded"])
-        facts.append(("Camera's clock", f"{at:%b} {at.day}, {at.year}, {at:%I:%M %p}".replace(", 0", ", ")))
+        time = f", {at:%I:%M %p}" if len(v["recorded"]) > 10 else ""  # of some, only the day can be read
+        facts.append(("Camera's clock", f"{at:%b} {at.day}, {at.year}{time}".replace(", 0", ", ")))
     if (out := released(v)) and out != released(i.release):
         facts.append(("Released", out))
     facts.append(("Published by", _link(i.publisher.path, i.publisher.name)))
+    if i.named:
+        facts.append(("Name from", _link(i.named["source"], i.named["by"])))
     if i.topics:
         facts.append(("Kind", ", ".join(_link(f"/?topic={k}", TOPICS[k]) for k in i.topics)))
     if v["length"]:
@@ -570,6 +573,7 @@ def about(head: Head, numbers: dict) -> str:
 <h1>About</h1>
 <p>Police departments, sheriffs, prosecutors and oversight offices put a good deal of body camera footage online themselves. It is spread over hundreds of channels and web pages. This site finds it, puts every video of one incident together and shows where it happened.</p>
 <p>Nobody has to file a records request to see any of it. Channels that cut, narrate or compile other people's footage are not used. The <a href="/sources">{numbers['sources']:,} sources</a> are channels and pages run by the agencies, checked every hour, copies of them at the Internet Archive, checked daily, and a few pages that put out footage once.</p>
+<p>Many agencies never mention the camera in a title. So every new video on their channels is looked into, and one that shows a body camera's stamp is listed even if its title says only "Burglary arrest".</p>
 
 <h2>What "confirmed" means</h2>
 <p>Agencies also post news conferences and briefings under the same titles. A video is listed only when something shows that a body camera filmed at least part of it: the agency says so, the camera's stamp can be read in the picture, or the picture itself shows it. Each video's page says which.</p>
@@ -583,6 +587,7 @@ def about(head: Head, numbers: dict) -> str:
 <ul>
 <li>Footage that an agency only hands out on request.</li>
 <li>Agencies that are not among the sources. The United States has about 18,000 police agencies.</li>
+<li>Some older videos. YouTube shows a channel's newest 100. Earlier ones were looked up once, and what neither its title nor a readable stamp gave away is missing.</li>
 <li>Recordings in Google Drive, Box and Dropbox folders, and the calls and radio traffic on Chicago's pages. The incident is listed and links to them.</li>
 <li>What an agency chose to leave out. Many edit the footage into a briefing. Incidents with several videos are more often the recordings themselves.</li>
 </ul>
@@ -592,7 +597,8 @@ def about(head: Head, numbers: dict) -> str:
 
 <h2>Places and dates</h2>
 <p>A pin stands for a town, never for an exact address. Where a county's agency does not name the town, the pin stands for the county.</p>
-<p>"Happened" is the day the agency gives. Without one, it is the day on the camera's own clock, read from stills of the video. "Released" is a month or a year when that is all that is known.</p>
+<p>"Happened" is the day the agency gives. Without one, or when a title gives a different day than the body camera's own clock, it is the day on that clock, read from stills of the video. "Released" is a month or a year when that is all that is known.</p>
+<p>The person in a well-known case is named only where an official document does it. The incident's page links to that document.</p>
 
 <h2>People in the footage</h2>
 <p>Somebody shown being stopped or arrested may never have been charged, or may have been found not guilty. If you are in a video, use "Report a problem" under it.</p>

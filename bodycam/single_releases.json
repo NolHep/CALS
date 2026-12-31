@@ -323,5 +323,83 @@
       "incident": "2023-12-17",
       "url": "https://vimeo.com/943299040/63f9df7a54"
     }
+  ],
+  "ny-ag": [
+    {
+      "title": "Death of Daniel Prude",
+      "incident": "2020-03-23",
+      "released": "2020-12-04",
+      "place": "Rochester",
+      "description": "Body and dashboard cameras of the Rochester Police Department, released by the Attorney General during the investigation.",
+      "url": "https://ag.ny.gov/sipu/footage/daniel-prude"
+    },
+    {
+      "title": "Death of Troy Hodge",
+      "incident": "2019-06-16",
+      "released": "2020-12-04",
+      "place": "Lockport",
+      "description": "Cameras of the Lockport Police Department and the Niagara County Sheriff's Office, released by the Attorney General during the investigation.",
+      "url": "https://ag.ny.gov/sipu/footage/troy-hodge"
+    }
+  ],
+  "yt-memphispolicedepartment6194": [
+    {
+      "title": "Tyre Nichols traffic stop and beating, the four videos released first",
+      "incident": "2023-01-07",
+      "released": "2023-01-27",
+      "place": "Raines Road and Ross Road",
+      "url": "https://vimeo.com/cityofmemphis/collections"
+    },
+    {
+      "title": "Tyre Nichols traffic stop and beating, second location, body camera (video 4)",
+      "incident": "2023-01-07",
+      "released": "2023-01-27",
+      "url": "https://vimeo.com/793456055"
+    },
+    {
+      "title": "Tyre Nichols case, more cameras released by court order",
+      "incident": "2023-01-07",
+      "url": "https://memphistn.gov/804367-2/"
+    }
+  ],
+  "yt-thecityofgrandrapids": [
+    {
+      "title": "Officer-involved shooting of Patrick Lyoya",
+      "incident": "2022-04-04",
+      "released": "2022-04-13",
+      "description": "The city's page has several videos and a briefing that puts eight of nine recordings on one timeline.",
+      "url": "https://www.grandrapidsmi.gov/Government/Departments/Police-Department/Critical-Incident-April-4",
+      "bodycam": null
+    }
+  ],
+  "alameda-pd": [
+    {
+      "title": "In-custody death of Mario Gonzalez, body camera",
+      "incident": "2021-04-19",
+      "released": "2021-04-27",
+      "url": "https://www.alamedaca.gov/Shortcut-Content/News-Media/City-releases-body-worn-camera-footage-of-in-custody-death-of-Mario-Gonzalez"
+    }
+  ],
+  "philadelphia-da": [
+    {
+      "title": "Officer-involved shooting of Eddie Irizarry, body camera video of both officers",
+      "incident": "2023-08-14",
+      "released": "2023-09-08",
+      "url": "https://phillyda.org/news/ppd-officer-charged-with-murder-for-fatal-vehicle-stop-of-eddie-irizarry/"
+    }
+  ],
+  "grassley": [
+    {
+      "title": "Assassination attempt on Donald Trump in Butler, body camera video of Beaver County officers",
+      "incident": "2024-07-13",
+      "released": "2024-07-23",
+      "url": "https://www.grassley.senate.gov/news/news-releases/grassley-releases-newly-obtained-video-records-in-aftermath-of-trump-assassination-attempt"
+    },
+    {
+      "title": "Assassination attempt on Donald Trump in Butler, body camera video from the roof",
+      "incident": "2024-07-13",
+      "released": "2024-07-25",
+      "url": "https://www.grassley.senate.gov/news/news-releases/grassley-releases-additional-bodycam-footage-from-moments-after-trump-assassination-attempt"
+    }
   ]
 }

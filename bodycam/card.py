@@ -1,7 +1,7 @@
 """What the picture that stands for a video says.
 
-Some agencies call every release a "Critical Incident Briefing" and name the kind
-and the town on its title card only. Text read from a picture loses its spaces
+Some agencies call every release a "Critical Incident Briefing" and name the kind,
+the town and the day on its title card only. Text read from a picture loses its spaces
 and has mistakes, so nothing counts but a few set phrases and the exact names of
 towns that the agency works in.
 """
@@ -9,10 +9,12 @@ towns that the agency works in.
 from __future__ import annotations
 
 import re
+from datetime import date
 from functools import lru_cache
 
 from cals.courts import STATE_NAMES
 
+from .classify import MONTH, month_number, valid_day
 from .places import _by_lower, towns_near
 from .registry import Agency
 
@@ -38,6 +40,16 @@ def kind(card: str | None) -> str:
     """The kind of incident, in the words that agencies use for it."""
     said = _joined(card or "")
     return next((words for pattern, words in _PHRASES if pattern.search(said)), "")
+
+
+# With a time beside it, it is some camera's clock and not the agency's word.
+_DAY = re.compile(rf"(?<![A-Za-z])({MONTH})[.,]?\s?(\d{{1,2}})(?:st|nd|rd|th)?[.,\s]{{0,3}}(20[0-3]\d)(?!\d|\s*\d{{1,2}}:\d\d)", re.I)
+
+
+def day(card: str | None, latest: date) -> date | None:
+    """The day of the incident, written out on the title card."""
+    days = (valid_day(int(m[3]), month_number(m[1]), int(m[2])) for m in _DAY.finditer(card or ""))
+    return next((d for d in days if d and d.year >= 2005 and d <= latest), None)
 
 
 def _letters(text: str) -> str:

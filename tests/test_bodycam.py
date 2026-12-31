@@ -1,5 +1,6 @@
 import json
 import re
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import httpx
 import pytest
 
 from bodycam import evidence, pages, stills
+from bodycam.catalog import Catalog
 from bodycam.classify import classify, incident_date, incident_place
 from bodycam.feeds import (
     Fetcher, parse_page, parse_rss, parse_youtube_page,
@@ -14,7 +16,7 @@ from bodycam.feeds import (
 from bodycam.models import FeedError, Upload, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city, locate
-from bodycam.poller import _keep, check_new, check_stored, poll_agency
+from bodycam.poller import _keep, check_new, check_stored, poll_agency, read_posts, take_in
 from bodycam.registry import Agency, load
 from bodycam.store import Store
 
@@ -524,10 +526,15 @@ def test_single_releases_belong_to_a_source_and_load():
         uploads = list(single_releases(agency_id))
         assert len({u.id for u in uploads}) == len(rows[agency_id])
         assert all(u.title and u.url.startswith("https://") and u.published for u in uploads)
+        # "Both officers' body cameras" reads like talk about cameras.
+        assert all(classify(u.title, u.description, curated=True).keep for u in uploads)
 
 
 @pytest.mark.parametrize("title", ["APD Body-Worn Cameras", "How TPD's Body Worn Cameras Work", "Body Worn Cameras Community Meeting", "How to Use the Officer Involved Shooting Dashboard", "Body Worn and In Car Cameras",
-                                   "Body Worn Cameras Can Now Auto-Translate 57 Languages", "BWC Introduction"])
+                                   "Body Worn Cameras Can Now Auto-Translate 57 Languages", "BWC Introduction",
+                                   "Body Camera and Dash Cameras for Deputies", "Body Worn Camera Informational Meeting", "Chief's 2022 Annual Report: body camera use",
+                                   "Weekly Wrap up: Toy Drives, Body Camera Audit", "National Law Enforcement Day 2025 #bodycam", "Public Safety Committee Hearing: Body Worn Cameras",
+                                   "Inside Look: body camera unit", "Chief Speaks to Reporters About an Officer-Involved Shooting", "Sheriff addresses the media after a deputy-involved shooting"])
 def test_talk_about_cameras_is_not_footage(title):
     assert not classify(title).keep
 
@@ -548,6 +555,8 @@ def test_detail_pages_give_the_video_and_say_what_it_is():
 @pytest.mark.parametrize("text,yes", [
     ("Body-worn camera footage of the arrest", True),
     ("BWC Footage - P.O. Smith", True),
+    ("Farmington Police Department lapel camera footage 3/5/2020", True),
+    ("He wore a pin on his lapel.", False),
     ("No body camera footage exists. The report is attached.", False),
     ("Officer-involved shooting briefing", False),
     ("Dash camera video", False),
@@ -654,6 +663,87 @@ def test_a_failed_reader_is_tried_again(store):
     assert store.unchecked(NOW)
 
 
+def quiet_channel():
+    page = playlist_page(("a" * 11, "Suspect hides in a dumpster", "2d ago"), ("b" * 11, "Toy drive", "3d ago"), ("c" * 11, "We are now hiring", "3d ago"))
+    return fetcher(lambda r: httpx.Response(200, text=page), youtube_key=None)
+
+
+def test_an_upload_that_says_nothing_is_listed_once_its_picture_proves_it(store):
+    asked = []
+
+    def read(ids):
+        asked.append(set(ids))
+        return {i: ("overlay" if i[0] == "a" else None, [["some text"]] * 3, []) for i in ids}
+    assert poll_agency(agency(), quiet_channel(), store) == 0
+    assert listed(store) == [] and Catalog(HERE, store).incidents == []
+    assert check_new(HERE, store, read) == 1 and asked == [{"a" * 11, "b" * 11}]
+    assert [i.headline for i in Catalog(HERE, store).incidents] == ["Suspect hides in a dumpster"]
+    # Each was looked into for good.
+    poll_agency(agency(), quiet_channel(), store)
+    assert check_new(HERE, store, read) == 0 and len(asked) == 1
+    assert [v["title"] for v in store.all()] == ["Suspect hides in a dumpster"]
+
+
+def test_an_upload_that_says_nothing_waits_for_its_stills(store):
+    poll_agency(agency(), quiet_channel(), store)
+    old = "yt:" + "d" * 11
+    store.add({**video_row(old, "Bike patrol", "d" * 11, published=NOW - timedelta(days=9)), "unsure": 1})
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, (None, [], [])))
+    assert {r["youtube_id"][0] for r in store.unchecked(NOW + timedelta(days=2))} == {"a", "b"}
+    assert old in store.known("x") and Catalog(HERE, store).incidents == []
+    # YouTube is not asked how it plays before it is known to be footage.
+    assert store.least_asked(9) == []
+
+
+def test_only_so_many_are_looked_into_at_once(store):
+    poll_agency(agency(), quiet_channel(), store)
+    asked = []
+    check_new(HERE, store, lambda ids: asked.extend(ids) or dict.fromkeys(ids, (None, [[]] * 3, [])), limit=1)
+    assert asked == ["a" * 11] and len(store.unchecked(NOW)) == 1
+
+
+def test_what_was_found_before_is_listed_but_is_not_news(store, tmp_path, monkeypatch):
+    found, video = tmp_path / "found.json", "yt:" + "a" * 11
+    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {"x": f"{'b' * 11} {'c' * 11}"}, "videos": {"x": {"a" * 11: {
+        "title": "Suspect hides in a dumpster", "said": "On March 3, 2019, officers in the 1200 block of Main Street\u2026",
+        "published": "2019-07-01T00:00:00+00:00", "length": 61, "proof": "overlay", "plays": "age",
+    }}}}))
+    monkeypatch.setattr("bodycam.poller.FOUND", found)
+    store.skip("x", video)  # An earlier version went by its title.
+    take_in(HERE, store)
+    [v] = listed(store)
+    assert (v["incident_date"], v["place"], v["length"], v["plays"], v["proof"]) == ("2019-03-03", "1200 block of Main Street", 61, "age", "overlay")
+    assert store.unannounced([video]) == set() and video not in {r["id"] for r in store.unchecked(NOW)}
+    # Nothing else on the channel is looked into again, and what the server learns later stays.
+    poll_agency(agency(), quiet_channel(), store)
+    assert store.unchecked(NOW) == []
+    store.learn(video, plays="yes")
+    take_in(HERE, store)
+    assert [v["plays"] for v in store.all()] == ["yes"]
+
+    class Page:
+        def post(self, video):
+            return "On March 3, 2019, officers in the 1200 block of Main Street found him.", None
+    read_posts(HERE, Page(), store)
+    assert store.description(video).endswith("found him.")
+
+
+def test_what_was_found_says_how_well_it_is_known(store, tmp_path, monkeypatch):
+    found, facts = tmp_path / "found.json", {"title": "Critical Incident Video", "length": 61}
+    found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "videos": {"x": {
+        "a" * 11: facts | {"published": "2019-07-01T00:00:00Z"},  # Only the year is known.
+        "b" * 11: facts | {"published": "2019-03-20T10:00:00Z", "by_month": 1, "proof": "overlay"},
+        "c" * 11: facts | {"published": "2026-11-20T10:00:00Z", "dated": 1, "proof": "caption", "recorded": "2026-11-02T03:04:05"},
+    }}}))
+    monkeypatch.setattr("bodycam.poller.FOUND", found)
+    take_in(HERE, store)
+    now = {v["youtube_id"][0]: v for v in store.all()}
+    assert [(k, v["proof"], v["dated"], v["by_month"], v["unsure"]) for k, v in sorted(now.items())] == [("a", "", 0, 0, 0), ("b", "overlay", 0, 1, 0), ("c", "caption", 1, 0, 0)]
+    # An official release without proof is kept, but it is not shown as body camera footage.
+    assert {v["youtube_id"][0] for v in listed(store)} == {"b", "c"}
+    assert store.unchecked(NOW) == []
+
+
 def test_a_broken_reader_process_harms_nothing(monkeypatch):
     monkeypatch.setattr(stills.sys, "executable", "/bin/false")
     assert stills.read(["p" * 11]) == {}
@@ -663,10 +753,10 @@ def test_a_broken_reader_process_harms_nothing(monkeypatch):
 def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     checked, read = tmp_path / "checked.json", tmp_path / "read.json"
     p, q, r = ("yt:" + letter * 11 for letter in "pqr")
-    checked.write_text(json.dumps({"proofs": {p: "viewed", "link:z": ""}, "videos": {"link:z": "z" * 11}}))
+    checked.write_text(json.dumps({"proofs": {p: "viewed", "link:z": ""}, "videos": {"link:z": "z" * 11}, "clocks": {r: "2026-11-12T00:44:24"}}))
     read.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "videos": {
         p: {"length": 61, "plays": "age", "recorded": "2026-11-28T23:55:00", "description": "In the 1200 block of Main Street."},
-        r: {"length": 5},
+        r: {"length": 5, "recorded": "2026-11-12T08:44:24"},  # universal time, taken for local time
     }}))
     monkeypatch.setattr("bodycam.poller.CHECKED", checked)
     monkeypatch.setattr("bodycam.poller.READ", read)
@@ -679,6 +769,7 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     assert {i: v["proof"] for i, v in now.items()} == {p: "viewed", r: "title", "link:z": ""}
     assert now["link:z"]["youtube_id"] == "z" * 11
     assert (now[p]["length"], now[p]["plays"], now[p]["recorded"], now[p]["place"]) == (61, "age", "2026-11-28T23:55:00", "1200 block of Main Street")
+    assert now[r]["recorded"] == "2026-11-12T00:44:24"
     assert q in store.known("x")
     # What was read then is not read again, and does not undo what the server finds out itself.
     store.learn(p, plays="yes", length=62)
@@ -709,3 +800,87 @@ def test_shipped_registry_loads():
 @pytest.mark.parametrize("title", ["OIS 2025-12-01 at Greens Rd", "OIS 12.01.25", "OIS 12-1-2025", "OIS December 1, 2025"])
 def test_incident_date_shapes(title):
     assert incident_date(title, "", datetime(2026, 12, 1, tzinfo=timezone.utc)) == date(2025, 12, 1)
+
+
+RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("title,text,day", [
+    # A title often has the day of the release. What is shown came first.
+    ("12/1/26 release of the shooting from 11/22/26", "", "2026-11-22"),
+    ("Red Deer Circle shooting, 11/30/26", "On Tuesday, September 8, 2026, at approximately 9 a.m., officers", "2026-09-08"),
+    ("Burglary, 11/3/26", "The first of them was on March 1, 2012.", "2026-11-03"),  # too long before
+    ("Burglary, 11/3/26", "He has been wanted since November 20, 2026.", "2026-11-03"),
+    # When the agency wrote it, or a court allowed it, is not when it happened.
+    ("Shooting on Elm", "SAN ANTONIO (November 30, 2026) \u2013 Officers shot a man.", None),
+    ("Shooting on Elm", "Media release: Monday, November 30, 2026. Officers shot a man on November 12.", "2026-11-12"),
+    ("Randleman Road Video #5", "Pursuant to a court order filed on May 6, 2026, the department releases this.", None),
+    # Without a year, it is the one that fits.
+    ("Sept. 5 pursuit", "", "2026-09-05"), ("Pursuit, December 24", "", None),
+    ("Pursuit", "On Friday, September 4, deputies chased a car.", "2026-09-04"),
+    ("Pursuit", "On Friday, September 5, deputies chased a car.", None),  # no Friday
+    ("Pursuit", "Stop by the 1200 block of March 5 Avenue on December 24.", None),
+    ("Pursuit", "Join us on November 5. There will be food.", None),
+    # Names of files.
+    ("BodyCam CarWashShooting 10 09 21", "", "2021-10-09"), ("BWC 393 03112026 2", "", "2026-03-11"), ("OIS 011926 FINAL", "", "2026-01-19"),
+    ("Fatal Crash Investigation 20220103 - 13", "", "2022-01-03"), ("B88 Allen at Mariner 06 17 24 1528 hours", "", "2024-06-17"),
+    ("20180503 Media Release Body Camera Video", "", None), ("02152023 CIB Gray", "", None),
+    ("Extraction 1 1 10 18 to metro", "", None), ("1200 S 10 20 block", "", None), ("Case 20-123456", "", None),
+])
+def test_which_date_is_the_incidents(title, text, day):
+    found = incident_date(title, text, RELEASED)
+    assert (found and found.isoformat()) == day
+
+
+def test_a_date_without_a_year_needs_to_know_the_release():
+    # Out some time in 2026, so that a September can be of two years.
+    summer = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    assert incident_date("Pursuit, April 5", "", RELEASED) == date(2026, 4, 5)
+    assert incident_date("Pursuit, December 5", "", summer, off=183) is None
+    assert incident_date("Pursuit 9/5/26", "", summer, off=183) == date(2026, 9, 5)
+    assert incident_date("Pursuit 9/5/26", "", summer) is None
+
+
+def test_the_agencys_day_puts_a_misread_clock_right(store):
+    store.add({**video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11), "incident_date": "2026-06-20", "published": "2026-12-01T00:00:00Z"})
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", [["2026-08-20 10:00:00"], ["no clock"]], ["SEPTEMBER 5, 2026"])))
+    assert [v["recorded"] for v in store.all()] == ["2026-06-20T10:00:00"]
+
+
+def test_the_picture_of_a_video_is_one_more_still(store):
+    store.add(video_row("yt:" + "p" * 11, "Traffic stop", "p" * 11))
+    shot = [f"{NOW - timedelta(days=3):%Y-%m-%d} 10:00:00 -0600", "AXON BODY 3 X60A0524C"]
+    check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", [[], [], []], shot)))
+    assert [v["recorded"][11:] for v in store.all()] == ["10:00:00"]
+
+
+def test_stored_days_are_read_again(store):
+    late = "2026-12-01T00:00:00Z"
+    store.add({**video_row("yt:" + "p" * 11, "Shooting on Elm, 11/30/26", "p" * 11), "description": "On September 8, 2026, officers", "incident_date": "2026-11-30", "published": late})
+    store.add({**video_row("yt:" + "q" * 11, "Pursuit", "q" * 11), "incident_date": "2026-06-20", "published": late})
+    store.learn("yt:" + "q" * 11, recorded="2026-08-20T10:00:00")
+    check_stored(HERE, store)
+    now = {v["id"][3]: (v["incident_date"], v["recorded"]) for v in store.all()}
+    # A day that is not in the words any more was given by hand, and stays.
+    assert now == {"p": ("2026-09-08", None), "q": ("2026-06-20", "2026-06-20T10:00:00")}
+    page = replace(agency(), kind="html")
+    store.add({**video_row("link:z", "Shooting on Elm, 11/30/26"), "description": "On September 8, 2026, officers", "incident_date": "2026-11-30", "published": late})
+    check_stored([page], store)
+    assert {v["id"]: v["incident_date"] for v in store.all()}["link:z"] == "2026-11-30"  # the page has its own line for it
+
+
+def test_a_clock_beats_the_day_of_a_release_but_not_a_pages_own(store):
+    row = {**video_row("yt:" + "p" * 11, "Red Deer Circle shooting, 11/30/26", "p" * 11), "incident_date": "2026-11-30", "published": "2026-12-01T00:00:00Z"}
+    store.add(row)
+    store.learn(row["id"], recorded="2026-11-04T10:00:00")
+    store.record_checks({row["id"]: "overlay"}, NOW)
+    assert [i.happened for i in Catalog(HERE, store).incidents] == ["2026-11-04"]
+    assert [i.happened for i in Catalog([replace(agency(), kind="html")], store).incidents] == ["2026-11-30"]
+
+
+def test_a_title_card_gives_the_day_if_the_words_do_not(store):
+    video = "yt:" + "p" * 11
+    store.add({**video_row(video, "Bodycam: shooting on Elm", "p" * 11), "published": "2026-12-01T00:00:00Z"})
+    store.learn(video, card="CRITICALINCIDENT\nSEPT5,2026")
+    store.record_checks({video: "title"}, NOW)
+    assert [i.happened for i in Catalog(HERE, store).incidents] == ["2026-09-05"]

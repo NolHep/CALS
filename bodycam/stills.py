@@ -46,8 +46,9 @@ def works() -> bool:
 
 
 def read(video_ids: list[str]) -> dict[str, tuple[str | None, list[list[str]], list[str]]]:
-    """For each video the proof found, or None, the text in the corner of each
-    still, and the text on its title card. Videos that could not be read are left out."""
+    """For each video the proof found, or None, the text of each still that can show
+    the camera's clock, and the text on its title card. Videos that could not be
+    read are left out."""
     return {video: (proof, corners, card) for video, proof, corners, card in map(json.loads, _run(video_ids).stdout.splitlines())}
 
 
@@ -83,7 +84,8 @@ def _main() -> None:
                         picture = picture[: len(picture) // 3, width // 2 :]
                     found, _ = reader(size)(picture)
                     lines = [line[1] for line in found or []]
-                    if size == "maxres":
+                    # Older videos have only the small stills.
+                    if size == "maxres" or in_picture([lines]) == "overlay":
                         corners.append(lines)
                     if n == "default":
                         card = lines

@@ -3,21 +3,30 @@
 Every still from a video may show the camera's clock: "AXON BODY 3 X60A0524C
 2022-09-15 T17:23:00Z", "08/14/2026 11:07:02". Text read from a picture has
 mistakes, so a digit that cannot stand where it does is put right and a date
-that makes no sense for the video is dropped.
+that makes no sense for the video is dropped. Where only the day can be read,
+the day is what is kept.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 _GAP = r"[-.: ]{0,3}"
 _ISO = re.compile(
-    rf"(\d{{4}})[-/.: ]{{0,3}}(\d\d)[-/.: ]{{0,3}}(\d\d){_GAP}T?{_GAP}(\d\d)[:.; ]{{1,3}}(\d\d)[:.; ]{{0,3}}(\d\d){_GAP}(?:([-+]) ?(\d{{3,4}})|([Z2]))?(?!\d)"
+    rf"(\d{{4}})[-/.: ]{{0,3}}(\d\d)[-/.: ]{{0,3}}(\d\d){_GAP}T?{_GAP}(\d\d)[:.; ]{{1,3}}(\d\d)[:.; ]{{0,3}}(\d\d){_GAP}(?:([-+]) ?(\d{{3,4}})|([Z\d]))?(?!\d)"
 )
 _US = re.compile(r"(\d\d)([-/])(\d\d)\2(\d{4})[A-Za-z:\- ]{0,6}(\d\d)[:.; ]{1,3}(\d\d)[:.; ]{1,3}(\d\d)\s?([AaPp][Mm])?")
+# The day, where the time after it is a blur: "2019-06-17T15:92:152". Axon's older
+# cameras print universal time, so the hour has to be legible to know the day.
+_DAY = re.compile(r"(?<!\d)2\d([012]\d)[-/. ]{1,3}([01]\d)[-/. ]{1,3}([0-3]\d)(?=([-.: T17]{0,4}?)([01]\d|2[0-3])\D?[\d.:; -]{2})?")
+_US_DAY = re.compile(r"(?<!\d)([01]\d)([-/])([0-3]\d)\2(20[12]\d)")
+# So do some departments' newer ones, which say so: "18:32:25 +0000".
+_PLUS = r"[:. ]\d\d\s?\+(?:\s?[0O]{2,4})?(?!\w)"
+_UNIVERSAL = re.compile(rf"(?:B[O0]DY|FLEX)\W{{0,2}}2|\d\s?T\s?\d\d\s?[:.]|{_PLUS}", re.I)
+_LOCAL = re.compile(r"B[O0][DOU0]Y\W{0,2}[34]|\bD01A", re.I)
 
 # Where a state keeps two times, the one most of its people keep.
 _ZONES = {
@@ -49,7 +58,7 @@ def _time(year: str, month: str, day: str, hour: str, minute: str, second: str) 
         return None
 
 
-def read(lines: list[str], state: str) -> datetime | None:
+def read(lines: list[str], state: str, universal: bool = False) -> datetime | None:
     """The local time printed on one still, or None."""
     text = " ".join(lines)
     for m in _US.finditer(text):
@@ -61,23 +70,74 @@ def read(lines: list[str], state: str) -> datetime | None:
         when = _time(*m.groups()[:6])
         if when is None:
             continue
-        if m[9] and not m[8] and state in _ZONE:  # Z: the clock keeps universal time.
+        # Z: the clock keeps universal time. It may come back as a 2 or a 7.
+        if (m[9] == "Z" or m[7] != "-" and (universal or _UNIVERSAL.search(text))) and state in _ZONE:
             return when.replace(tzinfo=timezone.utc).astimezone(_ZONE[state]).replace(tzinfo=None)
         return when
     return None
 
 
-def recorded(stills: list[list[str]], state: str, posted: datetime, slack: int = 1) -> datetime | None:
-    """When the video was recorded, going by the stills that agree on the day.
+def only_day(lines: list[str], state: str, universal: bool = False) -> date | None:
+    """The day printed on a still whose time cannot be read."""
+    text = " ".join(lines)
+    try:
+        if m := _US_DAY.search(text):
+            return date(int(m[4]), int(m[1]), int(m[3]))
+        if m := _DAY.search(text):
+            found = date(2000 + int(m[1]), int(m[2]), int(m[3]))
+            if not (universal or _UNIVERSAL.search(text)):
+                return found if _LOCAL.search(text) else None
+            if m[5] and state in _ZONE:
+                return datetime(found.year, found.month, found.day, int(m[5]), 30, tzinfo=timezone.utc).astimezone(_ZONE[state]).date()
+    except ValueError:
+        pass
+    return None
 
-    ``slack`` is how many days ``posted`` may be off.
+
+# A clock and an agency mean the same day if they are no further apart: an
+# incident can go on past midnight, and a camera can keep universal time.
+NEAR = timedelta(days=2)
+# Digits that small print turns into each other.
+_ALIKE = {frozenset(pair) for pair in "02 06 08 09 17 35 38 39 56 68 89".split()}
+
+
+def _misread(seen: date, said: date) -> bool:
+    """Whether one digit that looks like another makes the difference."""
+    pairs = [frozenset(pair) for pair in zip(f"{seen:%m%d}", f"{said:%m%d}") if pair[0] != pair[1]]
+    return seen.year == said.year and len(pairs) == 1 and pairs[0] in _ALIKE
+
+
+def settle(when: datetime | date, said: date | None) -> datetime | date:
+    """A day that only one still shows, put right if the agency gives a day that
+    is a single look-alike digit away."""
+    day = when.date() if isinstance(when, datetime) else when
+    # A clock that keeps universal time may have printed the digits of the next day.
+    if said and abs(day - said) > NEAR and any(_misread(day + shift, said + shift) for shift in (timedelta(0), timedelta(days=1))):
+        return when - (day - said)
+    return when
+
+
+def recorded(stills: list[list[str]], state: str, posted: datetime, slack: int = 1, said: date | None = None) -> datetime | date | None:
+    """When the video was recorded, going by the stills that agree on the day.
+    Only the day, if the time cannot be read on any of them.
+
+    ``slack`` is how many days ``posted`` may be off, ``said`` the day the agency gives.
     """
-    times = [t for t in (read(lines, state) for lines in stills) if t]
-    latest = posted.replace(tzinfo=None) + timedelta(days=slack)
-    times = sorted(t for t in times if datetime(2009, 1, 1) <= t <= latest)
-    if not times:
+    latest, seen = posted.replace(tzinfo=None) + timedelta(days=slack), []
+    # The end of the stamp, which says that the time is universal, can be hidden on one still and not on another.
+    universal = any(re.search(_PLUS, " ".join(lines)) for lines in stills)
+    for lines in stills:
+        when = read(lines, state, universal)
+        day = when.date() if when else only_day(lines, state, universal)
+        if day and date(2009, 1, 1) <= day and (when or datetime.combine(day, time())) <= latest:
+            seen.append((day, when))
+    if not seen:
         return None
-    day, votes = Counter(t.date() for t in times).most_common(1)[0]
-    if votes == 1 and len(times) > 1 and times[-1] - times[0] > timedelta(days=1):
+    day, votes = Counter(day for day, _ in seen).most_common(1)[0]
+    days = {day} if votes > 1 else {day for day, _ in seen}
+    if max(days) - min(days) > timedelta(days=1):
+        days = {day for day in days if said and abs(day - said) <= timedelta(days=1)}
+    if not days:
         return None
-    return next(t for t in times if t.date() == day) if votes > 1 else times[0]
+    found = min((when for day, when in seen if when and day in days), default=min(days))
+    return found if votes > 1 else settle(found, said)

@@ -221,6 +221,18 @@ def _empty():
     return Store(":memory:")
 
 
+def test_a_known_case_is_found_by_its_name(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    names.write_text(json.dumps({f"yt:{CRASH}": {"name": "Jane O'Roe", "by": "Harris County District Attorney", "source": "https://da.example/roe.pdf", "happened": "2026-03-04"}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    assert found(client, q="jane o'roe") == found(client, q="JANE OROE") == [CRASH]
+    page = client.get(f"/v/{CRASH}/jane-oroe-rollover-crash-houston").text
+    assert "<h1>Jane O&#x27;Roe: Rollover crash</h1>" in page and "Mar 4, 2026" in page
+    assert '<dt>Name from</dt><dd><a href="https://da.example/roe.pdf">Harris County District Attorney</a></dd>' in page
+    assert "Name from" not in client.get(f"/v/{SHOT}", follow_redirects=True).text
+
+
 def test_watch_pages(client):
     path = f"/v/{SHOT}/100-real-shooting-on-main-street-austin"
     assert client.get(f"/v/{SHOT}").headers["location"] == client.get(f"/release?id=yt:{SHOT}").headers["location"] == path

@@ -8,7 +8,7 @@ pip install -r requirements.txt
 ./run-bodycam.sh        # http://127.0.0.1:8001
 ```
 
-The first start reads every source's archive, which takes about six minutes. After
+The first start reads every source's archive, which takes about ten minutes. After
 that it checks for new releases every hour and keeps what it finds in
 `bodycam.sqlite3`.
 
@@ -20,6 +20,8 @@ that it checks for new releases every hour and keeps what it finds in
 - Finds a place, a ZIP code, an agency (LAPD works) or words, in one box. Common
   words stand for each other, so "chase" finds a pursuit. When nothing has all of
   the words, it shows what has most of them and says so.
+- Finds well-known cases by the person's name, even where the agency's title is
+  only a case number or a date.
 - Has a page for every state, town, county and agency with footage, and lists
   what is near a ZIP code or the visitor.
 - Tells a visitor's browser when an agency or a place they follow has something
@@ -32,20 +34,23 @@ that searches a long list of cameras.
 
 ## Sources
 
-Listed in `agencies.json`, 286 in all. Channels that re-cut, compile or narrate
+Listed in `agencies.json`, 380 in all. Channels that re-cut, compile or narrate
 footage are not used.
 
-- 205 YouTube channels run by the agencies. Their newest 100 videos and any
-  playlists of footage are read from YouTube's public playlist pages, and only
-  incidents are kept. Each channel also has a page with an embedded player.
+- 296 YouTube channels run by the agencies or their cities. Their newest 100
+  videos and any playlists of footage are read from YouTube's public playlist
+  pages every hour, and only incidents are kept. Each channel also has a page with
+  an embedded player. What is older than that is in `found.json`, see below.
 - 28 agency web pages that are checked for new releases: two attorneys general,
   Customs and Border Protection (five entries, by state) and 21 local agencies.
 - 33 Internet Archive copies of city channels, read once a day. They hold videos
   the city may since have removed. A copy of a video already listed is not
   listed twice.
-- 20 places that put out footage once, on a page of its own. These are listed by
-  hand in `single_releases.json` and are not checked for more. Four of them are
-  not agencies: two sets of court exhibits and two records-request releases.
+- 23 places that put out footage once, on a page of its own. These are listed by
+  hand in `single_releases.json` and are not checked for more. Five of them are
+  not agencies: two sets of court exhibits, two records-request releases and what
+  a senator's office was given. The file also holds a few releases that other
+  sources in the list no longer show.
 
 Some release pages play the recordings themselves. For those of Chicago's
 oversight office, the New York attorney general, the Sacramento, Colorado Springs
@@ -106,25 +111,46 @@ on Facebook, which are not looked into.
 YouTube keeps three stills from inside each video. After every check, new videos
 that nothing in writing vouches for have their stills read by
 [RapidOCR](https://github.com/RapidAI/RapidOCR), in a separate process that needs
-about 400 MB while it runs. YouTube can take days to make stills, so a video
-without proof is looked at daily in its first week. The reader needs `libGL` and `glib`,
-which `railpack.json` adds on Railway. Without them the site still runs, says so
-in its log, and leaves new videos unconfirmed.
+about 400 MB while it runs. That goes for every new upload of a channel, because
+agencies post many arrests and rescues without a word about the camera. One whose
+title does not say what it is gets listed when a camera's stamp is found, and is
+dropped when all three stills show none. YouTube can take days to make stills, so a
+video without proof is looked at daily in its first week. The reader needs `libGL`
+and `glib`, which `railpack.json` adds on Railway. Without them the site still
+runs, says so in its log, and leaves new videos unconfirmed.
 
 `checked.json` holds what was found for every release listed when this check was
 added.
+
+### Older videos
+
+YouTube's pages show a channel's newest 100 videos. What came before was collected
+once, by searching each channel for five words such as "critical incident" and
+about 40 where that turned up a lot, and put through the same check. `found.json`
+holds the result: what is footage, and under "nothing" what was looked into in
+vain, so that the server does not do it again. It is not complete. A channel's
+search gives at most 30 videos for a word, five channels have no search, and a
+stamp has to be readable in one of three stills.
 
 ## Incidents
 
 Videos are put together only on something the agency said: a playlist for one
 incident, a case number, or the same date with nothing in the titles that tells
 the two apart. Two cameras of one agency that ran within half an hour of each
-other also count as one incident. The rules are in `incidents.py`.
+other also count as one incident, and so do the videos of a well-known case that
+have one name and one day. The rules are in `incidents.py`.
 
 A page shows what is known and no more:
 
-- **Happened** is the day the agency gives. Without one it is the day on the
-  camera's own clock, read from the stills.
+- **The headline** is the title that says the most, without what the page shows
+  elsewhere: the date, the agency, the camera, the case number.
+- **The name** of a well-known case comes from `names.json`, which gives an official
+  document for each. Nobody else is named unless the agency's title does it.
+- **Happened** is the day the agency gives. A date in the title of a YouTube video
+  can be the day of its release, so the clock of a worn camera counts more when
+  the two are over two days apart. Where nothing is written, it is the day on the
+  clock, or on the video's title card. One digit that the reader mistook for a
+  look-alike is put right when that gives the agency's day.
 - **Released** is a month or a year when YouTube's pages give nothing better.
 - **The kind** comes from the title. Agencies that call everything a "critical
   incident" often name it on the video's title card, so that is read as well.
@@ -192,16 +218,15 @@ Railway does, so change it when hosting elsewhere.
 
 ## Limits
 
-- Las Vegas's public records channel names most videos by case number only, so
-  just the ones marked as shootings are listed. The rest play on its channel page.
 - Pins show the town, or the county when the town is not named. They are not the
   exact address.
 - Most agencies' own pages do not say when a video was posted, so those are dated
   by incident.
 - Many departments publish an edited briefing around the camera footage. Denver,
   Sacramento and Chicago post the recordings themselves.
-- Channel videos are chosen by title. One whose title does not mention a camera
-  or a critical incident is missed unless it is in a footage playlist.
+- A video that says nothing about itself is found by a camera's stamp in one of
+  three stills. Without a readable one it is missed.
+- Old YouTube videos are often dated by year only.
 - Releases with only security camera or bystander video are left out.
 - Chicago cases whose clips are labelled only "Video Clip" are left out too,
   because nothing says a police camera recorded them.

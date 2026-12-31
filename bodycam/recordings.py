@@ -49,7 +49,7 @@ KINDS = {
 _RANK = (
     r"(?:(?:Correction(?:al)?|Police|S\.?W\.?A\.?T\.?)\s+)?"
     r"(?:Officers?|Ofcs?|Offcrs?|Off(?=\. [A-Z])|Sergeants?|Sgts?|Detectives?|Dets?|Lieutenants?|Lts?|Corporals?|Cpls?|Deput(?:y|ies)|Deps?"
-    r"|Troopers?|Captains?|Capts?|Investigators?|Agents?|CSO|Recruits?|Supervisors?)\b\.?"
+    r"|Troopers?|Captains?|Capts?|Investigators?|Agents?|CSO|P\.?O|Recruits?|Supervisors?)\b\.?"
 )
 _PERSON = re.compile(rf"\b{_RANK}\s*(?:#?\d+\b|(?!Involved\b)[A-Z])")
 # Sacramento begins every title with the case, the place and most with the day.
@@ -244,7 +244,7 @@ def _people(text: str) -> str:
     """"Ofc Sargent" as "Officer Sargent", and "Officer1" as "Officer 1"."""
     text = re.sub(r"(?<=\w)\s+[-\u2013\u2014]\s*(?=\w)|(?<=\w)[-\u2013\u2014]\s+(?=\w)", ", ", text)
     text = re.sub(r"\b(?:NYPD|S\.?W\.?A\.?T\.?)\s+", "", _tidy(re.sub(rf"\b({_RANK})\s*#?(\d)", r"\1 \2", text)))
-    for short, full in (("Ofc", "Officer"), ("Offcr", "Officer"), ("Off", "Officer"), ("Sgt", "Sergeant"), ("Det", "Detective"), ("Lt", "Lieutenant"),
+    for short, full in (("Ofc", "Officer"), ("Offcr", "Officer"), ("Off", "Officer"), (r"P\.?O", "Officer"), ("Sgt", "Sergeant"), ("Det", "Detective"), ("Lt", "Lieutenant"),
                         ("Cpl", "Corporal"), ("Dep", "Deputy"), ("Capt", "Captain")):
         text = re.sub(rf"\b{short}(s?)\b\.?", rf"{full}\1", text)
     return text

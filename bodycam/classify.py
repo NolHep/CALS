@@ -2,20 +2,21 @@
 
 Agencies post recruiting ads, press conferences and holiday messages to the
 same channels as incident footage, so every upload is filtered on its title
-first and its description second.
+first and its description second. Many videos of arrests and rescues say in
+neither that a body camera filmed them. Those are left for the picture to decide.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from .evidence import about_cameras
 
 _FOOTAGE = re.compile(
     r"\bbody[\s-]*(?:worn)?[\s-]*cam(?:era)?s?\b|\bbodycams?\b|\bBWC\b"
-    r"|\bdash[\s-]*cam(?:era)?s?\b|\bin[\s-]car (?:camera|video)\b",
+    r"|\blapel (?:cam(?:era)?s?|footage|video)\b|\bdash[\s-]*cam(?:era)?s?\b|\bin[\s-]car (?:camera|video)\b",
     re.I,
 )
 _INCIDENT = re.compile(
@@ -30,7 +31,8 @@ _OIS = re.compile(r"\bOIS\b")
 _NOT_INCIDENT = re.compile(
     r"\brecruit|\bnow hiring\b|\bjoin (?:our|the) team\b|\bpodcast\b"
     r"|\b(?:commission|community|council|committee) meeting\b|\bforums?\b|\btown hall\b|\btraining\b|\bacademy\b"
-    r"|\bshooting dashboard\b",
+    r"|\bshooting dashboard\b|\b(?:committee|public|council|budget) hearing\b|\bawards ceremony\b|\baward video\b|\b(?:year|20\d\d) highlights\b"
+    r"|\bnational (?:law enforcement|police) (?:day|week)\b|\bweekly wrap|\bannounc(?:es?|ing) the (?:deployment|launch|rollout) of\b|\binside look\b|\bmake a difference\b|\blearn CPR\b|\bwhat it['\u2019]?s like to be\b",
     re.I,
 )
 
@@ -38,7 +40,7 @@ _NOT_INCIDENT = re.compile(
 _NOT_VIDEO = re.compile(
     r"\b911 (?:call|audio)|\bradio (?:traffic|audio)\b|\bdispatch audio\b|\bstatements?\b"
     r"|\b(?:press|news|media) (?:conference|briefing|availability)\b|\bpresser\b"
-    r"|^update on\b|\bspeaks about\b|\bsurveillance\b|\bstill photo",
+    r"|^update on\b|\bspeaks (?:(?:to|with) .*)?about\b|\baddresses the media\b|\bsurveillance\b|\bstill photo",
     re.I,
 )
 _HAS_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
@@ -76,13 +78,24 @@ _MONTHS = (
     "january february march april may june july august "
     "september october november december"
 ).split()
-_LONG_DATE = re.compile(
-    r"\b(" + "|".join(f"{m[:3]}(?:{m[3:]})?" for m in _MONTHS) + r")\.?\s+"
-    r"(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b",
-    re.I,
-)
+MONTH = "|".join("sept?(?:ember)?" if m == "september" else f"{m[:3]}(?:{m[3:]})?" for m in _MONTHS)
+_LONG_DATE = re.compile(rf"\b({MONTH})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})\b", re.I)
 _SHORT_DATE = re.compile(r"\b(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})\b")
 _ISO_DATE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
+_WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+# "SAN ANTONIO (October 12, 2022) \u2013" is when the agency wrote this, not when it happened.
+# So is the day that a court let it release the video.
+_DATELINE = re.compile(
+    rf"(?:\b(?:[A-Z][\w.'\u2019-]*,?\s+){{1,4}}\((?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\)\s*[-\u2013\u2014]"
+    rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(_WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
+)
+# "Friday, September 2" leaves the year to the reader.
+_NO_YEAR = (
+    rf"(?:\b(?P<weekday>{'|'.join(_WEEKDAYS)})(?: (?:morning|afternoon|evening|night))?,?\s+)?\b(?P<month>(?-i:(?=[A-Z]))(?:{MONTH}))\.?"
+    r"\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:,?\s*\d{4}|[-/:]\s?\d|blo?c?k\b|hundred|precinct|percent|people|years?|days?))"
+)
+_NO_YEAR_TITLE = re.compile(_NO_YEAR, re.I)
+_NO_YEAR_SAID = re.compile(rf"\b(?:on|of|from|regarding|occurred|happened|today|tonight|yesterday|(?:this )?(?:morning|afternoon|evening|night)),?\s+(?:the )?{_NO_YEAR}(?!.{{0,90}}\bwill\b)", re.I)
 
 _WHERE = re.compile(
     r"\b(\d{1,6}(?:-|\s)block (?:of )?(?:[NSEW]\.? )?[A-Z0-9][\w.'-]*(?: [A-Z][\w.'-]*){0,4})"
@@ -99,6 +112,7 @@ _STREET = re.compile(
 class Verdict:
     keep: bool
     reason: str
+    unsure: bool = False  # nothing in writing says what it is
 
 
 def classify(title: str, description: str = "", *, curated: bool = False) -> Verdict:
@@ -120,31 +134,72 @@ def classify(title: str, description: str = "", *, curated: bool = False) -> Ver
     # A description often carries boilerplate, so it needs both signals.
     if _FOOTAGE.search(description) and _INCIDENT.search(text):
         return Verdict(True, "description mentions footage of an incident")
-    return Verdict(False, "no sign of incident footage")
+    return Verdict(False, "no sign of incident footage", unsure=True)
 
 
-def incident_date(title: str, description: str, published: datetime) -> date | None:
-    """Best guess at when the incident happened, never later than its release."""
-    for text in (title, description):
-        found = []
-        for m in _LONG_DATE.finditer(text):
-            month = [x[:3] for x in _MONTHS].index(m.group(1).lower()[:3]) + 1
-            found.append((m.start(), int(m.group(3)), month, int(m.group(2))))
-        for m in _SHORT_DATE.finditer(text):
-            year = int(m.group(4))
-            found.append(
-                (m.start(), year + 2000 if year < 100 else year, int(m.group(1)), int(m.group(3)))
-            )
-        for m in _ISO_DATE.finditer(text):
-            found.append((m.start(), *map(int, m.groups())))
-        for _, year, month, day in sorted(found):
-            try:
-                candidate = date(year, month, day)
-            except ValueError:
-                continue
-            if 2005 <= year and candidate <= published.date():
-                return candidate
-    return None
+# File names have dates without marks: "CarWashShooting 10 09 21", "20220103 - 13", "OIS 011926".
+_NOT_OF_A_BRIEFING = r"(?! (?i:(?:media|press|news) release|cib|briefing)\b)"
+_BARE_DATES = (
+    (re.compile(rf"(?<![\w-])(20[12]\d)([ -]?)([01]\d)\2([0-3]\d)(?![\w/]){_NOT_OF_A_BRIEFING}"), (1, 3, 4)),
+    (re.compile(rf"(?<![\w/-])(?<!\d )([01]?\d) ([0-3]?\d) (20[12]\d|[12]\d(?! \d\d?\b))(?![\w/-])(?! ?(?:block|blk|hours|st|nd|rd|th)\b){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
+    (re.compile(rf"(?<![\w/-])([01]\d)([0-3]\d)((?:20)?[12]\d)(?![\w/-]){_NOT_OF_A_BRIEFING}"), (3, 1, 2)),
+)
+
+
+def _dates(text: str, latest: date, bare: bool = False) -> list[date]:
+    """Every full date in a text up to a day, in the order they stand there."""
+    found = [(m.start(), int(m[3]), month_number(m[1]), int(m[2])) for m in _LONG_DATE.finditer(text)]
+    found += [(m.start(), int(m[4]) + 2000 if len(m[4]) == 2 else int(m[4]), int(m[1]), int(m[3])) for m in _SHORT_DATE.finditer(text)]
+    found += [(m.start(), *map(int, m.groups())) for m in _ISO_DATE.finditer(text)]
+    if bare and not found:
+        text = text.replace("_", " ")
+        found = [(m.start(), int(m[y]) % 100 + 2000, int(m[mo]), int(m[d])) for pattern, (y, mo, d) in _BARE_DATES for m in pattern.finditer(text)]
+    days = [day for _, *ymd in sorted(found) if (day := valid_day(*ymd))]
+    return [day for day in days if day.year >= 2005 and day <= latest]
+
+
+def month_number(name: str) -> int:
+    return next(n for n, month in enumerate(_MONTHS, 1) if month.startswith(name.lower()[:3]))
+
+
+def valid_day(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _in_which_year(match: re.Match | None, released: date, off: int) -> date | None:
+    """The year of "Friday, September 2", if only one fits what came out ``off`` days
+    from ``released`` at most. An agency's release seldom takes longer than some months."""
+    if match is None:
+        return None
+    earliest = released - timedelta(days=off + (90 if off > 40 else 270))
+    days = [valid_day(year, month_number(match["month"]), int(match["day"])) for year in range(earliest.year, released.year + 2)]
+    weekday = (match["weekday"] or "").lower()
+    fit = [d for d in days if d and earliest <= d <= released + timedelta(days=off) and weekday in ("", _WEEKDAYS[d.weekday()])]
+    return fit[0] if len(fit) == 1 else None
+
+
+def incident_date(title: str, description: str, published: datetime, off: int = 0) -> date | None:
+    """Best guess at when the incident happened, never later than its release.
+
+    ``off`` is how many days ``published`` may be wrong by.
+    """
+    released, latest = published.date(), published.date() + timedelta(days=off)
+    # "12/5/25 release of the shooting from 11/22/25": what is shown came first.
+    in_title = min(_dates(title, latest, bare=True), default=None) or _in_which_year(_NO_YEAR_TITLE.search(title), released, off)
+    told = _DATELINE.sub(" ", description)
+    in_text, back = next(iter(_dates(told, latest)), None), timedelta(days=730)  # A year off by ten is a typo.
+    if not in_text:
+        written = [day for m in _DATELINE.finditer(description) for day in _dates(m[0], latest)]
+        in_text = _in_which_year(_NO_YEAR_SAID.search(told[:600]), written[0] if written else released, 0 if written else off)
+        back = timedelta(days=45)  # "Back on Aug. 10" is where the story began.
+    # A title often has the day of the release. The text goes on with the incident's:
+    # "On Tuesday, September 8, 2026, at approximately".
+    if in_title and in_text and timedelta(0) < in_title - in_text <= back:
+        return in_text
+    return in_title or in_text
 
 
 def incident_place(title: str, description: str) -> str | None:

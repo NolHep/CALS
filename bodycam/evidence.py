@@ -19,21 +19,33 @@ PROOFS = {
 
 BODY = re.compile(
     r"\bbody[\s-]*(?:worn[\s-]*)?(?:cams?\b|cameras?\b|footage\b|videos?\b)|\bbodycams?\b|\bBWCs?\b|\bAxon Body\b|\bBCam\b"
+    r"|\blapel (?:cams?|cameras?|footage|videos?)\b"  # what New Mexico calls them
     # "Body and dash camera", "Body-Worn & Vehicle Dashboard Camera"
     r"|\bbody(?:[\s-]*worn)?\s*(?:and|&|/|,)\s*(?:the\s+)?(?:vehicle\s+|patrol\s+|police\s+)?(?:dash|in[\s-]?car|cruiser|car|vehicle)[\s-]*(?:board\s+)?(?:cams?|cameras?|footage|videos?)\b",
     re.I,
 )
 
+_CAMS = r"(?:body[\s-]*(?:worn[\s-]*)?cam(?:era)?s?|bodycams?|BWCs?)"
 # About cameras, not from one.
 _ABOUT = re.compile(
     r"\b(?:now|begin|start)\w*\s+(?:being\s+)?(?:equipped|wearing|using)\b.*\bcameras?\b|\btranslator test"
-    r"|\broll[\s-]?out\b.*\bcameras?\b|\bcameras? roll[\s-]?out\b|\bcameras? (?:community )?meeting\b"
-    r"|\bnow has\b.*\bcameras\b|\bcameras can now\b|\b(?:BWC|body[\s-]*(?:worn )?cameras?) introduction\b"
+    r"|\broll[\s-]?out\b.*\bcameras?\b|\bcameras? (?:public )?roll[\s-]?out\b|\bcameras? (?:community )?meeting\b"
+    r"|\bnow has\b.*\bcameras\b|\bcameras can now\b|\btransparency of body\b"
     r"|\badvances\b.*\bwith body[\s-]*(?:worn )?cameras\b"
     r"|^\s*(?:the\s+)?body[\s-]*worn\s+(?:and|&)\s+in[\s-]?car\s+cameras\s*$"
-    r"|\bcameras? (?:program|policy|policies|demo|training|grant|FAQ|update)\b|\bnew body[\s-]*(?:worn )?cameras\b"
+    r"|\bcameras? (?:program|policy|policies|demo|training|grant|FAQ|update)\b|\bnew body[\s-]*(?:worn )?cam(?:era)?s\b"
+    rf"|\b{_CAMS} (?:pilot|project|demonstration|systems?|unit(?! block)|study|translat\w+|presentation|discussion|deployment|implementation|introduction|announcement|instructional|models|PSA|technology|transfer|intro|presser)\b"
+    rf"|^\s*(?:sample|revising|next generation of)\b.*\b{_CAMS}\b|\b(?:in[\s-]?car|dash) camera technology\b"
+    rf"|^\s*{_CAMS} (?:press|news) conference\s*$"
+    rf"|\b(?:announc|launch|implement|equip|deploy|introduc|unveil)\w*\b(?:(?!footage|video|releas).)*\b{_CAMS}(?!.*(?:footage|video|releas))"
+    r"|\bannual report\b|\buse of force data\b|\binformational meeting\b|\bcameras? (?:audit|policy|program)\b|\bcam(?:era)?s for (?:deputies|officers|police)\b"
     r"|(?<!\bon )(?<!\bfrom )(?<!\bby )\bbody[\s-]*(?:worn )?cameras$|\bhow .*\bcameras? work|\bmedia availability\b.*\bcameras?\b",
     re.I,
+)
+# Several cameras are equipment, unless the title goes on to what they recorded.
+_CAMERAS = re.compile(r"\bbody[\s-]*(?:worn[\s-]*)?cam(?:era)?s\b|\bbodycams\b", re.I)
+_RECORDED = re.compile(
+    r"footage|\bvideos?\b|\bclips?\b|releas|recording|redact|in action|involved|\bOIS\b|custody|incident|arrest|shooting|pursuit|rescue|caught|captur|\bshows?\b|\bfrom\b", re.I
 )
 
 # "The officer's body camera was not activated" is the opposite of proof,
@@ -48,23 +60,33 @@ _DENIED = re.compile(
 _QUOTED = re.compile(r"\u201c[^\u201d]*\u201d|\"[^\"]*\"")
 
 
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+|\s\|\s")
+
+
 def says_so(text: str) -> bool:
     """True when a sentence names a body camera without denying there is footage."""
     text = _QUOTED.sub(" ", text) if BODY.search(_QUOTED.sub(" ", text)) else text
-    return any(BODY.search(s) and not _DENIED.search(s) for s in re.split(r"(?<=[.!?])\s+|\n+|\s\|\s", text))
+    return any(BODY.search(s) and not _DENIED.search(s) for s in _SENTENCE.split(text))
 
 
 def about_cameras(title: str) -> bool:
-    return bool(_ABOUT.search(title))
+    return bool(_ABOUT.search(title) or _CAMERAS.search(title) and not _RECORDED.search(title))
 
 
-# A press conference on the release of footage may show none.
-_TALK = re.compile(r"\b(?:press|news) conference\b|\bmedia briefing\b", re.I)
+# Somebody who talks about footage may show none.
+_TALK = re.compile(
+    r"\b(?:press|news) conference\b|\bmedia briefing\b|\b(?:statement|remarks) (?:on|regarding)\b|\bspeaks? (?:about|on)\b|\b(?:discuss|address)es\b", re.I
+)
+
+
+_PLAYED = re.compile(r"\b(?:contain|includ|show|play|portion)\w*|\bBWC \d", re.I)
 
 
 def in_words(title: str, description: str) -> str | None:
     """Proof in what the agency wrote."""
-    if says_so(title) and not _TALK.search(title):
+    if _TALK.search(title):
+        return "description" if any(_PLAYED.search(s) and says_so(s) for s in _SENTENCE.split(description)) else None
+    if says_so(title):
         return "title"
     return "description" if says_so(description) else None
 

@@ -23,6 +23,7 @@ class Upload:
     # False when the source gave no release date and ``published`` is an
     # estimate (the incident date, or the moment we first saw it).
     dated: bool = True
+    off: int = 0  # how many days ``published`` may be wrong by, if it is known not to be exact
     incident: date | None = None  # when the source states it outright
     place: str | None = None      # street or block, when the source states it
     curated: bool = False         # from a playlist that holds only incident footage
