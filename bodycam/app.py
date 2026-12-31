@@ -19,11 +19,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
 from . import pages, push
-from .catalog import SORTS, Catalog, Incident, Place, locate_zip
+from .catalog import SORTS, Catalog, Incident, Place, key_of, locate_zip
 from .classify import TOPICS
 from .feeds import Fetcher
 from .pages import Head, Listing
 from .poller import Poller
+from .recordings import KINDS
 from .registry import Agency, load
 from .store import Store, stamp
 
@@ -220,7 +221,7 @@ def create_app(
         if asked["q"]:
             return search(request, asked, page)
         shown = [i for i in now.incidents if i.confirmed]
-        lead = pages.home_lead(len(shown), sum(len(i.videos) for i in shown), len({i.publisher.slug for i in shown}))
+        lead = pages.home_lead(len(shown), sum(v["camera"] != "audio" for i in shown for v in i.videos), len({i.publisher.slug for i in shown}))
         return listing(request, asked, page, title="Bodycam Map", path="/", lead=lead, after=pages.states(Counter(i.state for i in shown)))
 
     def search(request: Request, asked: dict, page: int) -> HTMLResponse:
@@ -377,9 +378,10 @@ def create_app(
         return {
             "key": i.key, "url": i.path, "headline": i.headline, "agency": i.publisher.name, "city": i.city if i.located else None, "state": i.state,
             "lat": i.lat, "lon": i.lon, "happened": i.happened, "published": i.published, "topics": list(i.topics), "confirmed": i.confirmed, "story": i.story,
+            "pages": [{"key": key_of(p["id"]), "title": p["title"], "url": p["url"]} for p in i.papers],
             "videos": [
                 {
-                    "id": v["id"], "key": v["key"], "label": v["label"], "title": v["title"], "url": v["url"], "youtube_id": v["youtube_id"], "proof": v["proof"], "plays": v["plays"],
+                    "id": v["id"], "key": v["key"], "label": v["label"], "camera": KINDS[v["camera"]], "title": v["title"], "url": v["url"], "youtube_id": v["youtube_id"], "proof": v["proof"], "plays": v["plays"],
                     "length": v["length"], "recorded": v["recorded"], "published": v["published"], "views": v["views"], "youtube_views": v["watched"],
                 }
                 for v in i.videos

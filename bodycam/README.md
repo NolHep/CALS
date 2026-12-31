@@ -15,7 +15,8 @@ that it checks for new releases every hour and keeps what it finds in
 ## What it does
 
 - Puts every video of one incident on one page: the briefing and each officer's
-  camera, by name, with its length.
+  camera, by name, with its length. Where an agency publishes them, car cameras,
+  street cameras and 911 calls are there too, sorted by kind.
 - Finds a place, a ZIP code, an agency (LAPD works) or words, in one box. Common
   words stand for each other, so "chase" finds a pursuit. When nothing has all of
   the words, it shows what has most of them and says so.
@@ -26,7 +27,8 @@ that it checks for new releases every hour and keeps what it finds in
 - Keeps a list of saved videos in the visitor's browser. The list's address can
   be sent to somebody else.
 
-Every page works without script, except saving, sharing and following.
+Every page works without script, except saving, sharing, following and the box
+that searches a long list of cameras.
 
 ## Sources
 
@@ -44,6 +46,23 @@ footage are not used.
 - 20 places that put out footage once, on a page of its own. These are listed by
   hand in `single_releases.json` and are not checked for more. Four of them are
   not agencies: two sets of court exhibits and two records-request releases.
+
+Some release pages play the recordings themselves. For those of Chicago's
+oversight office, the New York attorney general, the Sacramento, Colorado Springs
+and South Portland police and Judicial Watch, `recordings.py` finds every player
+on the page and works out from its title whose camera it was. `recorded.json` holds
+the 5,550 that were found before the server did so itself. A page is read when it
+turns up, weekly for 60 days, and then every 60 days. Recordings that are taken
+down there disappear here at the next reading.
+
+- New York, Chicago, Judicial Watch, Colorado Springs and South Portland use Vimeo.
+  Its `robots.txt` does not allow automated visits, so nothing is ever read from
+  Vimeo: there are no lengths (except where the agency's page gives them) and no
+  pictures, and only the visitor's browser finds out whether a video plays here.
+  A line under the player links to the agency's page in case it does not.
+- Sacramento uses YouTube playlists, of which YouTube shows 100 videos. Eight are
+  longer, and those incidents say so.
+- Chicago's calls and radio traffic are on SoundCloud and are not listed.
 
 A source is one of these kinds:
 
@@ -64,7 +83,8 @@ dates and older videos.
 ## What counts as body camera footage
 
 A release is listed only when something shows that it has body camera footage.
-Its page says which of these it was:
+One of its recordings is enough, and one from a car or street camera is not. The
+page says which of these it was:
 
 - the title or description says so
 - the agency's own page says so
@@ -79,8 +99,8 @@ stock sentences such as "Subscribe for more bodycam footage".
 Everything else is kept but hidden until someone follows the "Show unconfirmed"
 link, or adds `unproven=1` to an address. The map, `/feed.xml` and the API follow
 the same rule. Unconfirmed does not mean there is no such footage: it is mostly
-briefings where the stills show an officer talking, and videos on Vimeo, Google
-Drive and Facebook, which are not looked into.
+briefings where the stills show an officer talking, and videos in Google Drive and
+on Facebook, which are not looked into.
 
 YouTube keeps three stills from inside each video. After every check, new videos
 that nothing in writing vouches for have their stills read by
@@ -134,7 +154,8 @@ On an iPhone or iPad this only works once the site is on the Home Screen.
 "Report a problem" under a video stores what was sent in the `reports` table and
 writes one line to the log that starts with `report:`. Somebody has to read them.
 Putting a video's key, the part of its address after `/v/`, in `BODYCAM_HIDE` takes
-it off the site. At most 60 reports an hour are taken.
+it off the site. To take off everything from one release page, use the page's own
+key, which the API gives under `pages`. At most 60 reports an hour are taken.
 
 ## View counts
 
@@ -183,6 +204,8 @@ Railway does, so change it when hosting elsewhere.
 - Releases with only security camera or bystander video are left out.
 - Chicago cases whose clips are labelled only "Video Clip" are left out too,
   because nothing says a police camera recorded them.
+- A few titles do not say which camera it was. Those recordings are listed under
+  "Other recordings", or as body cameras when a camera's stamp is in the picture.
 - A county agency's incident counts for its county, but one from a state agency
   counts only for the town, because nothing says which county a town is in.
 

@@ -7,8 +7,9 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import clock, stills
 from .classify import classify, incident_date, incident_place, up_to_street
@@ -16,6 +17,7 @@ from .evidence import in_words
 from .feeds import Fetcher
 from .models import FeedError, Upload
 from .places import locate
+from .recordings import Recording, at, camera, readable
 from .registry import Agency
 from .store import Store, stamp
 
@@ -27,6 +29,8 @@ CHECKED = Path(__file__).with_name("checked.json")
 # What was read about each video before the server did so itself: its length,
 # the camera's clock, the agency's description, whether it plays on other sites.
 READ = Path(__file__).with_name("read.json")
+# The recordings on each release page, read the same way and before the server did.
+RECORDED = Path(__file__).with_name("recorded.json")
 
 
 def _row(agency: Agency, u: Upload, now: datetime) -> dict:
@@ -91,6 +95,83 @@ def poll_all(agencies: list[Agency], fetcher: Fetcher, store: Store) -> int:
         return sum(pool.map(lambda a: poll_agency(a, fetcher, store), agencies))
 
 
+def _worn(r: Recording, page: dict, alone: bool) -> str:
+    """Proof that a recording on a release page is from a body camera."""
+    if said := in_words(r.label, ""):
+        return said
+    kind, _ = camera(r.label)
+    # An officer's name says whose camera it is, and the page says of what sort.
+    # A recording without a name is what the page is about, if it is the only one.
+    named = kind == "person" or alone and not r.label
+    return "page" if r.worn or kind == "body" or named and page["proof"] else ""
+
+
+def _not_before(happened: date, posted: str) -> str:
+    """The middle of a year ("9 years ago") can lie before the incident. The video
+    then came out in what was left of that year."""
+    day = date.fromisoformat(posted[:10])
+    if day >= happened:
+        return posted
+    return f"{happened + (max(day + timedelta(days=183), happened) - happened) / 2}T00:00:00Z"
+
+
+def attach(store: Store, page: dict, found: list[Recording], now: datetime, known: dict[str, dict] | None = None) -> int:
+    """List what a release page plays as part of that release. Returns how many
+    recordings are new. ``known`` has what was found out about some already."""
+    known, before = known or {}, store.parts(page["id"])
+    # What the page had when it was first read is as old here as the page.
+    since = stamp(now) if before else page["first_seen"]
+    # Followers who were told of the release do not hear of each recording.
+    told = len(store.unannounced([page["id"], *before])) <= len(before)
+    new = set()
+    for r in found:
+        own = r.published and not page["dated"]
+        facts = {"published": stamp(r.published) if own else page["published"], "by_month": 0 if own else page["by_month"], **known.get(r.id, {})}
+        if page["incident_date"] and not page["dated"]:
+            facts["published"] = _not_before(date.fromisoformat(page["incident_date"]), facts["published"])
+        row = {
+            **{k: page[k] for k in ("agency_id", "incident_date", "place", "city", "lat", "lon", "located")},
+            "id": r.id, "title": r.label or page["title"], "description": "", "url": r.url, "youtube_id": r.youtube_id,
+            "published": facts["published"], "dated": r.dated if own else page["dated"],
+            "first_seen": since, "length": r.length, "watched": r.watched, "part_of": page["id"],
+        }
+        if store.add(row):
+            new.add(r.id)
+        if r.id in new or r.id in known:  # "8 years ago" is no better the second time
+            store.learn(r.id, **facts)
+    store.record_checks({r.id: _worn(r, page, len(found) == 1) for r in found}, now)
+    # Agencies take recordings down. If none is left the page has changed its
+    # look instead. YouTube's are not always all in its list.
+    here = {r.id for r in found}
+    if any(i.startswith("vimeo:") for i in here):
+        store.forget({i for i in before - here if i.startswith("vimeo:")})
+    if told:
+        store.announce(new)
+    return len(new)
+
+
+def read_pages(fetcher: Fetcher, store: Store, limit: int = 40) -> int:
+    """Find the recordings that play on agencies' own release pages."""
+    now, new, refused, read = datetime.now(timezone.utc), 0, set(), 0
+    for page in store.to_open(now):
+        host = urlparse(page["url"]).hostname
+        if not readable(page["url"]) or host in refused:
+            continue
+        if read == limit:
+            break
+        read += 1
+        try:
+            found, more_on = fetcher.recordings(page["url"], page["title"])
+        except FeedError as exc:
+            log.warning("%s: %s", page["id"], exc)
+            refused.add(host)
+            store.learn(page["id"], refused_at=stamp(now))
+            continue
+        new += attach(store, page, found, now)
+        store.learn(page["id"], opened_at=stamp(now), more_on=more_on)
+    return new
+
+
 def _stored(row: dict, **changes) -> Upload:
     """A stored video as its source would list it again."""
     row = row | changes
@@ -104,10 +185,19 @@ def _stored(row: dict, **changes) -> Upload:
 def check_stored(agencies: list[Agency], store: Store) -> None:
     """Apply today's rules, and what was already read, to what earlier versions stored."""
     now, by_id = datetime.now(timezone.utc), {a.id: a for a in agencies}
-    checked, read = json.loads(CHECKED.read_text()), json.loads(READ.read_text())
+    checked, read, recorded = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED))
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
+    store.record_checks({i: proof for i, proof in proofs.items() if i in recorded["pages"]}, now)
     for row in store.all():
+        if row["id"] in recorded["pages"] and not row["opened_at"]:
+            shipped = recorded["pages"][row["id"]]
+            found = [at(**r) for r in shipped["recordings"]]
+            attach(store, row, found, now, shipped["known"])
+            store.learn(row["id"], opened_at=recorded["when"], more_on=shipped["more_on"])
+    for row in store.all():
+        if row["part_of"]:
+            continue
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
         said = facts.pop("description", "")
         text = row["description"] or said
@@ -206,6 +296,7 @@ class Poller(threading.Thread):
             log.info("stills can be read")
         while not self._stopping.is_set():
             self._step("poll found %d new video(s)", poll_all, self._agencies, self._fetcher, self._store)
+            self._step("release pages play %d new recording(s)", read_pages, self._fetcher, self._store)
             self._step("stills proved %d video(s)", check_new, self._agencies, self._store)
             if self._site:
                 self._step("asked how %d video(s) play", ask_player, self._fetcher, self._store, self._site)

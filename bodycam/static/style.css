@@ -55,8 +55,14 @@ form[role=search] input { flex: 1 1 260px; min-width: 0; }
 .away img { position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: .3; filter: blur(12px); }
 .away div { position: relative; max-width: 26em; padding: 20px; }
 .away a { color: #fff; font-weight: 600; }
+.turn { display: flex; flex-wrap: wrap; gap: 2px 18px; justify-content: space-between; margin: 0 0 10px; font-size: 15px; }
 .actions { margin: 0 0 4px; }
+details { padding: 6px 0; border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; }
+#among { width: min(320px, calc(100% - 90px)); height: 38px; padding: 0 8px; }
 .cameras { columns: 220px; margin: 0; padding: 0; list-style: none; }
+details .cameras { padding: 4px 0 8px; }
 .cameras li { margin: 0; padding: 3px 0; break-inside: avoid; }
 .cameras [aria-current] { font-weight: 600; }
 .said { white-space: pre-line; }

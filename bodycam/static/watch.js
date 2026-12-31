@@ -19,4 +19,29 @@
   };
   document.addEventListener("visibilitychange", count);
   count();
+
+  // A few incidents have hundreds of recordings. Typing leaves the names that match.
+  const among = document.getElementById("among");
+  if (among) {
+    const lists = [...document.querySelectorAll("details")];
+    const open = lists.map((d) => d.open);
+    among.hidden = false;
+    among.addEventListener("input", () => {
+      const words = among.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let all = 0;
+      lists.forEach((d, n) => {
+        let left = 0;
+        const kind = d.firstElementChild.textContent.toLowerCase();
+        for (const li of d.querySelectorAll("li")) {
+          const name = `${li.firstChild.textContent} ${kind}`.toLowerCase();
+          li.hidden = !words.every((w) => name.includes(w));
+          left += !li.hidden;
+        }
+        d.hidden = words.length > 0 && !left;
+        d.open = words.length ? left > 0 : open[n];
+        all += left;
+      });
+      among.parentElement.querySelector("small").textContent = words.length ? `${all.toLocaleString("en-US")} found` : "";
+    });
+  }
 }

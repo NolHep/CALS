@@ -107,8 +107,13 @@ def group(videos: list[dict], house: dict[str, str] | None = None) -> list[list[
     and the archive's copy of it all speak for the same police."""
     house, sets, facts = house or {}, _Sets(), {}
     named, filed, dated, posted = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
+    here = {v["id"] for v in videos}
     for v in videos:
         i, agency = v["id"], house.get(v["agency_id"], v["agency_id"])
+        if v.get("part_of") in here:
+            sets.join(v["part_of"], i)
+        if v.get("recording"):
+            continue  # its title names a camera, not an incident
         # One video may name the town where another only stands for the county.
         town = v["city"] if v.get("located") and not v["city"].endswith((" County", " Parish")) else ""
         facts[i] = f = {"said": _said(v), "cases": _cases(v), "kinds": _kinds(v), "city": town, "recorded": v.get("recorded")}
@@ -148,7 +153,7 @@ def group(videos: list[dict], house: dict[str, str] | None = None) -> list[list[
     # Cameras of one agency running at the same moment filmed the same thing.
     running = defaultdict(list)
     for v in videos:
-        if v.get("recorded"):
+        if v.get("recorded") and not v.get("recording"):
             running[house.get(v["agency_id"], v["agency_id"])].append((datetime.fromisoformat(v["recorded"]), v["id"]))
     for ids in running.values():
         ids.sort()
@@ -195,6 +200,7 @@ _VIEWS = (
     (re.compile(r"\bsurveillance\b|\bcctv\b|\bring\b", re.I), "Security camera"),
     (re.compile(r"\b911\b|\b9-1-1\b", re.I), "911 call"),
     (re.compile(r"\bRAW\b", re.I), "Raw video"),
+    (re.compile(r"\badditional (?:footage|videos?)\b", re.I), "More footage"),
     (re.compile(r"\bbriefings?\b|\bdebrief\w*|\boverview\b|\bsummary\b|\bpress conference\b|\bupdate\b|\bnarrated\b|\breview\b|\bbriefs\b", re.I), "Briefing"),
 )
 

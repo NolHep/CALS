@@ -1,0 +1,402 @@
+"""The recordings on agencies' own release pages: found, named, listed and played."""
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from bodycam import pages, poller, push
+from bodycam.app import create_app
+from bodycam.catalog import Catalog, key_of
+from bodycam.feeds import Fetcher, videos_in
+from bodycam.models import FeedError
+from bodycam.poller import attach, check_stored, read_pages
+from bodycam.recordings import at, camera, on_page, readable
+from bodycam.registry import Agency
+from bodycam.store import Store, stamp
+
+NOW = datetime.now(timezone.utc)
+SITE = "https://map.example"
+COPA, SAC = "https://www.chicagocopa.org/case/2026-1/", "https://www.cityofsacramento.gov/police/march-18--2018"
+
+
+# What the pages look like
+
+CHICAGO = """
+<h4 class="modal-title" id="label465082977">
+    BWC 1 | Shooting officer 1 | Captures OIS </h4><iframe src=""></iframe>
+<h4 class="modal-title" id="label465083616"> 3rd Party 2 &#124; Bystander video </h4><iframe src=""></iframe>
+<h4 class="modal-title" id="label9001"> OEMC Transmission 1 </h4>
+<script>go("#label465082977", "https://player.vimeo.com/video/465082977"); go("#label465083616", "https://player.vimeo.com/video/465083616");</script>
+"""
+NEW_YORK = """
+<iframe src="https://www.googletagmanager.com/ns.html"></iframe><h2>Before the page itself</h2>
+<main><h1>Body-worn camera footage</h1>
+<h3>Officer Cianfrocco</h3><iframe src="https://ag.ny.gov/media/oembed?url=https%3A//vimeo.com/938791835/6c6327a91a%3Fshare%3Dcopy&amp;max_width=0" title="Win Rozario: Officer Cianfrocco"></iframe>
+<h3>Win Rozario</h3><iframe src="https://ag.ny.gov/media/oembed?url=https%3A//vimeo.com/938791999/aaaaaaaaaa" title="Win Rozario: Officer Alongi"></iframe></main>
+"""
+JUDICIAL_WATCH = """<script>window.JWVimeoVideos = [{"title":"20210106-RIOTOUS_ACTS-US_CAPITOL_COMPLEX-2 (10)","embed":"https:\\/\\/player.vimeo.com\\/video\\/1206539980?h=0dcf444b6f","duration":7529},
+{"title":"Elsewhere","embed":"https:\\/\\/example.com\\/1","duration":3}];</script>"""
+SACRAMENTO = """
+<iframe src="https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLcase" allowfullscreen></iframe>
+<iframe src="https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLcase"></iframe>
+<iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe>
+<iframe src="https://www.youtube.com/embed/https://www.youtube.com/playlist?list=PLwrong"></iframe>
+"""
+
+
+@pytest.mark.parametrize("url,page,ids,labels", [
+    (COPA, CHICAGO, ["vimeo:465082977", "vimeo:465083616"], ["BWC 1 | Shooting officer 1 | Captures OIS", "3rd Party 2 | Bystander video"]),
+    ("https://ag.ny.gov/osi/footage/win-rozario", NEW_YORK, ["vimeo:938791835", "vimeo:938791999"], ["Officer Cianfrocco", "Officer Alongi"]),
+    ("https://www.judicialwatch.org/january6bodycam/", JUDICIAL_WATCH, ["vimeo:1206539980"], ["20210106-RIOTOUS_ACTS-US_CAPITOL_COMPLEX-2 (10)"]),
+    ("https://southportland.gov/m/newsflash/home/detail/366", '<a href="https://player.vimeo.com/video/1107873007" target="_blank">Dash Cam</a><a href="/x">Other</a>', ["vimeo:1107873007"], ["Dash Cam"]),
+    (SAC, SACRAMENTO, ["yt:aaaaaaaaaaa"], [""]),
+])
+def test_recordings_on_a_page(url, page, ids, labels):
+    found, lists = on_page(url, page)
+    assert ([r.id for r in found], [r.label for r in found]) == (ids, labels)
+    assert lists == (["PLcase", "PLwrong"] if url == SAC else [])
+    assert readable(url) and on_page(url, "<html>A new layout</html>") == ([], [])
+
+
+def test_the_address_of_a_recording_has_its_key():
+    assert at("https://player.vimeo.com/video/1206539980?dnt=1&amp;h=0dcf444b6f").url == "https://vimeo.com/1206539980/0dcf444b6f"
+    assert at("https://vimeo.com/465082977").url == "https://vimeo.com/465082977"
+    assert at("https://youtu.be/aaaaaaaaaaa", "Officer 2").youtube_id == "aaaaaaaaaaa"
+    assert at("https://example.com/video/1234567") is None and not readable("https://example.com/")
+
+
+@pytest.mark.parametrize("label,kind,name", [
+    # Chicago
+    ("BWC 1 | Shooting officer 1 | Captures OIS", "body", "Body camera 1, shooting officer 1, captures the shooting"),
+    ("Log #2020-3664 POD 2", "fixed", "Street camera 2"),
+    ("3rd Party 2 | Bystander video | Video shows OIS", "phone", "Phone 2, shows the shooting"),
+    ("3rd Party Residential Video 3 | Prior to OIS", "fixed", "Home camera 3, before the shooting"),
+    ("ICC 2 | Arrives after OIS", "car", "Car camera 2, arrives after the shooting"),
+    ("Video Clip", "other", "Video"),
+    # Sacramento
+    ("26-61120 OIS 3100 Block of Northstead Dr, 3/10/26 - ICC Officer Panen", "car", "Car camera, Officer Panen"),
+    ("20-109783 OIS 7400 Block W Stockton Blvd - BWC Ofc. Gordon-1", "body", "Officer Gordon 1"),
+    ("20-109783 OIS 7400 Block W Stockton Blvd \u2013 Air Support-1", "air", "Helicopter 1"),
+    ("18-82449:Officer Involved Shooting 7500 Block of 29th St-Body Worn Camera 1 (Mercadal)", "body", "Body camera 1, Mercadal"),
+    ("18- 82449:Officer Involved Shooting 7500 Block of 29th St-911 Call", "audio", "911 call"),
+    ("18-82449: Officer Mercadal Interview - sub", "other", "Interview, Officer Mercadal, sub"),
+    ("SPD 17-213375: Home Surveillance 1-Officer Involved Shooting 38th St/20th Av", "fixed", "Home security camera 1"),
+    ("2nd Release:SPD 17-213375: Video 9-Officer Involved Shooting 38th St/20th Av", "other", "Video 9"),
+    ("23-258736: OIS - 300 Block of L Street 9/12/23 - 12th St and J St DOT Camera", "fixed", "12th St and J St DOT Camera"),
+    ("#22-105434: Officer Involved Shooting at 44th Street & 23rd Ave BWC Officer Bruce", "body", "Officer Bruce"),
+    ("#20-218432: Officer Involved Shooting in the 2900 Block of Ramona Ave.", "", "Briefing"),
+    ("2025-178880 Officer-Involved Shooting: 3100 Block of Occidental Dr - July 14, 2025", "", "Briefing"),
+    ("21-78997 Officer-Involved Shooting 5900 block of Tangerine Ave - Narrated Video", "", "Briefing"),
+    # New York
+    ("Officer Cianfrocco", "person", "Officer Cianfrocco"),
+    ("Sgt. Liadka BWC", "body", "Sergeant Liadka"),
+    ("Security Camera - 4 Bedford Street North", "fixed", "Security camera, 4 Bedford Street North"),
+    # The District of Columbia
+    ("20210106-RIOTOUS_ACTS-US_CAPITOL_COMPLEX-2 (10)", "other", "Riotous acts, US Capitol complex 2 (10)"),
+    ("Axon_Body_3_Video_2021-01-06_1745 (2)", "body", "Body camera, 5:45 p.m. (2)"),
+    ("", "other", "Video"),
+])
+def test_whose_camera_it_was(label, kind, name):
+    assert camera(label) == (kind, name)
+
+
+# Reading them
+
+def playlist(name, *videos, total=None):
+    """A playlist as YouTube shows it, with its own count of its videos."""
+    items = [{"lockupViewModel": {"contentId": i, "contentType": "LOCKUP_CONTENT_TYPE_VIDEO", "metadata": {"lockupMetadataViewModel": {
+        "title": {"content": title}, "metadata": {"metadataRows": [{"metadataParts": [{"text": {"content": "8y ago"}}]}]}}}}} for i, title in videos]
+    header = {"parts": [{"text": {"content": name}}, {"text": {"content": f"{total or len(videos):,} videos"}}]}
+    return "<script>var ytInitialData = " + json.dumps({"header": header, "contents": items}) + ";</script>"
+
+
+def fetcher(handler):
+    return Fetcher(httpx.Client(transport=httpx.MockTransport(handler)), pause=0)
+
+
+def test_a_page_with_playlists():
+    lists = {
+        "PLcase": playlist("29th Street", ("bbbbbbbbbbb", "18-82449: 7500 Block of 29th Street - BWC 1"), ("aaaaaaaaaaa", "18-82449: 7500 Block of 29th Street - 911 Call"), total=1361),
+        "PLwrong": playlist("Gilgunn", ("ccccccccccc", "22-183665 OIS at the 5600 Block of Gilgunn Way - BWC Officer Vang")),
+    }
+
+    def answer(request):
+        if request.url.path == "/playlist":
+            return httpx.Response(200, text=lists[request.url.params["list"]])
+        return httpx.Response(200, text=SACRAMENTO)
+
+    found, more_on = fetcher(answer).recordings(SAC, "Officer-involved shooting, 7500 block of 29th Street")
+    # The video on the page is in the list too, where it has a name. Another incident's list was put there by mistake.
+    assert [(r.id, camera(r.label)[1]) for r in found] == [("yt:aaaaaaaaaaa", "911 call"), ("yt:bbbbbbbbbbb", "Body camera 1")]
+    assert more_on == "PLcase:1361" and videos_in(lists["PLwrong"]) == 1
+
+
+@pytest.mark.parametrize("status,label", [(200, "Officer 3 BWC"), (401, "")])
+def test_youtube_is_asked_what_an_unnamed_video_is_called(status, label):
+    def answer(request):
+        if request.url.path == "/oembed":
+            return httpx.Response(status, json={"title": "Officer 3 BWC"})
+        return httpx.Response(200, text='<iframe src="https://www.youtube.com/embed/aaaaaaaaaaa"></iframe>')
+
+    (r,), more_on = fetcher(answer).recordings(SAC)
+    assert (r.label, more_on) == (label, "")
+
+
+# Keeping them
+
+AGENCIES = [
+    Agency(id="copa", name="Chicago Civilian Office of Police Accountability", city="Chicago", state="IL", lat=41.88, lon=-87.63, kind="chicago_copa", source="copa", home="https://www.chicagocopa.org"),
+    Agency(id="spd", name="Sacramento Police Department", city="Sacramento", state="CA", lat=38.58, lon=-121.49, kind="single", source="spd", home="https://www.cityofsacramento.gov"),
+]
+
+
+def page_row(page_id, url, title, agency_id="copa", days=2, **more):
+    city, lat, lon = ("Chicago", 41.88, -87.63) if agency_id == "copa" else ("Sacramento", 38.58, -121.49)
+    day = stamp(NOW - timedelta(days=days))
+    return dict(id=page_id, agency_id=agency_id, title=title, description="", url=url, youtube_id=None, published=day, dated=1, incident_date=None,
+                place="400 W. Blackhawk", city=city, lat=lat, lon=lon, located=1, first_seen=day) | more
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(str(tmp_path / "b.sqlite3"))
+    s.add(page_row("copa:1", COPA, "Officer Involved Shooting Near 400 W. Blackhawk", incident_date="2026-10-02",
+                   description="Preliminary information indicates this incident began when officers saw a man with a gun."))
+    s.add(page_row("spd:1", SAC, "Officer-involved shooting, 7500 block of 29th Street", "spd", published="2018-03-18T00:00:00Z", dated=0, incident_date="2018-03-18"))
+    s.record_checks({"copa:1": "page", "spd:1": "page"}, NOW)
+    yield s
+    s.close()
+
+
+def paper(store, page_id="copa:1"):
+    return next(r for r in store.all() if r["id"] == page_id)
+
+
+def recording(n, label, **more):
+    return at(f"https://player.vimeo.com/video/{1000000 + n}", label, **more)
+
+
+THREE = [recording(1, "BWC 1 | Shooting officer"), recording(2, "ICC 1 | After OIS"), recording(3, "911 Call 1")]
+
+
+def proofs(store):
+    return {r["title"]: r["proof"] for r in store.all() if r["part_of"]}
+
+
+def test_a_recording_has_the_place_and_day_of_its_page(store):
+    page = paper(store)
+    assert attach(store, page, THREE, NOW) == 3 and attach(store, page, THREE, NOW) == 0
+    rows = [r for r in store.all() if r["part_of"] == "copa:1"]
+    assert {(r["city"], r["place"], r["incident_date"], r["published"], r["first_seen"]) for r in rows} == {
+        ("Chicago", "400 W. Blackhawk", "2026-10-02", page["published"], page["first_seen"])}
+    assert proofs(store) == {"BWC 1 | Shooting officer": "title", "ICC 1 | After OIS": "", "911 Call 1": ""}
+
+
+@pytest.mark.parametrize("labels,said,found", [
+    (["Officer Alongi", "Security camera"], "page", ["page", ""]),  # a name says whose camera, the page of what sort
+    (["Officer Alongi", "Security camera"], "", ["", ""]),
+    ([""], "page", ["page"]),  # nothing but one video without a name
+    ([""], "", [""]),
+    (["", "Interview"], "page", ["", ""]),
+])
+def test_what_proves_a_recording(tmp_path, labels, said, found):
+    s = Store(str(tmp_path / "p.sqlite3"))
+    s.add(page_row("copa:1", COPA, "Release"))
+    s.record_checks({"copa:1": said}, NOW)
+    attach(s, paper(s), [recording(n, label) for n, label in enumerate(labels)], NOW)
+    assert [r["proof"] for r in s.all() if r["part_of"]] == found
+    s.close()
+
+
+def test_recordings_can_be_added_and_taken_down(store):
+    attach(store, paper(store), THREE, NOW)
+    later = NOW + timedelta(days=9)
+    assert attach(store, paper(store), [THREE[0], recording(4, "BWC 2")], later) == 1
+    assert {r["title"]: r["first_seen"] for r in store.all() if r["part_of"]} == {"BWC 1 | Shooting officer": paper(store)["first_seen"], "BWC 2": stamp(later)}
+    # A page without any has a new layout. A playlist does not always show all of its videos.
+    attach(store, paper(store), [], later)
+    tube = [at(f"https://youtu.be/{x * 11}", f"BWC {x}") for x in "ab"]
+    attach(store, paper(store, "spd:1"), tube, NOW)
+    attach(store, paper(store, "spd:1"), tube[:1], later)
+    assert len(store.parts("copa:1")) == 2 and len(store.parts("spd:1")) == 2
+
+
+@pytest.mark.parametrize("posted,kept", [("2018-07-01", "2018-07-01"), ("2017-12-31", "2018-05-10"), ("2016-01-01", "2018-03-18")])
+def test_nothing_is_posted_before_it_happened(store, posted, kept):
+    video = at("https://youtu.be/aaaaaaaaaaa", "BWC 1", published=datetime.fromisoformat(posted + "T00:00:00+00:00"))
+    attach(store, paper(store, "spd:1"), [video], NOW)
+    assert [r["published"][:10] for r in store.all() if r["part_of"]] == [kept]
+
+
+def test_reading_a_page_again_keeps_the_dates_that_are_known(store):
+    page, guess = paper(store, "spd:1"), datetime(2018, 7, 1, tzinfo=timezone.utc)
+    video, later = (at(f"https://youtu.be/{x * 11}", "BWC 1", published=guess) for x in "ab")
+    attach(store, page, [video], NOW, {video.id: {"published": "2019-03-01T00:00:00Z", "by_month": 1}})
+    attach(store, page, [video, later], NOW)
+    assert {r["id"]: (r["published"][:10], r["by_month"]) for r in store.all() if r["part_of"]} == {video.id: ("2019-03-01", 1), later.id: ("2018-07-01", 0)}
+
+
+class Reader:
+    """Stands in for the agencies' sites."""
+
+    def __init__(self, *refuse):
+        self.refuse, self.asked = refuse, []
+
+    def recordings(self, url, title):
+        self.asked.append(url)
+        if url in self.refuse:
+            raise FeedError("403")
+        return THREE, "PLx:300"
+
+
+def test_pages_are_read_once_and_again_after_a_while(store, monkeypatch):
+    reader = Reader()
+    assert read_pages(reader, store) == 3 and reader.asked == [COPA, SAC]  # the same three stay with the first page
+    assert paper(store)["more_on"] == "PLx:300" and read_pages(reader, store) == 0 and len(reader.asked) == 2
+    store.learn("copa:1", opened_at=stamp(NOW - timedelta(days=8)))
+    store.learn("spd:1", opened_at=stamp(NOW - timedelta(days=8)))
+    read_pages(reader, store)
+    assert reader.asked[2:] == [COPA]  # the other came out years ago
+
+
+def test_a_page_that_fails_does_not_hold_up_the_others_of_its_site(store):
+    second = COPA.replace("2026-1", "2026-2")
+    store.add(page_row("copa:2", second, "Another", days=3))
+    store.add(page_row("copa:3", "https://elsewhere.example/", "Not a page that can be read", days=1))
+    reader = Reader(COPA)
+    read_pages(reader, store)
+    assert reader.asked == [COPA, SAC] and paper(store)["opened_at"] is None  # the site is left alone for this round
+    read_pages(reader, store)
+    assert reader.asked[2:] == [second]
+    store.add(page_row("copa:4", COPA.replace("2026-1", "2026-4"), "One more", days=9))
+    store.learn("copa:1", refused_at=stamp(NOW - timedelta(hours=7)))
+    read_pages(reader, store)
+    assert reader.asked[3:] == [COPA.replace("2026-1", "2026-4"), COPA]  # what failed comes last
+    store.learn("copa:1", refused_at=stamp(NOW - timedelta(hours=7)))
+    reader.refuse = ()
+    read_pages(reader, store)
+    assert reader.asked[5:] == [COPA] and paper(store)["opened_at"]
+
+
+def test_what_was_shipped_is_added_once(store, tmp_path, monkeypatch):
+    shipped = {"when": stamp(NOW), "pages": {"copa:1": {"more_on": "", "recordings": [
+        {"address": "https://vimeo.com/1000001", "label": "BWC 1"}, {"address": "https://vimeo.com/1000002/0dcf444b6f", "label": "File_2", "worn": True, "length": 61}],
+        "known": {"vimeo:1000001": {"published": "2026-12-01T00:00:00Z", "by_month": 1}}}, "copa:99": {"more_on": "", "recordings": [], "known": {}}}}
+    (tmp_path / "r.json").write_text(json.dumps(shipped))
+    monkeypatch.setattr(poller, "RECORDED", tmp_path / "r.json")
+    for _ in range(2):
+        check_stored(AGENCIES, store)
+        rows = {r["id"]: r for r in store.all() if r["part_of"]}
+        assert {i: (r["proof"], r["length"], r["by_month"]) for i, r in rows.items()} == {"vimeo:1000001": ("title", None, 1), "vimeo:1000002": ("page", 61, 0)}
+        store.add({**rows["vimeo:1000001"], "title": "BWC 1 | Shooting officer"})  # read again since
+
+
+def test_the_shipped_recordings_can_be_read():
+    pages_read = json.loads(poller.RECORDED.read_text())["pages"]
+    found = [at(**r) for p in pages_read.values() for r in p["recordings"]]
+    assert len(found) > 5000 and all(found)
+    assert all(p["known"].keys() <= {at(**r).id for r in p["recordings"]} for p in pages_read.values())
+
+
+# Showing them
+
+@pytest.fixture
+def client(store):
+    attach(store, paper(store), THREE, NOW)
+    return TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+
+
+def watch(client, key):
+    page = client.get(f"/v/{key}")
+    return client.get(page.headers["location"]) if page.status_code == 301 else page
+
+
+def test_an_incident_lists_every_camera(client, store):
+    (i,) = client.get("/api/incidents", params={"location": "Chicago, IL"}).json()["incidents"]
+    assert (i["headline"], len(i["videos"])) == ("Officer-involved shooting near 400 W. Blackhawk", 3)
+    assert i["pages"] == [{"key": key_of("copa:1"), "title": "Officer Involved Shooting Near 400 W. Blackhawk", "url": COPA}]
+    assert [(v["label"], v["camera"]) for v in i["videos"]] == [
+        ("Body camera 1, shooting officer", "Body cameras"), ("Car camera 1, after the shooting", "Car cameras"), ("911 call 1", "Calls and radio")]
+    page = watch(client, i["key"]).text
+    assert 'src="https://player.vimeo.com/video/1000001?dnt=1"' in page and f'<a href="{COPA}">watch it on chicagocopa.org</a>' in page
+    assert re.findall(r"<summary>(.*?) <small>", page) == ["Body cameras", "Car cameras", "Calls and radio"] and page.count("<details open>") == 3
+    assert "3 recordings of this incident" in page and re.search(r"1 of 3</small></span> <span>Next: <a [^>]*>Car camera 1, after the shooting</a>", page)
+    assert "Preliminary information indicates this incident began" in page and 'id="among"' not in page
+    # Calls are not videos, and the page that stands for the recordings is not one either.
+    assert "3 videos of 2 incidents, published by 2 US agencies" in client.get("/").text
+
+
+def test_the_old_address_of_a_page_opens_its_first_recording(client):
+    answer = client.get(f"/v/{key_of('copa:1')}")
+    assert answer.status_code == 301 and f"/v/{key_of('vimeo:1000001')}/" in answer.headers["location"]
+
+
+def test_views_of_the_page_still_count(client, store):
+    store.view("copa:1")
+    client.post("/api/view", params={"id": key_of("vimeo:1000002")})
+    assert Catalog(AGENCIES, store).incidents[0].views == 2
+
+
+@pytest.mark.parametrize("withheld,left", [("copa:1", 0), ("vimeo:1000001", 2)])
+def test_withholding_a_page_or_a_recording(store, monkeypatch, withheld, left):
+    attach(store, paper(store), THREE, NOW)
+    monkeypatch.setenv("BODYCAM_HIDE", key_of(withheld))
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    assert client.get(f"/v/{key_of(withheld)}").status_code == 404
+    assert [len(i["videos"]) for i in client.get("/api/incidents", params={"unproven": 1, "location": "Chicago, IL"}).json()["incidents"]] == ([left] if left else [])
+
+
+def test_a_long_list_is_folded_and_can_be_searched(store):
+    many = [at(f"https://youtu.be/{n:011}", f"18-82449: BWC Officer {name}-{n}") for n, name in enumerate(["Lee", "Diaz"] * 80)]
+    attach(store, paper(store, "spd:1"), [*many, at("https://youtu.be/zzzzzzzzzzz", "18-82449: 911 Call")], NOW)
+    store.learn("spd:1", more_on="PLcase:361")
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=False)
+    page = watch(client, key_of("spd:1")).text
+    assert "161 recordings of this incident" in page and page.count('<li') >= 161
+    assert '<input type="search" id="among"' in page and "<details open>" not in page and page.count("<details>") == 2
+    assert '<a href="https://www.youtube.com/playlist?list=PLcase">playlist of 361</a>' in page
+
+
+def test_names_that_repeat_are_numbered(store):
+    attach(store, paper(store), [recording(n, x) for n, x in enumerate(["BWC Officer Perez", "BWC Officer Perez", "BWC 2", "BWC 2", "BWC Officer Diaz"])], NOW)
+    (i,) = [i for i in Catalog(AGENCIES, store).incidents if i.papers]
+    assert [v["label"] for v in i.videos] == ["Body camera 2 (1)", "Body camera 2 (2)", "Officer Diaz", "Officer Perez 1", "Officer Perez 2"]
+
+
+def test_an_incident_opens_with_the_closest_camera(store):
+    attach(store, paper(store), [recording(1, "POD 1 | Captures OIS"), recording(2, "BWC 1 | Arrives after OIS"), recording(3, "BWC 2 | Shooting officer | Captures OIS")], NOW)
+    assert Catalog(AGENCIES, store).by_id["copa:1"] == key_of("vimeo:1000003")
+
+
+def test_a_stamp_in_the_picture_shows_what_an_unnamed_recording_is(store):
+    attach(store, paper(store, "spd:1"), [at("https://youtu.be/aaaaaaaaaaa", "SPD 17-213375: Video 1"), at("https://youtu.be/bbbbbbbbbbb", "SPD 17-213375: Video 2")], NOW)
+    store.record_checks({"yt:bbbbbbbbbbb": "overlay"}, NOW)
+    i = next(i for i in Catalog(AGENCIES, store).incidents if i.papers)
+    assert [(v["label"], v["camera"]) for v in i.videos] == [("Video 2", "body"), ("Video 1", "other")]
+
+
+def test_footage_released_over_years_says_so(store):
+    def video(n, day):
+        return at(f"https://youtu.be/{n * 11}", f"BWC {n}", published=datetime.fromisoformat(day + "T00:00:00+00:00"))
+    attach(store, paper(store, "spd:1"), [video("1", "2018-07-01"), video("2", "2022-07-01")], NOW)
+    i = next(i for i in Catalog(AGENCIES, store).incidents if i.papers)
+    assert pages._when(i) == "Happened Mar 18, 2018, released 2018 to 2022"
+
+
+def test_followers_do_not_hear_of_every_recording(store):
+    def tell():
+        return push.tell_followers(Catalog(AGENCIES, store), store, SITE, httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(201))))
+
+    assert tell() == 0  # nobody follows yet, and all of this is old news from now on
+    store.follow("https://fcm.googleapis.com/fcm/send/abc", "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "BTBZMqHH6r4Tts7J_aSIgg", "il/chicago", NOW)
+    attach(store, paper(store), THREE, NOW)
+    assert tell() == 0
+    # A release that was not announced yet is announced once, however many recordings it has.
+    store.add(page_row("copa:2", COPA.replace("2026-1", "2026-2"), "Officer Involved Shooting Near 1 N. State", days=0))
+    store.record_checks({"copa:2": "page"}, NOW)
+    attach(store, paper(store, "copa:2"), [recording(n, f"BWC {n}") for n in range(20, 25)], NOW)
+    assert tell() == 1 and tell() == 0

@@ -32,7 +32,7 @@ _DID = (
 )
 _STORY = re.compile(rf"\b{_WHO}\b.*\b{_DID}\b|\b{_DID}\b.*\b{_WHO}\b", re.I | re.S)
 _NOT_STORY = re.compile(
-    r"\bdiscretion\b|\bgraphic\b|\bdisturbing\b|\bpreliminary\b|\bintended to\b|\bpolicy\b|\bprocedure\b|\btranspar\w+|\breleas(?:es?|ed|ing)\b|\bsubscribe\b|\bfollow us\b"
+    r"\bdiscretion\b|\bgraphic\b|\bdisturbing\b|(?<!based on )(?<!based on the )\bpreliminary\b(?! (?:information|investigation|reports?) (?:has )?(?:indicat|reveal|suggest))|\bintended to\b|\bpolicy\b|\bprocedure\b|\btranspar\w+|\breleas(?:es?|ed|ing)\b|\bsubscribe\b|\bfollow us\b"
     r"|\bconclusions?\b|\bunderstanding of\b|\bmay (?:change|evolve)\b|\bcommunity briefing\b|\bviewers?\b|\bthis video\b|\bbody[\s-]*(?:worn )?camera (?:footage|video)\b"
     r"|\binvestigators? (?:immediately )?responded\b|\bplease\b|\b(?:began|commenced|opened|continues?) (?:the|an|its|their) investigation\b"
     r"|\badministrative\b|\breview(?:ed)? by\b|\bdistrict attorney\b|\bunder investigation\b|\bis investigating\b|\bwill (?:be|conduct)\b|\bpresumed innocent\b|\bcontact\b.*\btips?\b"
@@ -40,12 +40,14 @@ _NOT_STORY = re.compile(
     r"|\buse[\s-]of[\s-]force investigations?\b|\bcan be found\b|\binformation regarding\b|\bindependent investigation\b|\bfuller picture\b|\bwould have been arrested\b",
     re.I,
 )
+# Such a sentence needs the one before it.
+_MIDWAY = re.compile(r"(?:shortly |soon )?(?:thereafter|afterwards?|after that|then)\b|(?:the|an?|both|he|she|they)(?: [\w'\u2019-]+){0,3} then\b|this (?:page|post|incident involves)\b", re.I)
 
 
 @lru_cache(maxsize=8000)
 def tidy(description: str) -> str:
     """The description in plain letters, without contact lines, links and birth dates."""
-    text = unicodedata.normalize("NFKC", description).replace("\u200b", "")
+    text = re.sub(r"(?<=\d) (?=(?:st|nd|rd|th)\b)", "", unicodedata.normalize("NFKC", description).replace("\u200b", ""))
     lines = (" ".join(_LINK.sub("", line).split()) for line in text.splitlines())
     # A link that was taken out can leave a space before the comma.
     kept = [re.sub(r" (?=[,;.](?:\s|$))", "", line) for line in lines if not _CONTACT.search(line) or len(line) > 300]
@@ -69,7 +71,7 @@ def summary(description: str, limit: int = 260) -> str:
         return f"{m[1][0].upper()}{m[1][1:]} died {m[2]}."
     for sentence in _ENDS.split(text):
         sentence = re.sub(r"^\W*(?:[A-Z][A-Z ,.'-]{2,40}(?::|\s[-\u2013\u2014])\s*)?(?:(?:Los Angeles|Synopsis|Summary|Background|Details|Description|Incident)\s*:\s*)?", "", sentence).strip()
-        if len(sentence) < 45 or not _STORY.search(sentence) or _NOT_STORY.search(sentence):
+        if len(sentence) < 45 or not _STORY.search(sentence) or _NOT_STORY.search(sentence) or _MIDWAY.match(sentence):
             continue
         if len(sentence) > limit:
             sentence = sentence[:limit].rsplit(" ", 1)[0].rstrip(" ,;") + "\u2026"

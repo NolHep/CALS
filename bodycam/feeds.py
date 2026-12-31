@@ -25,6 +25,7 @@ import httpx
 from . import details
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
+from .recordings import Recording, on_page
 from .registry import Agency
 from .sites import READERS, single_releases
 
@@ -105,12 +106,22 @@ def _views(texts: list[str]) -> int | None:
     return None
 
 
-def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
-    """The videos on a public playlist page. It gives ages such as "2mo ago"."""
+def _youtube_data(body: str) -> dict:
     start = _DATA.search(body)
     if not start:
         raise FeedError("YouTube returned a page without a video list")
-    data, _ = json.JSONDecoder().raw_decode(body, start.end())
+    return json.JSONDecoder().raw_decode(body, start.end())[0]
+
+
+def videos_in(body: str) -> int | None:
+    """How many videos a playlist has, by its own count."""
+    texts = (t.get("content", "") for t in _find(_youtube_data(body).get("header"), "text") if isinstance(t, dict))
+    return next((int(m[1].replace(",", "")) for t in texts if (m := re.fullmatch(r"([\d,]+) videos?", t.strip()))), None)
+
+
+def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
+    """The videos on a public playlist page. It gives ages such as "2mo ago"."""
+    data = _youtube_data(body)
     playlist = next(_find(data.get("metadata"), "playlistMetadataRenderer"), {}).get("title")
     uploads = []
     for item in _find(data, "lockupViewModel"):
@@ -284,7 +295,41 @@ class Fetcher:
             if agency.kind == "internet_archive":
                 self._reread[agency.source] = time.monotonic() + 86400
 
+    def recordings(self, url: str, title: str = "") -> tuple[list[Recording], str]:
+        """What a release page plays, and which of its YouTube playlists hold
+        more than can be read: "PL123:358" has 358 videos."""
+        found, playlists = on_page(url, self._get(url).text)
+        lists = [(p, self._playlist(p)) for p in playlists]
+        read = {p: parse_youtube_page(body, datetime.now(timezone.utc)) for p, body in lists}
+        # Sacramento put another incident's playlist on one page.
+        words = set(re.findall(r"[a-z]{4,}", title.lower())) - {"officer", "involved", "shooting", "block"}
+        ours = {p for p, uploads in read.items() if words & set(re.findall(r"[a-z]{4,}", " ".join(u.title for u in uploads).lower()))}
+        cut, have = [], {r.id for r in found}
+        for p, body in lists:
+            if ours and p not in ours:
+                continue
+            if (total := videos_in(body)) and total > max(100, len(read[p])):
+                cut.append(f"{p}:{total}")
+            for u in read[p]:
+                recording = Recording(u.id, u.url, u.title, u.youtube_id, u.length, u.watched, u.published, u.dated)
+                if u.id in have:  # Also on the page itself, where it has no name.
+                    found = [recording if r.id == u.id else r for r in found]
+                else:
+                    have.add(u.id)
+                    found.append(recording)
+        return [replace(r, label=self._title(r.youtube_id)) if r.youtube_id and not r.label else r for r in found], " ".join(cut)
+
+    def _title(self, video_id: str) -> str:
+        """What YouTube calls a video that a page shows without a name."""
+        with self._youtube_turn:
+            time.sleep(self._pause)
+            answer = self._get("https://www.youtube.com/oembed", {"url": watch_url(video_id), "format": "json"}, ok=(200, 400, 401, 403, 404))
+        return answer.json().get("title", "") if answer.status_code == 200 else ""
+
     def _youtube_page(self, playlist: str, known: set[str]) -> list[Upload]:
+        return parse_youtube_page(self._playlist(playlist), datetime.now(timezone.utc))
+
+    def _playlist(self, playlist: str) -> str:
         # One page at a time with a pause between, and none for six hours once
         # YouTube says no.
         with self._youtube_turn:
@@ -295,7 +340,7 @@ class Fetcher:
             if response.status_code != 200 or response.url.host != "www.youtube.com":
                 self._youtube_closed_until = time.monotonic() + 6 * 3600
                 raise FeedError("YouTube turned the request down")
-        return parse_youtube_page(response.text, datetime.now(timezone.utc))
+        return response.text
 
     def player(self, video_id: str, site: str) -> dict:
         """How a video plays on ``site``. YouTube answers for a site, not in general."""

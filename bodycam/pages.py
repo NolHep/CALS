@@ -16,6 +16,7 @@ from cals.courts import STATE_NAMES
 from .catalog import SORTS, Incident, Place, Publisher, _plain, miles, player
 from .classify import TOPICS
 from .evidence import PROOFS
+from .recordings import KINDS
 from .story import tidy
 
 STATIC_DIR = Path(__file__).with_name("static")
@@ -49,6 +50,10 @@ def released(v: dict) -> str:
 
 def _when(i: Incident) -> str:
     out = released(i.release)
+    # Some agencies add recordings years later.
+    known = [v["published"][:10] for v in i.videos if v["published"][:10] != v["incident_date"]]
+    if known and (date.fromisoformat(max(known)) - date.fromisoformat(min(known))).days > 365:
+        out = f"{min(known)[:4]} to {max(known)[:4]}"
     if not i.happened:
         return f"Released {out}" if out else ""
     happened = _day(i.happened)
@@ -61,16 +66,21 @@ def clock(seconds: int) -> str:
     return f"{h}:{m:02}:{s:02}" if h else f"{m}:{s:02}"
 
 
+def count(n: int, thing: str) -> str:
+    return f"{n:,} {thing}{'' if n == 1 else 's'}"
+
+
+def _all(i: Incident) -> str:
+    """How many there are. Calls and radio traffic are no videos."""
+    return count(len(i.videos), "recording" if any(v["camera"] == "audio" for v in i.videos) else "video")
+
+
 def _long(i: Incident) -> str:
     if len(i.videos) == 1:
         return clock(i.length) if i.length else ""
     total = i.length if all(v["length"] for v in i.videos) else 0
     hours, minutes = total / 3600, round(total / 60)
-    return f"{len(i.videos)} videos" + (f", {hours:.0f} hours" if hours >= 1.5 else f", {minutes} min" if minutes else "")
-
-
-def count(n: int, thing: str) -> str:
-    return f"{n:,} {thing}{'' if n == 1 else 's'}"
+    return _all(i) + (f", {hours:,.0f} hours" if hours >= 1.5 else f", {minutes} min" if minutes else "")
 
 
 def _short(n: int) -> str:
@@ -93,6 +103,17 @@ def _link(href: str, text: str, extra: str = "") -> str:
 
 def _dots(*parts: str) -> str:
     return " \u00b7 ".join(p for p in parts if p)
+
+
+def _host(url: str) -> str:
+    return (urlparse(url).hostname or "").removeprefix("www.")
+
+
+def _page_of(i: Incident, v: dict) -> str:
+    """The agency's own page with this video, which for a recording is not the
+    address of its player."""
+    page = next((p["url"] for p in i.papers if p["id"] == v["part_of"]), v["url"])
+    return v["url"] if v["youtube_id"] else page
 
 
 @lru_cache(maxsize=None)
@@ -165,8 +186,7 @@ def _picture(i: Incident) -> str:
     v = i.lead
     if v["youtube_id"] and v["plays"] != "gone":
         return f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy">'
-    host = (urlparse(v["url"]).hostname or "").removeprefix("www.")
-    return f"<span>{escape(host)}</span>"
+    return f"<span>{escape(_host(_page_of(i, v)))}</span>"
 
 
 def rows(incidents: list[Incident], near: tuple[float, float] | None = None, here: str = "") -> str:
@@ -362,9 +382,12 @@ def channel(p: Publisher) -> str:
 def _screen(i: Incident, v: dict) -> str:
     source = player(v)
     if source:
+        # Vimeo says only to the visitor's browser whether a video plays here.
+        there = _page_of(i, v)
+        away = f'<p class="quiet">If it does not play here, {_link(there, f"watch it on {_host(there)}")}.</p>' if "vimeo.com" in source else ""
         return (
             f'<iframe class="player" src="{escape(source)}" title="{escape(v["title"])}" allow="fullscreen; picture-in-picture; encrypted-media"'
-            f' allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+            f' allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>{away}'
         )
     if v["youtube_id"]:
         why = {
@@ -374,8 +397,20 @@ def _screen(i: Incident, v: dict) -> str:
         link = "" if v["plays"] == "gone" else f"<p>{_link(v['url'], 'Watch on YouTube')}</p>"
         still = "" if v["plays"] == "gone" else f'<img src="https://i.ytimg.com/vi/{escape(v["youtube_id"])}/hqdefault.jpg" alt="">'
         return f'<div class="player away">{still}<div><p>{why}</p>{link}</div></div>'
-    host = (urlparse(v["url"]).hostname or "").removeprefix("www.")
-    return f'<div class="player away"><div><p>This one is on the agency\'s own page.</p><p>{_link(v["url"], f"Watch on {host}")}</p></div></div>'
+    return f'<div class="player away"><div><p>This one is on the agency\'s own page.</p><p>{_link(v["url"], f"Watch on {_host(v["url"])}")}</p></div></div>'
+
+
+def _turn(i: Incident, v: dict) -> str:
+    """Which of its videos this is, and the way to the next one."""
+    if len(i.videos) < 2:
+        return ""
+    at = i.videos.index(v)
+    after = i.videos[at + 1] if at + 1 < len(i.videos) else None
+    following = f"Next: {_link(i.path_to(after), after['label'], ' rel=\"next\"')}" if after else ""
+    return f'<p class="turn"><span><b>{escape(v["label"])}</b> <small>{at + 1:,} of {len(i.videos):,}</small></span> <span>{following}</span></p>\n'
+
+
+MANY = 150  # names that still read as a list
 
 
 def _cameras(i: Incident, v: dict) -> str:
@@ -389,7 +424,29 @@ def _cameras(i: Incident, v: dict) -> str:
             more = _dots(more, "YouTube" if x["youtube_id"] else "agency's site")
         return f'<li{" aria-current=true" if x is v else ""}>{name}{f" <small>{escape(more)}</small>" if more else ""}</li>'
 
-    return f'<h2>{len(i.videos)} videos of this incident</h2>\n<ul class="cameras">\n' + "\n".join(map(one, i.videos)) + "\n</ul>"
+    def names(some: list[dict]) -> str:
+        return '<ul class="cameras">\n' + "\n".join(map(one, some)) + "\n</ul>"
+
+    head = f"<h2>{_all(i)} of this incident</h2>\n"
+    kinds = {k: [x for x in i.videos if x["camera"] == k] for k in KINDS} if i.papers else {}
+    kinds = {k: some for k, some in kinds.items() if some}
+    if len(i.videos) > MANY:
+        head += f'<p><input type="search" id="among" placeholder="Name or camera" aria-label="Find among these {len(i.videos):,}" hidden> <small role="status"></small></p>\n'
+    if len(kinds) < 2:
+        return head + (names(i.videos) if len(i.videos) <= MANY else f"<details><summary>Show all {len(i.videos):,}</summary>\n{names(i.videos)}\n</details>")
+    # Of a long list, only the kind of camera that is playing is open.
+    opened = {k for k in kinds if len(i.videos) <= MANY or k == v["camera"] and len(kinds[k]) <= MANY}
+    return head + "\n".join(
+        f'<details{" open" if k in opened else ""}><summary>{KINDS[k] if len(some) > 1 or k else "Briefing"} <small>{len(some):,}</small></summary>\n{names(some)}\n</details>'
+        for k, some in kinds.items()
+    )
+
+
+def _rest(i: Incident) -> str:
+    """YouTube's page of a long playlist shows its first 100 videos."""
+    cut = [x.split(":") for p in i.papers for x in (p["more_on"] or "").split()]
+    links = " and ".join(_link(f"https://www.youtube.com/playlist?list={k}", f"playlist of {int(n):,}") for k, n in cut)
+    return f'<p class="quiet">Not every recording is listed here. The rest are in the agency\'s {links} on YouTube.</p>' if cut else ""
 
 
 def _facts(i: Incident, v: dict) -> str:
@@ -410,12 +467,15 @@ def _facts(i: Incident, v: dict) -> str:
     facts.append(("Body camera", escape(PROOFS.get(v["proof"], "Not confirmed"))))
     watched = f", {_short(v['watched'])} on YouTube" if v["watched"] else ""
     facts.append(("Views", f'<span id="views">{v["views"]:,}</span> here{watched}'))
-    facts.append(("Agency's title", _link(v["url"], v["title"])))
+    if i.papers:
+        facts.append(("Release page", "<br>".join(_link(p["url"], p["title"]) for p in i.papers)))
+    if not v.get("recording") or v["title"] not in [p["title"] for p in i.papers]:
+        facts.append(("Agency's title", _link(_page_of(i, v), v["title"])))
     return "<dl>\n" + "\n".join(f"<dt>{k}</dt><dd>{x}</dd>" for k, x in facts) + "\n</dl>"
 
 
 def watch(i: Incident, v: dict, head: Head, more: list[tuple[str, str, list[Incident]]]) -> str:
-    about = tidy(v["description"]) or next((tidy(x["description"]) for x in i.videos if x["description"].strip()), "")
+    about = tidy(v["description"]) or next((tidy(x["description"]) for x in [*i.papers, *i.videos] if x["description"].strip()), "")
     said = f'<h2>What the agency wrote</h2>\n<p class="said">{escape(about)}</p>' if about else ""
     others = "\n".join(f"<h2>{_link(href, title)}</h2>\n{rows(some, here=i.where if href == i.place_path else '')}" for title, href, some in more if some)
     follow = i.place_path[1:]
@@ -425,10 +485,11 @@ def watch(i: Incident, v: dict, head: Head, more: list[tuple[str, str, list[Inci
 <h1>{escape(i.headline)}</h1>
 <p>{_link(i.place_path, i.where)} \u00b7 {escape(_when(i))}</p>
 {_screen(i, v)}
-<p class="actions"><button data-save="{escape(i.key)}" hidden>Save</button> <button data-share hidden>Share</button> <button data-follow="{escape(follow)}" data-name="{escape(i.city if i.located else i.where)}" hidden>Follow {escape(i.city if i.located else i.where)}</button> {_link(f"/report?id={v['key']}", "Report a problem")}</p>
+{_turn(i, v)}<p class="actions"><button data-save="{escape(i.key)}" hidden>Save</button> <button data-share hidden>Share</button> <button data-follow="{escape(follow)}" data-name="{escape(i.city if i.located else i.where)}" hidden>Follow {escape(i.city if i.located else i.where)}</button> {_link(f"/report?id={v['key']}", "Report a problem")}</p>
 <p class="quiet">It may show serious injury or death.</p>
 {f"<p>{escape(i.story)}</p>" if i.story else ""}
 {_cameras(i, v)}
+{_rest(i)}
 {_facts(i, v)}
 {said}
 {others}
@@ -507,10 +568,15 @@ def about(head: Head, numbers: dict) -> str:
 <p>Agencies also post news conferences and briefings under the same titles. A video is listed only when something shows that a body camera filmed at least part of it: the agency says so, the camera's stamp can be read in the picture, or the picture itself shows it. Each video's page says which.</p>
 <p>{numbers['hidden']:,} more incidents have no such sign yet. They are left out of the lists until you press "Show unconfirmed". Unconfirmed does not mean there is no footage. Many are briefings that may contain some.</p>
 
+<h2>Every camera of an incident</h2>
+<p>Some agencies put out the recordings themselves and not only a video about them. Chicago's Civilian Office of Police Accountability, the New York Attorney General and the Sacramento police do, and Judicial Watch did for January 6, 2021. Their recordings are sorted by whose camera it was: body cameras, car cameras, street cameras, calls to 911.</p>
+<p>YouTube shows only the first 100 videos of a long playlist. Where an agency has more, the incident's page says so and links to the rest.</p>
+
 <h2>What this does not cover</h2>
 <ul>
 <li>Footage that an agency only hands out on request.</li>
 <li>Agencies that are not among the sources. The United States has about 18,000 police agencies.</li>
+<li>Recordings in Google Drive, Box and Dropbox folders, and the calls and radio traffic on Chicago's pages. The incident is listed and links to them.</li>
 <li>What an agency chose to leave out. Many edit the footage into a briefing. Incidents with several videos are more often the recordings themselves.</li>
 </ul>
 
@@ -531,7 +597,7 @@ def about(head: Head, numbers: dict) -> str:
 <li>If you report a problem: what you wrote.</li>
 </ul>
 <p>There are no accounts and no cookies. Your saved list is kept in your browser. "Near me" sends your position rounded to about seven miles, and it is not stored.</p>
-<p>The company that runs the server logs which pages were opened from which internet address, for a week. Pictures and players come from YouTube and the Internet Archive, which see that you loaded them.</p>
+<p>The company that runs the server logs which pages were opened from which internet address, for a week. Pictures and players come from YouTube, Vimeo, the Internet Archive and the Defense Department's DVIDS, which see that you loaded them.</p>
 </main>""",
         head,
     )

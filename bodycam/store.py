@@ -60,10 +60,14 @@ _LATER = {
     "by_month": "INTEGER NOT NULL DEFAULT 0",  # "published" is right to the month, not the day
     "read_at": "TEXT",        # when its page on YouTube was read
     "looked_at": "TEXT",      # when its stills were read
+    "part_of": "TEXT",        # the release whose page plays it
+    "opened_at": "TEXT",      # when that page was read for its recordings
+    "refused_at": "TEXT",     # when that page could not be read
+    "more_on": "TEXT",        # its YouTube playlists that hold more than can be read: "PL123:358"
 }
 
 _VIDEO = (
-    "SELECT *, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views,"
+    "SELECT *, rowid AS row, COALESCE((SELECT count FROM views WHERE video_id = videos.id), 0) AS views,"
     " COALESCE((SELECT proof FROM checks WHERE video_id = videos.id), '') AS proof FROM videos"
 )
 
@@ -91,7 +95,7 @@ class Store:
 
     def add(self, row: dict) -> bool:
         """Insert or refresh a video; True when it had not been seen before."""
-        row = {"length": None, "watched": None, "playlist": None, **row}
+        row = {"length": None, "watched": None, "playlist": None, "part_of": None, **row}
         with self._lock, self._conn:
             known = self._conn.execute(
                 "SELECT 1 FROM videos WHERE id = ?", (row["id"],)
@@ -118,7 +122,7 @@ class Store:
             # Only YouTube knows these, whichever source listed the video first.
             self._conn.execute(
                 "UPDATE videos SET length = COALESCE(:length, length), watched = COALESCE(:watched, watched),"
-                " playlist = COALESCE(:playlist, playlist) WHERE id = :id",
+                " playlist = COALESCE(:playlist, playlist), part_of = COALESCE(part_of, :part_of) WHERE id = :id",
                 row,
             )
         return known is None
@@ -157,7 +161,7 @@ class Store:
     def drop(self, agency_id: str, upload_id: str) -> None:
         """Take out a release that turned out not to be footage."""
         with self._lock, self._conn:
-            self._conn.execute("DELETE FROM videos WHERE id = ?", (upload_id,))
+            self._conn.execute("DELETE FROM videos WHERE id = :id OR part_of = :id", {"id": upload_id})
             self._conn.execute("INSERT OR IGNORE INTO skipped VALUES (?, ?)", (upload_id, agency_id))
 
     def set_videos(self, videos: dict[str, str]) -> None:
@@ -191,12 +195,35 @@ class Store:
         return [dict(r) for r in rows]
 
     def unread(self, limit: int) -> list[dict]:
-        """Videos whose page on YouTube was never read, newest first."""
-        return self._some("read_at IS NULL AND plays IS NOT 'gone'", "published DESC, id", limit)
+        """Videos whose page on YouTube was never read, newest first. A recording
+        that belongs to a release page has the text of that page."""
+        return self._some("read_at IS NULL AND part_of IS NULL AND plays IS NOT 'gone'", "published DESC, id", limit)
 
     def least_asked(self, limit: int) -> list[dict]:
         """New videos first, then those that YouTube was asked about longest ago."""
         return self._some("1", "asked_at IS NOT NULL, asked_at, published DESC, id", limit)
+
+    def to_open(self, now: datetime) -> list[dict]:
+        """Releases whose page may play recordings, those never read first and those
+        that failed last. Agencies add to a page for some weeks, and take
+        recordings down much later."""
+        with self._lock:
+            rows = self._conn.execute(
+                f"{_VIDEO} WHERE part_of IS NULL AND youtube_id IS NULL AND (opened_at IS NULL OR opened_at < CASE WHEN published > ? THEN ? ELSE ? END)"
+                " AND (refused_at IS NULL OR refused_at < ?)"
+                " ORDER BY COALESCE(refused_at, '') > COALESCE(opened_at, ''), opened_at IS NOT NULL, published DESC, id",
+                (stamp(now - timedelta(days=60)), stamp(now - timedelta(days=7)), stamp(now - timedelta(days=60)), stamp(now - timedelta(hours=6))),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def parts(self, upload_id: str) -> set[str]:
+        with self._lock:
+            return {r["id"] for r in self._conn.execute("SELECT id FROM videos WHERE part_of = ?", (upload_id,))}
+
+    def forget(self, video_ids: set[str]) -> None:
+        """Recordings that are no longer on their page."""
+        with self._lock, self._conn:
+            self._conn.executemany("DELETE FROM videos WHERE id = ?", [(v,) for v in video_ids])
 
     def _some(self, which: str, order: str, limit: int) -> list[dict]:
         with self._lock:

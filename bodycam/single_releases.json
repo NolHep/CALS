@@ -268,8 +268,8 @@
   ],
   "judicial-watch": [
     {
-      "title": "January 6, 2021 at the US Capitol: 1,627 body camera videos",
-      "description": "Over 1,000 hours recorded by DC Metropolitan Police officers.",
+      "title": "Riot at the US Capitol, January 6, 2021",
+      "description": "1,627 body camera videos, over 1,000 hours, recorded by DC Metropolitan Police officers.",
       "incident": "2021-01-06",
       "released": "2026-07-06",
       "url": "https://www.judicialwatch.org/january6bodycam/"
@@ -315,6 +315,13 @@
       "url": "https://dps.arkansas.gov/news/dash-camera-video-released-from-july-officer-involved-shooting-on-i-49-in-rogers/",
       "video": "https://youtu.be/oX69Ld_G46U",
       "bodycam": null
+    }
+  ],
+  "boulder-pd": [
+    {
+      "title": "Critical incident, additional videos, part 2",
+      "incident": "2023-12-17",
+      "url": "https://vimeo.com/943299040/63f9df7a54"
     }
   ]
 }
