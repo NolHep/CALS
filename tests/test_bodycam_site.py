@@ -235,6 +235,23 @@ def test_an_agency_and_the_archives_copy_of_it_are_one(client):
     assert "list=UUx" in pages.channel(Catalog([agency(source="UUx PLx PLy")], _empty()).by_source["apd"])
 
 
+def test_a_report_that_describes_the_footage_is_linked(store):
+    store.record_checks({f"yt:{BRIEF}": "https://news.example/a?b&c"}, NOW)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE))
+    assert BRIEF in found(client)
+    assert '<dt>Body camera</dt><dd><a href="https://news.example/a?b&amp;c">Described in a news report</a></dd>' in client.get(f"/v/{BRIEF}").text
+
+
+def test_titles_in_mathematical_letters_are_made_plain(tmp_path):
+    path, bold = str(tmp_path / "b.sqlite3"), "".join(chr(ord(c) - 65 + 0x1D400) if c.isupper() else chr(ord(c) - 97 + 0x1D41A) if c.isalpha() else c for c in "Felon Arrested \u2013 1/2")
+    store = Store(path)
+    store.add(row(CHASE, bold))
+    assert store.all()[0]["title"] == "Felon Arrested \u2013 1/2"
+    store._conn.execute("UPDATE videos SET title = ?", (bold,))
+    store._conn.commit()
+    assert Store(path).all()[0]["title"] == "Felon Arrested \u2013 1/2"
+
+
 def test_a_video_is_said_to_be_from_the_channel_it_is_on(store):
     """A city can post what its police filmed."""
     store.add(row("ia:7", "Bodycam: Traffic stop on Lamar", "apd-archive", days=300, youtube=None, page_url="https://archive.org/details/7"))

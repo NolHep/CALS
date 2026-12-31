@@ -489,7 +489,7 @@ def _facts(i: Incident, v: dict) -> str:
         facts.append(("Kind", ", ".join(_link(f"/?topic={k}", TOPICS[k]) for k in i.topics)))
     if v["length"]:
         facts.append(("Length", clock(v["length"])))
-    facts.append(("Body camera", escape(PROOFS.get(v["proof"], "Not confirmed"))))
+    facts.append(("Body camera", _link(v["proof"], "Described in a news report") if v["proof"].startswith("https:") else escape(PROOFS.get(v["proof"], "Not confirmed"))))
     watched = f", {_short(v['watched'])} on YouTube" if v["watched"] else ""
     facts.append(("Views", f'<span id="views">{v["views"]:,}</span> here{watched}'))
     if i.papers:

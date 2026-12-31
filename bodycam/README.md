@@ -98,6 +98,9 @@ page says which of these it was:
   Motorola `BWL7-` serial number or Utility's name and time
 - a still has a caption such as "Body-worn camera: Officer Smith"
 - the stills themselves show a body camera's view, such as the wearer's hands
+- a news report describes the footage in it. That is the case for a few well-known
+  briefings whose stills only show the presenter. They were checked by hand, and
+  their page links to the report
 
 Stamps from in-car cameras (`AXON FLEET`, Motorola `M500-`) do not count, nor do
 stock sentences such as "Subscribe for more bodycam footage", the hashtag

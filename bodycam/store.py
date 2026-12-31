@@ -5,8 +5,10 @@ Sources list only their latest releases, so what has been seen is kept for good:
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 _SCHEMA = """
@@ -74,6 +76,11 @@ _VIDEO = (
 )
 
 
+def plain_letters(text: str) -> str:
+    """Some agencies write in mathematical bold, which no search finds and no screen reader reads."""
+    return re.sub("[\U0001D400-\U0001D7FF]+", lambda m: unicodedata.normalize("NFKC", m[0]), text)
+
+
 def stamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -99,10 +106,14 @@ class Store:
                     self._conn.execute(f"ALTER TABLE videos ADD COLUMN {name} {kind}")
             if "topics" in have:  # Worked out from the words each time now.
                 self._conn.execute("ALTER TABLE videos DROP COLUMN topics")
+            for r in self._conn.execute("SELECT id, title, description FROM videos").fetchall():
+                if (plain := (plain_letters(r["title"]), plain_letters(r["description"]))) != (r["title"], r["description"]):
+                    self._conn.execute("UPDATE videos SET title = ?, description = ? WHERE id = ?", (*plain, r["id"]))
 
     def add(self, row: dict) -> bool:
         """Insert or refresh a video; True when it had not been listed before."""
         row = {"length": None, "watched": None, "playlist": None, "part_of": None, "unsure": 0, **row}
+        row |= {k: plain_letters(row[k]) for k in ("title", "description")}
         with self._lock, self._conn:
             known = self._conn.execute(
                 "SELECT agency_id, unsure FROM videos WHERE id = ?", (row["id"],)
