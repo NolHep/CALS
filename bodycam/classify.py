@@ -89,24 +89,30 @@ MONTH = "|".join("sept?(?:ember)?" if m == "september" else f"{m[:3]}(?:{m[3:]})
 _LONG_DATE = re.compile(rf"\b({MONTH})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})\b", re.I)
 _SHORT_DATE = re.compile(r"\b(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})\b")
 _ISO_DATE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
-_WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 # "SAN ANTONIO (October 12, 2022) \u2013" is when the agency wrote this, not when it happened.
 # So is the day that a court let it release the video.
 _DATELINE = re.compile(
     rf"(?:\b(?:[A-Z][\w.'\u2019-]*,?\s+){{1,4}}\((?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\)\s*[-\u2013\u2014:]"
     # "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, ..."
     rf"|\b[A-Z][\w.'\u2019-]*(?: [A-Z][\w.'\u2019-]*){{0,2}},\s+[A-Z][A-Za-z]{{1,4}}\.?\s*[-\u2013\u2014]+\s*(?i:{MONTH})\.?\s+\d{{1,2}},?\s+\d{{4}}\s*[-\u2013\u2014:]"
-    rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(_WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
+    rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
 )
 # "September 26, 2025 - The chief speaks about a shooting that occurred on September 18, 2025."
-_ONE_DAY = rf"(?:(?:{'|'.join(_WEEKDAYS)}),?\s+)?(?:(?:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}|\d{{1,2}}/\d{{1,2}}/\d{{2,4}})"
+_ONE_DAY = rf"(?:(?:{'|'.join(WEEKDAYS)}),?\s+)?(?:(?:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}|\d{{1,2}}/\d{{1,2}}/\d{{2,4}})"
 _WRITTEN_ON = re.compile(rf"(?:(?:^|\n)\W*(?:update[d:]*\s+)?|\b(?:press|news) (?:conference|briefing)s? (?:(?:from|on|of|held)\s+)*){_ONE_DAY}", re.I)
 _ON_A_DAY = re.compile(rf"\bon {_ONE_DAY}(?!,? the (?:\w+ )?chief of police authorized)", re.I)
+# "December 31, 2026 / FOR IMMEDIATE RELEASE / Officers late Wednesday night shot ..."
+_ON_A_WEEKDAY = re.compile(
+    rf"\b(?:(?:on|late|early|last|[ap]\.?m\.?) ({'|'.join(WEEKDAYS)})|({'|'.join(WEEKDAYS)}) (?:morning|afternoon|evening|night))\b"
+    rf"(?!,? (?:{MONTH}|\d))(?!.{{0,90}}\bwill\b)", re.I
+)
+_TODAY = re.compile(r"\b(?:today|tonight|this (?:morning|afternoon|evening))\b", re.I)
 # "At 1:36 a.m., an officer ..." without a day was on the day it was written.
 _SAME_DAY = re.compile(r"(?<!yesterday )(?<!last night )\bat (?:approximately |around |about |just (?:before|after) )?\d{1,2}(?::\d\d)? ?[ap]\.?m\b", re.I)
 # "Friday, September 2" leaves the year to the reader.
 _NO_YEAR = (
-    rf"(?:\b(?P<weekday>{'|'.join(_WEEKDAYS)})(?: (?:morning|afternoon|evening|night))?,?\s+)?\b(?P<month>(?-i:(?=[A-Z]))(?:{MONTH}))\.?"
+    rf"(?:\b(?P<weekday>{'|'.join(WEEKDAYS)})(?: (?:morning|afternoon|evening|night))?,?\s+)?\b(?P<month>(?-i:(?=[A-Z]))(?:{MONTH}))\.?"
     r"\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:,?\s*\d{4}|[-/:]\s?\d|blo?c?k\b|hundred|precinct|percent|people|years?|days?))"
 )
 _NO_YEAR_TITLE = re.compile(_NO_YEAR, re.I)
@@ -203,8 +209,16 @@ def _in_which_year(match: re.Match | None, released: date, off: int) -> date | N
     earliest = released - timedelta(days=off + (90 if off > 40 else 270))
     days = [valid_day(year, month_number(match["month"]), int(match["day"])) for year in range(earliest.year, released.year + 2)]
     weekday = (match["weekday"] or "").lower()
-    fit = [d for d in days if d and earliest <= d <= released + timedelta(days=off) and weekday in ("", _WEEKDAYS[d.weekday()])]
+    fit = [d for d in days if d and earliest <= d <= released + timedelta(days=off) and weekday in ("", WEEKDAYS[d.weekday()])]
     return fit[0] if len(fit) == 1 else None
+
+
+def _on_a_weekday(text: str, written: date) -> date | None:
+    """The day of "late Wednesday night" at the start of a text, seen from the day it was written."""
+    said = _ON_A_WEEKDAY.search(text[:300])
+    if not said or _TODAY.search(text[:said.start()]):
+        return None
+    return written - timedelta(days=(written.weekday() - WEEKDAYS.index((said[1] or said[2]).lower())) % 7)
 
 
 def incident_date(title: str, description: str, published: datetime, off: int = 0) -> date | None:
@@ -218,8 +232,9 @@ def incident_date(title: str, description: str, published: datetime, off: int = 
     told = _DATELINE.sub(" ", description)
     in_text, back = next(iter(_dates(told, latest)), None), timedelta(days=730)  # A year off by ten is a typo.
     if in_text and (heading := _WRITTEN_ON.search(told[:400])) and in_text in _dates(heading[0], latest):
-        later = _dates(" ".join(_ON_A_DAY.findall(told[heading.end():][:900])), latest)
-        in_text = next((day for day in later if timedelta(0) < in_text - day <= timedelta(days=400)), in_text)
+        rest = told[heading.end():][:900]
+        later = [*_dates(" ".join(_ON_A_DAY.findall(rest)), latest), _on_a_weekday(rest, in_text)]
+        in_text = next((day for day in later if day and timedelta(0) < in_text - day <= timedelta(days=400)), in_text)
     if not in_text:
         written = [day for m in _DATELINE.finditer(description) for day in _dates(m[0], latest)]
         in_text = _in_which_year(_NO_YEAR_SAID.search(told[:600]), written[0] if written else released, 0 if written else off)

@@ -12,7 +12,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
-from .classify import incident_date, topics
+from .classify import WEEKDAYS, incident_date, topics
 from .clock import NEAR
 from .evidence import is_talk, says_so
 from .titles import CASE, DATE, OFCR, POSTED, _ADDRESS, _KIND, _OFFICER, _RECORDING, headline, parts, spaced
@@ -148,6 +148,10 @@ def _days(v: dict) -> set[str]:
     return {said, seen[:10]} if len(seen) > 10 and _far(said, seen) else {said}
 
 
+def _weekday(day: str) -> str:
+    return WEEKDAYS[date.fromisoformat(day).weekday()]
+
+
 def day(videos: list[dict]) -> str | None:
     """When an incident happened: on the day its agency gives, unless every
     camera's clock shows another. Many a title has the day of the release in it."""
@@ -155,9 +159,14 @@ def day(videos: list[dict]) -> str | None:
     said = first and first["incident_date"]
     # Without a time it can be some other clock, such as a shop camera's.
     clocks = Counter(v["recorded"][:10] for v in videos if v.get("recorded") and (len(v["recorded"]) > 10 or not said))
-    if said and (first.get("firm") or not all(_far(said, seen) for seen in clocks)):
+    seen = sorted(clocks, key=lambda day: (-clocks[day], day))
+    if said and first.get("firm"):
         return said
-    return min(clocks, key=lambda seen: (-clocks[seen], seen), default=said)
+    if said and not all(_far(said, day) for day in seen):
+        # "Officers late Wednesday night shot ...", under a title with Thursday's date.
+        told = " ".join(f"{v['title']} {v.get('description') or ''}" for v in videos).lower()
+        return next((day for day in seen if day < said and _weekday(day) in told and _weekday(said) not in told), said)
+    return next(iter(seen), said)
 
 
 def _apart(a: str, b: str) -> bool:

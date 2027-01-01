@@ -1182,6 +1182,10 @@ RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
     ("Press Conference March 23rd 2026", "This is a recording of the press conference from 3/23/26 about the shooting which occurred on March 12, 2026.", "2026-03-12"),
     ("Shooting", "August 20, 2026\nUpdate\nOn Tuesday, August 18, 2026, the Chief of Police authorized the release of the names.\nOn August 15, 2026, officers", "2026-08-15"),
     ("Burglary", "November 20, 2026\nOfficers caught two men. They are to appear in court on December 11, 2026.", "2026-11-20"),
+    ("Shooting--November 19, 2026", "November 19, 2026\n\nFOR IMMEDIATE RELEASE\n\nOfficers late Wednesday night shot a gunman.", "2026-11-18"),
+    ("Shooting--November 19, 2026", "November 19, 2026\n\nFOR IMMEDIATE RELEASE\n\nAround 10 p.m. Thursday, a deputy was shot at.", "2026-11-19"),
+    ("Shooting", "November 19, 2026\n\nA man who fired on an officer early this morning is in hospital. He had fled on Saturday night.", "2026-11-19"),
+    ("Burglary", "November 19, 2026\nOn Friday he will appear in court.", "2026-11-19"),
     # In January and February people still write the old year.
     ("Critical Incident Video 1-09-2026", "Deputy Involved Shooting 1-09-2025, Hemet, California", "2026-01-09"),
     # Without a year, it is the one that fits.
