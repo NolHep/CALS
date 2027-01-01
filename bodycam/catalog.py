@@ -461,6 +461,16 @@ class Catalog:
             if not a.statewide:
                 self._places.setdefault((a.state, slug(a.city)), Place(a.state, a.city, (a.lat, a.lon)))
 
+    def addresses(self) -> dict[str, list[Incident]]:
+        """Every page with footage that a search engine should have, and what is on it, newest first."""
+        found: dict[str, list[Incident]] = defaultdict(list)
+        for i in self.incidents:
+            if i.confirmed:
+                lists = ("/", *(["/?topic=known"] if i.known_as else []), f"/{i.state.lower()}", i.place_path, *(f"/agency/{p}" for p in sorted(i.publishers)))
+                for path in dict.fromkeys((*lists, i.path)):
+                    found[path].append(i)
+        return found
+
     def place(self, state: str, city: str = "") -> Place | None:
         """The place at an address such as /tx/houston."""
         state = state.upper()

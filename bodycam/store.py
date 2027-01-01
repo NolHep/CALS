@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS followers (
 -- Videos that followers were told about, or that were here before anyone followed.
 CREATE TABLE IF NOT EXISTS announced (video_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Pages that search engines were told about, each with a mark of what it said then.
+CREATE TABLE IF NOT EXISTS indexed (path TEXT PRIMARY KEY, says TEXT NOT NULL);
 """
 
 # Learned about a video after it was first listed.
@@ -389,6 +391,16 @@ class Store:
             self._conn.execute(
                 "INSERT INTO settings VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value", (name, value)
             )
+
+    def indexed(self) -> dict[str, str]:
+        with self._lock:
+            return {r["path"]: r["says"] for r in self._conn.execute("SELECT path, says FROM indexed")}
+
+    def set_indexed(self, pages: dict[str, str | None]) -> None:
+        """Keep what engines were told. None is for a page that is gone."""
+        with self._lock, self._conn:
+            self._conn.executemany("DELETE FROM indexed WHERE path = ?", [(path,) for path in pages])
+            self._conn.executemany("INSERT INTO indexed VALUES (?, ?)", [(path, says) for path, says in pages.items() if says])
 
     def close(self) -> None:
         with self._lock:

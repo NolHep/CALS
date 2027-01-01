@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import pages, push
+from . import indexnow, pages, push
 from .catalog import SORTS, Catalog, Incident, Place, key_of, locate_zip
 from .classify import TOPICS
 from .feeds import Fetcher
@@ -88,12 +88,15 @@ def create_app(
     def tell() -> int:
         return push.tell_followers(catalog(), store, site)
 
+    def index() -> int | None:
+        return indexnow.tell_engines(catalog(), store, site)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # Uvicorn sets up its own logs only, so poll results would go unseen.
         logging.basicConfig(format="%(levelname)s:     %(message)s")
         logging.getLogger("bodycam").setLevel(logging.INFO)
-        poller = Poller(agencies, fetcher, store, poll_minutes, site, changed, tell) if poll_minutes > 0 else None
+        poller = Poller(agencies, fetcher, store, poll_minutes, site, changed, tell, index) if poll_minutes > 0 else None
         if poller:
             poller.start()
         yield
@@ -466,13 +469,14 @@ def create_app(
     def robots(request: Request):
         return f"User-agent: *\nDisallow: /api/\nDisallow: /report\nDisallow: /random\nDisallow: /saved\n\nSitemap: {base(request)}/sitemap.xml\n"
 
+    @app.get("/{name}.txt", response_class=PlainTextResponse)
+    def key_file(name: str):
+        """Shows search engines that what they are told about this site comes from it."""
+        return name if name == indexnow.key(store) else missing()
+
     @app.get("/sitemap.xml")
     def sitemap(request: Request):
-        shown = [i for i in catalog().incidents if i.confirmed]
-        paths: dict[str, str] = {}
-        for i in shown:
-            for path in ("/", *(["/?topic=known"] if i.known_as else []), f"/{i.state.lower()}", i.place_path, *(f"/agency/{p}" for p in i.publishers), i.path):
-                paths[path] = max(paths.get(path, ""), i.published[:10])
+        paths = {path: about[0].published[:10] for path, about in catalog().addresses().items()}
         root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for path, changed_on in [*paths.items(), ("/about", ""), ("/sources", "")]:
             url = ET.SubElement(root, "url")

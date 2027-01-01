@@ -481,10 +481,10 @@ def _say(agency: Agency, row: dict, text: str, store: Store, now: datetime) -> N
 
 
 class Poller(threading.Thread):
-    def __init__(self, agencies, fetcher, store, minutes: int, site: str = "", changed=lambda: None, tell=lambda: 0) -> None:
+    def __init__(self, agencies, fetcher, store, minutes: int, site: str = "", changed=lambda: None, tell=lambda: 0, index=lambda: None) -> None:
         super().__init__(name="bodycam-poller", daemon=True)
         self._agencies, self._fetcher, self._store = agencies, fetcher, store
-        self._seconds, self._site, self._changed, self._tell = minutes * 60, site, changed, tell
+        self._seconds, self._site, self._changed, self._tell, self._index = minutes * 60, site, changed, tell, index
         self._stopping = threading.Event()
 
     def _step(self, say: str, do, *args) -> None:
@@ -524,6 +524,7 @@ class Poller(threading.Thread):
             self._step("read the text under %d video(s)", read_posts, self._agencies, self._fetcher, self._store)
             self._step("found how the text under %d video(s) begins", find_texts, self._agencies, self._fetcher, self._store)
             self._step("told followers in %d message(s)", self._tell)
+            self._step("told search engines of %d page(s)", self._index)
             self._stopping.wait(max(60, self._seconds - (time.monotonic() - began)))
 
     def stop(self) -> None:

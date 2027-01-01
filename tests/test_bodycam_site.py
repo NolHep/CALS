@@ -11,10 +11,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from bodycam import pages, push
+from bodycam import indexnow, pages, push
 from bodycam.app import create_app
 from bodycam.catalog import Catalog, Place, key_of, locate_zip, miles
 from bodycam.poller import ask_player, check_stored, poll_all, read_posts
+from bodycam.models import FeedError
 from bodycam.registry import Agency
 from bodycam.store import Store, stamp
 
@@ -538,6 +539,48 @@ def test_feed_and_sitemap(client):
     for path in places:
         assert client.get(path.removeprefix(SITE)).status_code == 200, path
     assert f"Sitemap: {SITE}/sitemap.xml" in client.get("/robots.txt").text
+
+
+def test_search_engines_hear_of_pages_that_are_new_changed_or_gone(client, store):
+    sent, answers = [], [202]
+
+    def engines(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(answers[0])
+
+    def tell(*hidden, site=SITE):
+        sent.clear()
+        done = indexnow.tell_engines(Catalog(AGENCIES, store, frozenset(hidden)), store, site, httpx.Client(transport=httpx.MockTransport(engines)))
+        return done, sorted(a.removeprefix(SITE) for message in sent for a in message["urlList"])
+
+    assert tell(site="http://localhost:8001") == (None, []) and client.get("/None.txt").status_code == 404
+    everything = {a.removeprefix(SITE) for a in re.findall("<loc>(.*?)</loc>", client.get("/sitemap.xml").text)} - {"/about", "/sources"}
+    assert tell() == (len(everything), sorted(everything))
+    (message,), key = sent, indexnow.key(store)
+    assert (message["host"], message["key"], message["keyLocation"]) == ("map.example", key, f"{SITE}/{key}.txt")
+    assert client.get(f"/{key}.txt").text == key and client.get("/other.txt").status_code == 404 and "Sitemap" in client.get("/robots.txt").text
+
+    store.view(f"yt:{SHOT}")
+    store.learn(f"yt:{SHOT}", plays="no", watched=9000)
+    assert tell() == (0, []) and not sent  # nothing that a search engine would show
+
+    lists = ["/", "/agency/houston-police-department-tx", "/tx", "/tx/houston"]
+    store.record_checks({f"yt:{BRIEF}": "overlay"}, NOW)
+    assert tell() == (5, [*lists, f"/v/{BRIEF}/officer-involved-shooting-houston"])
+    store.add(row(BRIEF, "Officer-involved shooting briefing", "hpd", days=2, description="Officers shot a man who pointed a rifle at them on Elm Street."))
+    assert tell() == (1, [f"/v/{BRIEF}/officer-involved-shooting-houston"])
+    assert tell(BRIEF) == (5, [*lists, f"/v/{BRIEF}/officer-involved-shooting-houston"])  # taken down
+
+    for answer, waits in ((500, False), (429, True)):
+        answers[0] = answer
+        with pytest.raises(FeedError):
+            tell()
+        answers[0] = 200
+        assert (tell()[0] is None) is waits
+        store.record_checks({"yt:" + "n" * 11: "overlay"}, NOW)
+        store.add(row("n" * 11, "Bodycam: Foot chase", days=0))
+    store.set_setting("indexnow_wait", stamp(NOW - timedelta(minutes=1)))
+    assert tell()[0] == 5
 
 
 def test_only_pages_worth_it_are_for_search_engines(client):

@@ -248,6 +248,17 @@ unless `BODYCAM_URL` is set, because a message has to link somewhere.
 
 On an iPhone or iPad this only works once the site is on the Home Screen.
 
+## Search engines
+
+`/sitemap.xml` lists every page with footage. After each check the server also tells
+the search engines that take part in [IndexNow](https://www.indexnow.org), such as
+Bing and Yandex, which pages are new, read differently or are gone: all of them the
+first time, only the changes after that. This needs no account. The site makes a key
+on first use, keeps it in the database and shows it at its own address, which proves
+that the message comes from it. Nothing is sent unless `BODYCAM_URL` begins with
+`https://`. When the engines turn a message down, they are left alone for a day.
+Google does not take part and finds pages through the sitemap.
+
 ## Reports
 
 "Report a problem" under a video stores what was sent in the `reports` table and
@@ -272,7 +283,7 @@ Railway does, so change it when hosting elsewhere.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BODYCAM_URL` | none | The site's own address, such as `https://example.org`. Needed for following, link previews and for asking YouTube what plays here |
+| `BODYCAM_URL` | none | The site's own address, such as `https://example.org`. Needed for following, link previews, for asking YouTube what plays here and for telling search engines |
 | `BODYCAM_HIDE` | none | Keys of videos to leave out, separated by commas |
 | `YOUTUBE_API_KEY` | none | Reads YouTube through its API instead |
 | `BODYCAM_POLL_MINUTES` | `60` | Time between checks; `0` never checks |
