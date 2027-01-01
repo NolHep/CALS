@@ -1,6 +1,6 @@
 # What the bodycam map leaves out
 
-As of January 1, 2027. The site lists 457 sources. This is what it does not list, or lists only on request, and why. A code of 11 letters is a YouTube video: put it after `youtube.com/watch?v=`.
+As of January 1, 2027. The site lists 520 sources. This is what it does not list, or lists only on request, and why. A code of 11 letters is a YouTube video: put it after `youtube.com/watch?v=`.
 
 ## Listed only after "Show unconfirmed"
 
@@ -63,9 +63,13 @@ George Floyd, Ma'Khia Bryant, Donovan Lewis, Rayshard Brooks (only surveillance 
 
 ## Agencies that published footage of which no official copy was found
 
-Lenexa KS, Independence MO, Carson City NV, Eugene OR, Tacoma WA, Chico CA (March 2025), South Bend IN (December 13, 2026), Blendon Township OH, La Mesa CA (2020). Nothing with footage was found for Boston, Cleveland, Cincinnati, Lexington's shootings, the FBI, ATF, DEA, Marshals, Capitol Police or Amtrak Police.
+Lenexa KS, Independence MO, Carson City NV, Tacoma WA, Chico CA (March 2025), South Bend IN (December 13, 2026), Blendon Township OH, Mishawaka IN (December 2026), Newnan GA (October 2026), Shenandoah County VA (March 2026), the Delaware County PA district attorney (Aldan, August 2026). Nothing with footage was found for Boston, Cincinnati, Lexington's shootings, the FBI, ATF, DEA, Marshals, Capitol Police or Amtrak Police.
 
-27 official channels without one confirmed video are not in the list, such as Polk County FL and the city of Wichita.
+Pages that could not be opened to check: the Lakes Area police in Minnesota (shooting of November 14, 2026) and the Berkshire district attorney in Massachusetts (Hinsdale, January 7, 2026).
+
+Official channels without one confirmed video are not in the list. 23 of those checked on January 1, 2027 have a video that could be footage, but nothing shows that it is: Brevard County, Fort Myers, Palm Beach County, Polk County, Sarasota County and St. Lucie County FL; Citrus Heights, Downey, Manteca, Palo Alto, Placer County, Santa Cruz and Sutter County CA; Dover DE, Dunwoody and Peachtree City GA, Eugene OR, Fayetteville NC, New Haven CT, Oxford MS, Yakima WA, the Missouri State Highway Patrol and the Vermont State Police. Wichita has none.
+
+20 of the Greenville County SC sheriff's 32 numbered briefings (CICB) are listed only on request: their stills show the presenters, and no report was found that says what that one shows.
 
 ## Numbers missing from sets
 

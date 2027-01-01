@@ -66,6 +66,8 @@ def fetcher(handler, **kw):
     ("SLCPD Releases Body-Worn Camera Footage in Officer Involved Critical Incident", True),
     ("Critical Incident Briefing - April 24, 2020", True),
     ("Harbor Area OIS 11/23/25 (NRF052-25)", True),
+    ("CICB-2026-2", True),
+    ("LVMPD Use of Deadly Force REPORTS RELEASED", False),
     ("Bodycam: deputies pull driver from burning car", True),
     ("We are now hiring! Bodycam ride-along", False),
     ("Officer Involved Shooting: 911 call audio", False),

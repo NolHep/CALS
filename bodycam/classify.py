@@ -21,7 +21,7 @@ _FOOTAGE = re.compile(
 )
 _INCIDENT = re.compile(
     r"\bcritical incident\b|\bofficers?[\s-]*involved\b|\bdeputy[\s-]*involved\b"
-    r"|\bin[\s-]custody death\b|\buse[\s-]of[\s-]force\b|\bNRF[\s-]?\d+",
+    r"|\bin[\s-]custody death\b|\buse[\s-]of[\s-]force\b|\bNRF[\s-]?\d+|(?-i:\bCICB\b)",  # "critical incident community briefing"
     re.I,
 )
 # Upper case only: "ois" is a fragment of ordinary words in other languages.
@@ -39,6 +39,8 @@ _NOT_INCIDENT = re.compile(
 # Released alongside footage, but not footage.
 _NOT_VIDEO = re.compile(r"\b911 (?:call|audio)|\bradio (?:traffic|audio)\b|\bdispatch audio\b|\bsurveillance\b|\bstill photo", re.I)
 _INCIDENT_VIDEO = re.compile(r"\bincident (?:video|briefing)|\bcommunity briefing", re.I)
+# "RTR17-00014", "MRNZ0197", "2024-3316": the text says what it is.
+_NUMBER = re.compile(r"(?:[A-Z]{2,6}[\s-]{0,3})?\d[\d\s./#-]*")
 # A mayor's or a weekly briefing may show a clip, but is not about an incident.
 _ROUTINE = re.compile(
     r"\b(?:(?:bi-?)?weekly|daily|monthly) (?:(?:press|news|media) (?:briefing|conference)|presser)\b"
@@ -69,7 +71,7 @@ _TOPICS: tuple[tuple[str, str, re.Pattern], ...] = tuple(
     )
 )
 # What agencies call a shooting, a death or a serious injury without saying which.
-_CRITICAL = re.compile(r"\bcritical incident|\b(?:officer|deputy|trooper|agent|police)s?[\s-]*involved (?:critical )?incident", re.I)
+_CRITICAL = re.compile(r"\bcritical incident|(?-i:\bCICB\b)|\b(?:officer|deputy|trooper|agent|police)s?[\s-]*involved (?:critical )?incident", re.I)
 # "known" is not read out of the words: the names file says which cases those are.
 TOPICS = {key: label for key, label, _ in _TOPICS} | {"critical": "Critical incidents", "known": "Well-known cases"}
 
@@ -166,6 +168,8 @@ def classify(title: str, description: str = "", *, curated: bool = False) -> Ver
     # A description often carries boilerplate, so it needs both signals.
     if _FOOTAGE.search(description) and _INCIDENT.search(text):
         return Verdict(True, "description mentions footage of an incident")
+    if _NUMBER.fullmatch(title.strip()) and (_INCIDENT.search(description[:300]) or _OIS.search(description[:300])):
+        return Verdict(True, "title is a number, description names a critical incident")
     return Verdict(False, "no sign of incident footage", unsure=True)
 
 

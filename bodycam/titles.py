@@ -108,7 +108,7 @@ _FILING = [
     re.compile(
         r"\b(?:(?:officers?[\s-]*involved )?(?:critical |community |major )?incident |significant event(?=:| briefing) ?)?(?:community |media |video |public |news |press |scene |chief['\u2019]s |sheriff['\u2019]s )*(?:briefings?|debrief(?:s|ing)?|brief|review(?! (?:and|board|committee))|summary|overview|videos?|releases?|released(?: by (?:the )?(?:sheriff|police|chief)\b)?)\b"
         r"(?:\s+(?:videos?|releases?|released|summary|review|footage))*(?:\s+(?:of|from|for|about)(?=\s))?(?:\s+the\b)?|\brecording release\b|(?-i:\bCIV\b)"
-        r"|\b(?:restaurant|store|security|surveillance) camera(?: \w+)? view\b|\barea video(?: footage)?\b|\binitial arrival\b|(?-i:^SOCIAL MEDIA\b|\bFINAL(?= OIS\b| \x00))|\bfollow[\s-]*up(?: to)?\b|\b(?:press|news) conference\b|\bresponse to resistance (?:review )?board\b|\bon[\s-]scene interviews?\b(?:\s*(?:&|and)\s*b-?roll\b)?|\bsocial(?: media)? (?:release|video)\b|(?:\b[A-Z]{2,5} |^)[il]nvestigates(?=\d|\b)(?:\s+the\b)?|(?<!provides )(?<!gives )(?<!shares )(?<!an )\b(?:community )?update[ds]?\b(?:\s+(?:of|on|regarding)\b)?|,?\s*\blog\s+#?\d[\d-]+",
+        r"|\b(?:restaurant|store|security|surveillance) camera(?: \w+)? view\b|\barea video(?: footage)?\b|\binitial arrival\b|(?-i:^SOCIAL MEDIA\b|\bFINAL(?= OIS\b| \x00))|\bfollow[\s-]*up(?: to)?\b|\b(?:press|news) conf(?:erence)?\b|\bresponse to resistance (?:review )?board\b|\bon[\s-]scene interviews?\b(?:\s*(?:&|and)\s*b-?roll\b)?|\bsocial(?: media)? (?:release|video)\b|(?:\b[A-Z]{2,5} |^)[il]nvestigates(?=\d|\b)(?:\s+the\b)?|(?<!provides )(?<!gives )(?<!shares )(?<!an )\b(?:community )?update[ds]?\b(?:\s+(?:of|on|regarding)\b)?|,?\s*\blog\s+#?\d[\d-]+",
         re.I,
     ),
 ]
@@ -232,10 +232,14 @@ def spaced(text: str) -> str:
     return re.sub(r"\b\w*[a-z][A-Z][a-z]+[A-Z][a-z]\w*", lambda m: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", m[0]), text)
 
 
+# Pomona puts out every briefing twice.
+_SPANISH = re.compile(r"\binformaci[oó]n de la comunidad de incidentes cr[ií]ticos\b", re.I)
+
+
 @lru_cache(maxsize=20000)
 def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str], ...]:
     """What the title says beyond filing, each part with the mark before it."""
-    text = spaced(POSTED.sub("", " ".join(title.replace("_", " ").split())))
+    text = spaced(POSTED.sub("", _SPANISH.sub("Critical Incident Community Briefing", " ".join(title.replace("_", " ").split()))))
     if day := DATE.match(text):
         text = text[day.end():].lstrip(_EDGE) or text
     text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", re.sub(r"(?<=[a-z]),(?=\d{2})", ", ", text)))

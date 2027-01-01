@@ -34,10 +34,10 @@ that searches a long list of cameras.
 
 ## Sources
 
-Listed in `agencies.json`, 457 in all. Channels that re-cut, compile or narrate
+Listed in `agencies.json`, 520 in all. Channels that re-cut, compile or narrate
 footage are not used.
 
-- 322 YouTube channels run by the agencies or their cities. Their newest 100
+- 384 YouTube channels run by the agencies or their cities. Their newest 100
   videos and any playlists of footage are read from YouTube's public playlist
   pages every hour, and only incidents are kept. Each channel also has a page with
   an embedded player. What is older than that is in `found.json`, see below.
@@ -52,7 +52,7 @@ footage are not used.
 - 33 Internet Archive copies of city channels, read once a day. They hold videos
   the city may since have removed. A copy of a video already listed is not
   listed twice.
-- 67 places whose releases are listed by hand in `single_releases.json` and are not
+- 68 places whose releases are listed by hand in `single_releases.json` and are not
   checked for more, because they put out footage once, or because their sites do
   not let a program in, such as the New Jersey attorney general's with 65 releases.
   Six of them are not agencies: three sets of court exhibits, two records-request

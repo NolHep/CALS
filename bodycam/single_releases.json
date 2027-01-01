@@ -3043,5 +3043,14 @@
       "video": "https://youtu.be/K-M196W6c-s",
       "bodycam": null
     }
+  ],
+  "lane-county-da": [
+    {
+      "title": "Officer-involved shooting in Eugene, body camera",
+      "incident": "2020-11-30",
+      "released": "2020-12-15",
+      "place": "Eugene",
+      "url": "https://vimeo.com/491365864"
+    }
   ]
 }

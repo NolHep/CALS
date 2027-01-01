@@ -19,6 +19,7 @@ from bodycam.titles import _calm, headline
     ("Critical Incident Briefing - April 24, 2020", "Mesa Police Department", "Mesa", "Critical incident"),
     ("Version 2  - OIS Shooting BWC Narration Captain Smith 8.5.21", "Atlanta Police Department", "Atlanta", "Officer-involved shooting"),
     ("Harbor Area OIS 11/23/25 (NRF052-25)", "Los Angeles Police Department", "Los Angeles", "Harbor Area officer-involved shooting"),
+    ("Información de la Comunidad de Incidentes Críticos (OIS 2024-03)", "Pomona Police Department", "Pomona", "Officer-involved shooting"),
     ("OIS 4000 Keystone Ave", "Los Angeles Police Department", "Los Angeles", "Officer-involved shooting, 4000 Keystone Ave"),
     ("Officer Involved Shooting Near 6500 S. Harvard", "COPA", "Chicago", "Officer-involved shooting near 6500 S. Harvard"),
     ("*GRAPHIC CONTENT WARNING* Officers-Involved Shooting on 7/4/2025", "Austin Police Department", "Austin", "Officer-involved shooting"),
