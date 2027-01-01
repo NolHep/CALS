@@ -16,6 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlencode, urljoin
 
+from .accounts import account, has_account
 from .classify import incident_date
 from .evidence import BODY, says_so
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
@@ -319,7 +320,7 @@ def chicago_copa(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
 # into (date, title, place, link to the footage), or None when it has none. An
 # item with several links gives a list.
 
-Item = tuple[str, str, str | None, str]
+Item = tuple[str, str, str | None, str] | tuple[str, str, str | None, str, str | None]
 
 
 def _cells(row: str) -> list[str]:
@@ -340,14 +341,21 @@ def _video(fragment: str) -> str | None:
     return next(iter(_videos(fragment)), None)
 
 
+def _announcement(row: str) -> str | None:
+    """The first link to a page that says what happened."""
+    return next((href for href, _ in _links(row) if href.startswith("/") or has_account(href)), None)
+
+
 def _maryland(row: str) -> Item | None:
     cells, video = _cells(row), _video(row)
     if len(cells) < 6 or not video or "footage" not in cells[5].lower():
         return None
     day, county, agency, kind, name = cells[:5]
-    county = re.sub(r"\b(George|Anne|Mary)s\b", r"\1's", county).removesuffix(" City")
-    who = "" if re.search(r"not yet|withheld", name, re.I) else f" of {re.sub(r', *[0-9]+$', '', name)}"
-    return day, f"{kind}{who}: {agency}", county, video
+    county, agency = (re.sub(r"\b(George|Anne|Mary|Sheriff)s\b", r"\1's", text) for text in (county.removesuffix(" City"), agency))
+    kind = re.sub(r"\bcollison\b", "collision", kind.removesuffix(" Update"), flags=re.I)
+    people = [one for part in re.split(r"[, ]+\d{1,3}\b", name) if (one := part.strip(" ,"))]  # "Pat Doe, 45 Jo Doe, 48"
+    who = "" if not people or re.search(r"not yet|withheld", name, re.I) else f" of {' and '.join(people)}"
+    return day, f"{kind}{who}: {agency}", county, video, _announcement(row)
 
 
 _LAPD_TYPES = {"OIS": "Officer-involved shooting", "ICD": "In-custody death", "MCIT": "Traffic collision",
@@ -359,7 +367,7 @@ def _los_angeles(row: str) -> Item | None:
     if len(cells) < 6 or not video:
         return None
     code = re.sub(r"[^A-Z]", "", cells[2].split("/")[0].upper())
-    return cells[1], f"{_LAPD_TYPES.get(code, 'Critical incident')}, {cells[4]}", cells[4], video
+    return cells[1], f"{_LAPD_TYPES.get(code, 'Critical incident')}, {cells[4]}", cells[4], video, _announcement(row)
 
 
 def _san_diego(row: str) -> Item | None:
@@ -549,9 +557,10 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
                 if not item or not incident:
                     continue
                 found = True
-                _, title, place, link = item
+                _, title, place, link, *more = item
                 video = youtube_id(link)
                 link = urljoin(page_url, link)
+                told = urljoin(page_url, more[0]) if more and more[0] else link
                 key = f"yt:{video}" if video else f"link:{link}"
                 # A known item is listed again, because lists get corrected and
                 # names are added. Its own page is not read again.
@@ -576,6 +585,7 @@ def _list_reader(name: str) -> Callable[[str, Get, set[str]], Iterator[Upload]]:
                     incident=incident,
                     place=place,
                     bodycam=bodycam,
+                    told=told if has_account(told) else None,
                 )
         if not found:
             raise FeedError("no footage found on the page; its layout may have changed")
@@ -708,13 +718,12 @@ def san_francisco(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
             continue
         released = _midnight(datetime.fromisoformat(when[1]).date())
         body = _without_news(get(link[0]))
-        paragraphs = [text_of(p) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", body, re.S)]
         # What was shown is told in the remarks, often a page of their own.
         said = [body, *(get(urljoin(url, h)) for h, name in _links(body) if "remarks" in f"{h} {name}".lower() and "/news/" not in h)]
         yield Upload(
             id=f"link:{link[0]}",
             title=f"Officer-involved {held[2].lower()}{held[3]}",
-            description="\n".join(p for p in paragraphs if re.match(r"On \w+ \d", p)),
+            description=account(link[0], body),
             url=link[0],
             published=released,
             incident=incident_date(held[1], "", released),

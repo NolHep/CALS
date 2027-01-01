@@ -291,15 +291,16 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     title = " \n".join([*(f"{v['title']} \n{v['kind']}" for v in [*papers, *others]), report["headline"] if report else ""])
     told = [*papers, *sorted(videos, key=lambda v: v is not lead)]
     written = [tidy(v["description"]) for v in told if v["description"]]
+    happened = (named or {}).get("happened") or day(told)
     text, story = next(((text, s) for text in written if (s := summary(text))), ("", ""))
+    begins, story = text.startswith(story), summary(text, happened) if story.startswith("On ") else story
     if named or headline in _NOTHING_SAID or _SPARE.search(" ".join([title, headline, *written])):
         for v in videos:
             v["front"] = None
     for v in videos:
         v["by"] = _posted_by(agencies[v["agency_id"]], publishers[v["agency_id"]])
-    if headline in _NOTHING_SAID and 0 < len(story) <= 120 and text.startswith(story):
+    if headline in _NOTHING_SAID and 0 < len(story) <= 120 and begins:
         headline, story = story.rstrip("."), ""  # the title says nothing, the text begins with what happened
-    happened = (named or {}).get("happened") or day(told)
     agency = agencies[lead["agency_id"]]
     publisher = publishers[agency.id]
     kinds = topics(title, "\n".join(written)[:600]) + (("known",) if named or report and report.get("known") else ())

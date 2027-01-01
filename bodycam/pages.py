@@ -505,6 +505,8 @@ def _facts(i: Incident, v: dict) -> str:
     facts.append(("Views", f'<span id="views">{v["views"]:,}</span> here{watched}'))
     if i.papers:
         facts.append(("Release page", "<br>".join(_link(p["url"], p["title"]) for p in i.papers)))
+    if told := next((x["told"] for x in [v, *i.videos] if x.get("told") and x["told"] != x["url"]), None):
+        facts.append(("Announcement", _link(told, _host(told))))
     if _by_hand(i, v):
         facts.append(("Source", _link(_page_of(i, v), _host(_page_of(i, v)))))
     elif not v.get("recording") or v["title"] not in [p["title"] for p in i.papers]:

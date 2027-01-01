@@ -23,6 +23,7 @@ from .recordings import Recording, at, camera, readable
 from .registry import Agency
 from .sites import kept_by_hand, single_releases
 from .store import Store, off, stamp
+from .story import summary
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ RECORDED = Path(__file__).with_name("recorded.json")
 # videos, and footage whose title does not say so. Under "nothing" are the uploads
 # that were looked into in vain.
 FOUND = Path(__file__).with_name("found.json")
+# What agencies' announcements say happened, read once for the cases of the past.
+ACCOUNTS = Path(__file__).with_name("accounts.json")
 
 
 def _row(agency: Agency, u: Upload, now: datetime) -> dict:
@@ -63,6 +66,7 @@ def _row(agency: Agency, u: Upload, now: datetime) -> dict:
         "length": u.length,
         "watched": u.watched,
         "playlist": u.playlist,
+        "told": u.told,
     }
 
 
@@ -210,6 +214,41 @@ def read_pages(fetcher: Fetcher, store: Store, limit: int = 40) -> int:
     return new
 
 
+def _cut(text: str) -> bool:
+    """A channel's search page gives only the beginning of what stands under a video."""
+    return not text or text.endswith("\u2026")
+
+
+def read_accounts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit: int = 20) -> int:
+    """Read what happened where an agency's list only links to it."""
+    by_id, refused, read = {a.id: a for a in agencies}, set(), 0
+    for row in store.untold(datetime.now(timezone.utc)):
+        host, now = urlparse(row["told"]).hostname, datetime.now(timezone.utc)
+        if read == limit or host in refused or row["agency_id"] not in by_id or _tells(row["description"]):
+            continue
+        try:
+            text = fetcher.account(row["told"])
+        except FeedError as exc:
+            log.warning("%s: %s", row["id"], exc)
+            refused.add(host)
+            store.learn(row["id"], refused_at=stamp(now))
+            continue
+        store.learn(row["id"], told_at=stamp(now))
+        if text:
+            store.add(_row(by_id[row["agency_id"]], _stored(row, description=_with_account(row["description"], text)), now))
+            read += 1
+    return read
+
+
+def _tells(text: str) -> bool:
+    return bool(summary(text)) and not _cut(text)
+
+
+def _with_account(text: str, account: str) -> str:
+    """The account goes before a mere warning. Words that already say what happened stay as they are."""
+    return text if _tells(text) else account if _cut(text) else f"{account}\n\n{text}"
+
+
 def _stored(row: dict, **changes) -> Upload:
     """A stored video as its source would list it again."""
     row = row | changes
@@ -254,7 +293,7 @@ def take_in(agencies: list[Agency], store: Store) -> None:
 def check_stored(agencies: list[Agency], store: Store) -> None:
     """Apply today's rules, and what was already read, to what earlier versions stored."""
     now, by_id = datetime.now(timezone.utc), {a.id: a for a in agencies}
-    checked, read, recorded = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED))
+    checked, read, recorded, accounts = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED, ACCOUNTS))
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
     fronts = {video: int(n) for n, videos in read["fronts"].items() for video in videos.split()}
@@ -281,6 +320,10 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
         said = facts.pop("description", "")
         text = row["description"] or said
+        if row["id"] in accounts["texts"] and not row["told_at"]:
+            page, account = accounts["texts"][row["id"]]
+            store.learn(row["id"], told=page, told_at=accounts["when"])
+            text = _with_account(text, account)
         # Whether its source is curated is not stored, so only the rules that
         # hold for every source are applied.
         verdict = classify(row["title"], text, curated=True)
@@ -372,7 +415,7 @@ def read_posts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit: in
         known = {"published": stamp(posted), "dated": 1} if posted else {}
         store.learn(row["id"], **known, read_at=stamp(now))
         # What a channel's search page says is cut short.
-        if text and (not row["description"] or row["description"].endswith("\u2026")) and row["agency_id"] in by_id:
+        if text and _cut(row["description"]) and row["agency_id"] in by_id:
             store.add(_row(by_id[row["agency_id"]], _stored(row | known, description=text), now))
             if proof := in_words(row["title"], text):
                 store.record_checks({row["id"]: proof}, now)
@@ -407,6 +450,7 @@ class Poller(threading.Thread):
             began = time.monotonic()
             self._step("poll found %d new video(s)", poll_all, self._agencies, self._fetcher, self._store)
             self._step("release pages play %d new recording(s)", read_pages, self._fetcher, self._store)
+            self._step("read what happened in %d case(s)", read_accounts, self._agencies, self._fetcher, self._store)
             self._step("stills proved %d video(s)", check_new, self._agencies, self._store)
             if self._site:
                 self._step("asked how %d video(s) play", ask_player, self._fetcher, self._store, self._site)

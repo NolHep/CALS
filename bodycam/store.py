@@ -67,6 +67,8 @@ _LATER = {
     "opened_at": "TEXT",      # when that page was read for its recordings
     "refused_at": "TEXT",     # when that page could not be read
     "more_on": "TEXT",        # its YouTube playlists that hold more than can be read: "PL123:358"
+    "told": "TEXT",           # the page on which the agency says what happened
+    "told_at": "TEXT",        # when that page was read
     "unsure": "INTEGER NOT NULL DEFAULT 0",  # its title does not say what it is, so only proof gets it listed
 }
 
@@ -112,7 +114,7 @@ class Store:
 
     def add(self, row: dict) -> bool:
         """Insert or refresh a video; True when it had not been listed before."""
-        row = {"length": None, "watched": None, "playlist": None, "part_of": None, "unsure": 0, **row}
+        row = {"length": None, "watched": None, "playlist": None, "part_of": None, "told": None, "unsure": 0, **row}
         row |= {k: plain_letters(row[k]) for k in ("title", "description")}
         with self._lock, self._conn:
             known = self._conn.execute(
@@ -141,10 +143,10 @@ class Store:
                 " WHERE videos.agency_id = excluded.agency_id",
                 row,
             )
-            # Only YouTube knows these, whichever source listed the video first.
+            # Not every source knows these, whichever listed the video first.
             self._conn.execute(
                 "UPDATE videos SET length = COALESCE(:length, length), watched = COALESCE(:watched, watched),"
-                " playlist = COALESCE(:playlist, playlist), part_of = COALESCE(part_of, :part_of), unsure = MIN(unsure, :unsure) WHERE id = :id",
+                " playlist = COALESCE(:playlist, playlist), part_of = COALESCE(part_of, :part_of), told = COALESCE(told, :told), unsure = MIN(unsure, :unsure) WHERE id = :id",
                 row,
             )
         return known is None or told
@@ -249,6 +251,15 @@ class Store:
     def least_asked(self, limit: int) -> list[dict]:
         """New videos first, then those that YouTube was asked about longest ago."""
         return self._some("1", "asked_at IS NOT NULL, asked_at, published DESC, id", limit)
+
+    def untold(self, now: datetime) -> list[dict]:
+        """Videos whose agency says on another page what happened, and that page was not read yet."""
+        with self._lock:
+            rows = self._conn.execute(
+                f"{_VIDEO} WHERE told IS NOT NULL AND told_at IS NULL AND (refused_at IS NULL OR refused_at < ?) ORDER BY published DESC, id",
+                (stamp(now - timedelta(hours=6)),),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def to_open(self, now: datetime) -> list[dict]:
         """Releases whose page may play recordings, those never read first and those

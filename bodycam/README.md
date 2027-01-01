@@ -72,6 +72,14 @@ turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
 taken off it disappear here at the next reading. YouTube says itself when a video
 is gone. A page that cannot be read is tried again after six hours.
 
+The lists of the Maryland attorney general and the Los Angeles police give a day, a
+place and a video, but not what happened. That stands in the announcement they link
+to. From those, and from the release pages of the Sacramento and San Francisco
+police, `accounts.py` takes the sentences that say what happened and leaves out what
+every announcement says: whom to call, who investigates, when names are given out.
+An announcement is read once, 20 in one check at most, and the incident's page links to it.
+`accounts.json` holds the 249 that were read before the server did so itself.
+
 - New York, Chicago, San Francisco, Judicial Watch, Colorado Springs, South Portland
   and most of the pages that are listed by hand use Vimeo. Its `robots.txt` does not allow automated visits, so nothing is ever read from
   Vimeo: there are no lengths (except where the agency's page gives them) and no
@@ -160,7 +168,8 @@ about 40 where that turned up a lot, and put through the same check. `found.json
 holds the result: what is footage, and under "nothing" what was looked into in
 vain, so that the server does not do it again. It is not complete. A channel's
 search gives at most 30 videos for a word, five channels have no search, and a
-stamp has to be readable in one of three stills.
+stamp has to be readable in one of three stills. Where an agency numbers the
+recordings of a case, every number that was missing was searched for as well.
 
 ## Incidents
 

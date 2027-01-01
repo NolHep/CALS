@@ -52,7 +52,7 @@ _RECORDED = re.compile(
 # "links to the body camera footage" means it is somewhere else, and
 # "Subscribe for more bodycam footage" says nothing about this video.
 _DENIED = re.compile(
-    r"\b(?:no(?!\.)|not|never|without(?! (?:narration|audio|sound))|unavailable|withheld|malfunction\w*|dislodg\w*|subscribe|are worn|emit|reminder|letter|qualif\w*|reviewed|additional|will be(?! (?:shown|played))|links? to|policy to|been released to)\b|n['\u2019]t\b", re.I
+    r"\b(?:no(?!\.)|not|never|without(?! (?:narration|audio|sound))|unavailable|withheld|malfunction\w*|dislodg\w*|subscribe|are worn|emit|reminder|letter|qualif\w*|reviewed|reviewing|will (?:also )?review|additional|will be(?! (?:shown|played))|links? to|policy to|been released to)\b|n['\u2019]t\b", re.I
 )
 
 

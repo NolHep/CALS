@@ -24,6 +24,7 @@ from xml.etree import ElementTree as ET
 import httpx
 
 from . import details
+from .accounts import account
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 from .pdf import as_html
@@ -305,6 +306,10 @@ class Fetcher:
             yield from READERS[agency.kind](agency.source, self._page, known)
             if agency.kind == "internet_archive":
                 self._reread[agency.source] = time.monotonic() + 86400
+
+    def account(self, url: str) -> str:
+        """What an agency's announcement says happened."""
+        return account(url, self._page(url))
 
     def recordings(self, url: str, title: str = "") -> tuple[list[Recording], str]:
         """What a release page plays, and which of its YouTube playlists hold

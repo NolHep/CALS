@@ -359,6 +359,17 @@ def test_a_title_that_says_nothing_gives_way_to_the_text(store):
     assert shown["f" * 11] == ("On Patrol: Burglary", "K-9 Milo captures a burglar behind a store.")
 
 
+def test_whose_camera_it_was_can_be_told_by_hand(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    names.write_text(json.dumps({
+        f"yt:{CRASH}": {"headline": "Two cameras of a crash", "happened": "2026-03-04", "label": "Officer"},
+        f"yt:{CHASE}": {"joins": f"yt:{CRASH}", "label": "Detective"},
+    }))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    (one,) = [i for i in Catalog(AGENCIES, store).incidents if i.headline == "Two cameras of a crash"]
+    assert {v["youtube_id"]: v["label"] for v in one.videos} == {CRASH: "Officer", CHASE: "Detective"}
+
+
 def test_well_known_cases_have_a_list(store, tmp_path, monkeypatch):
     names = tmp_path / "names.json"
     names.write_text(json.dumps({f"yt:{CRASH}": {"name": "Jane O'Roe"}, f"yt:{CHASE}": {"name": "Interstate chase", "happened": "2025-05-06"}}))

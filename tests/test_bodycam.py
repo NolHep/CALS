@@ -295,17 +295,17 @@ def test_new_york_reader(store, camera, kept):
     assert sorted(asked) == ["/list", "/press-releases"]
 
 
-SF_NEWS = "https://sfpd/news?search_news=town%20hall"
+SF_NEWS = "https://www.sanfranciscopolice.org/news?search_news=town%20hall"
 SF_PAGES = {
     # The list is itself inside an article.
     SF_NEWS: """<main><article><h1>News</h1>
       <article><time datetime="2026-12-21T12:00:00Z">December 21</time><a href="/news/one"> SFPD Concludes Virtual Town Hall for December 11, 2026, Officer-Involved Shooting on Central Avenue 26-131</a></article>
       <article><time datetime="2026-06-09T12:00:00Z">June 9</time><a href="/news/two">SFPD Concludes Virtual Town Hall on May 31st Officer-Involved Shooting Fatality</a></article>
       <article><time datetime="2026-06-01T12:00:00Z">June 1</time><a href="/news/three">SFPD to Hold Town Hall on Recruiting</a></article></article></main>""",
-    "https://sfpd/news/one": """<main><p>San Francisco</p><p>On December 11, 2026, officers saw a man with a gun.</p><a href="/december-11-remarks">Remarks</a>
+    "https://www.sanfranciscopolice.org/news/one": """<main><p>San Francisco</p><p>On December 11, 2026, officers saw a man with a gun.</p><p>He ran.</p><p>This incident is being investigated.</p><a href="/december-11-remarks">Remarks</a>
       <h2>Featured News</h2><article><p>On May 31, 2026, body-worn cameras recorded another shooting.</p></article></main>""",
-    "https://sfpd/december-11-remarks": "<main><p>You will now see video from the officers' body-worn cameras.</p></main>",
-    "https://sfpd/news/two": "<main><p>On May 31, 2026, a man was shot.</p></main>",
+    "https://www.sanfranciscopolice.org/december-11-remarks": "<main><p>You will now see video from the officers' body-worn cameras.</p></main>",
+    "https://www.sanfranciscopolice.org/news/two": "<main><p>On May 31, 2026, a man was shot.</p></main>",
 }
 
 
@@ -314,7 +314,7 @@ def test_san_francisco_reader():
     get = lambda url: asked.append(url) or SF_PAGES[url]
     one, two = READERS["san_francisco"](SF_NEWS, get, set())
     assert (one.title, one.incident, one.published.date(), one.bodycam) == ("Officer-involved shooting on Central Avenue", date(2026, 12, 11), date(2026, 12, 21), True)
-    assert (one.id, one.description) == ("link:https://sfpd/news/one", "On December 11, 2026, officers saw a man with a gun.")
+    assert (one.id, one.description) == ("link:https://www.sanfranciscopolice.org/news/one", "On December 11, 2026, officers saw a man with a gun.\n\nHe ran.")
     assert (two.title, two.incident, two.published.date(), two.bodycam) == ("Officer-involved shooting", date(2026, 5, 31), date(2026, 6, 9), None)
     asked.clear()
     assert list(READERS["san_francisco"](SF_NEWS, get, {one.id, two.id})) == [] and asked == [SF_NEWS]
@@ -425,8 +425,8 @@ YT = "https://youtu.be/" + "v" * 11
 LISTS = {
     "maryland_ag": (
         f'<tr><td>09/30/2025</td><td>Prince Georges County</td><td>Cheverly Police Department</td><td>Fatal Shooting</td>'
-        f'<td>Pat Doe, 45</td><td><a href="{YT}">Body-worn Camera footage\u200b</a></td></tr>',
-        "Fatal Shooting of Pat Doe: Cheverly Police Department", "Prince George's County", date(2025, 9, 30)),
+        f'<td>Pat Doe, 45 Jo Doe, Jr. 48</td><td><a href="{YT}">Body-worn Camera footage\u200b</a></td></tr>',
+        "Fatal Shooting of Pat Doe and Jo Doe, Jr.: Cheverly Police Department", "Prince George's County", date(2025, 9, 30)),
     "los_angeles": (
         f'<tr><td>44</td><td>11/5/26</td><td>O.I.S./H</td><td>Olympic</td><td>Berendo St.</td><td>N/A</td><td>NRF</td><td><a href="{YT}">VID</a></td></tr>',
         "Officer-involved shooting, Berendo St.", "Berendo St.", date(2026, 11, 5)),
@@ -698,6 +698,7 @@ def test_detail_pages_give_the_video_and_say_what_it_is():
     ("Links to the body worn footage can be found here", False),
     ("All body worn camera video will be released after the investigation.", False),
     ("Detectives have reviewed body camera footage.", False),
+    ("This is an ongoing investigation as detectives will review body worn video and interview witnesses.", False),
     ("The body-worn camera footage has been released to the family.", False),
     ("The agency has released to its website: body-worn cameras (BWC), 911 calls.", True),
     ("Body Worn Camera Footage - Deputy Smith - Incident No. 26-31729", True),
