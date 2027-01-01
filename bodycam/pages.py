@@ -522,7 +522,8 @@ def _facts(i: Incident, v: dict) -> str:
 
 def watch(i: Incident, v: dict, head: Head, more: list[tuple[str, str, list[Incident]]]) -> str:
     about, whose = next(((text, x) for x in [v, *i.papers, *i.videos] if (text := tidy(x["description"]))), ("", v))
-    said = f'<h2>{"About this release" if _by_hand(i, whose) else "What the agency wrote"}</h2>\n<p class="said">{escape(about)}</p>' if about else ""
+    rest = f' {_link(whose["url"], "Continue on YouTube")}' if about.endswith("...") and whose["description"].rstrip().endswith("\u2026") and whose["youtube_id"] else ""
+    said = f'<h2>{"About this release" if _by_hand(i, whose) else "What the agency wrote"}</h2>\n<p class="said">{escape(about)}{rest}</p>' if about else ""
     others = "\n".join(f"<h2>{_link(href, title)}</h2>\n{rows(some, here=i.where if href == i.place_path else '')}" for title, href, some in more if some)
     follow = i.place_path[1:]
     return _page(

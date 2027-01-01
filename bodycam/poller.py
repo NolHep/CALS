@@ -6,6 +6,7 @@ import json
 import logging
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
@@ -14,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import clock, stills
-from .classify import classify, incident_date, incident_place, up_to_street
+from .classify import classify, incident_date, incident_place, read_again
 from .evidence import in_picture, in_words
 from .feeds import Fetcher
 from .models import FeedError, Upload, is_file, watch_url
@@ -23,7 +24,7 @@ from .recordings import Recording, at, camera, readable
 from .registry import Agency
 from .sites import kept_by_hand, single_releases
 from .store import Store, off, stamp
-from .story import summary
+from .story import repeats, summary
 
 log = logging.getLogger(__name__)
 
@@ -259,7 +260,7 @@ def read_accounts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit:
 
 
 def _tells(text: str) -> bool:
-    return bool(summary(text)) and not _cut(text)
+    return bool(summary(text, sure=True)) and not _cut(text)
 
 
 def _with_account(text: str, account: str) -> str:
@@ -316,6 +317,7 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
     fronts = {video: int(n) for n, videos in read["fronts"].items() for video in videos.split()}
+    silent = set(read["silent"].split())  # Their agencies wrote nothing under them, or the same as under all.
     ours = {r.id for page in recorded["pages"].values() for r in (at(**r) for r in page["recordings"])} | recorded["pages"].keys()
     store.record_checks({i: proof for i, proof in proofs.items() if i in ours}, now)
     for row in store.all():
@@ -337,7 +339,9 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
             store.forget({row["id"]})
             continue
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
-        said = facts.pop("description", "")
+        said = facts.pop("description", "") or read["said"].get(row["youtube_id"], "")
+        if not row["sought_at"] and (row["youtube_id"] in read["said"] or row["youtube_id"] in silent):
+            store.learn(row["id"], sought_at=read["when"])
         text = row["description"] or said
         cut = len(text) == 4000  # Earlier versions kept no more of it.
         if row["id"] in accounts["texts"] and (cut or not row["told_at"]):
@@ -355,15 +359,13 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
         if row["front"] is None and (front := fronts.get(row["youtube_id"])):
             store.learn(row["id"], front=front)
         if row["agency_id"] in by_id:
-            place = row["place"]
-            if ". " in (place or ""):  # Earlier versions could read on into the next sentence.
-                place = up_to_street(place)
+            place = row["place"] and read_again(row["place"], row["title"], text)
             agency, again = by_id[row["agency_id"]], _stored(row | facts, description=text, place=place)
             if agency.kind in ("youtube", "internet_archive"):  # The day was read out of the same words.
                 again = replace(again, incident=incident_date(again.title, text, again.published, again.off) or again.incident)
             today = _row(agency, again, now)
             if any(today[k] != row[k] for k in ("description", "incident_date", "place", "city", "lat", "lon", "located")):
-                store.add(today)
+                store.add(today | {"unsure": row["unsure"]})
             # Earlier versions took universal time for local time on some cameras.
             shown = checked.get("clocks", {}).get(row["id"], (row | facts)["recorded"])
             if shown and (when := clock.settle(_clock(shown), again.incident).isoformat()) != (row | facts)["recorded"]:
@@ -438,10 +440,44 @@ def read_posts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit: in
         store.learn(row["id"], **known, read_at=stamp(now))
         # What a channel's search page says is cut short.
         if text and _cut(row["description"]) and row["agency_id"] in by_id:
-            store.add(_row(by_id[row["agency_id"]], _stored(row | known, description=text), now))
-            if proof := in_words(row["title"], text):
-                store.record_checks({row["id"]: proof}, now)
+            _say(by_id[row["agency_id"]], row | known, text, store, now)
     return len(rows)
+
+
+def find_texts(agencies: list[Agency], fetcher: Fetcher, store: Store, limit: int = 20) -> int:
+    """Look up how the texts under videos begin that came without one, newest
+    first. YouTube can refuse a server the videos' own pages, and a channel's
+    search page has that for up to thirty videos at once."""
+    by_id, found = {a.id: a for a in agencies}, 0
+    channels = {a.id: f"UC{uploads[2:]}" for a in agencies if a.kind == "youtube" and (uploads := next((p for p in a.source.split() if p.startswith("UU")), None))}
+    left = {row["youtube_id"]: row for row in store.silent(datetime.now(timezone.utc)) if row["agency_id"] in channels}
+    for _ in range(limit):
+        if not left:
+            break
+        first = next(iter(left.values()))
+        said, now = fetcher.openings(channels[first["agency_id"]], first["title"]), datetime.now(timezone.utc)
+        said = said and _not_stock(said)
+        answered = [v for v, row in left.items() if row["agency_id"] == first["agency_id"] and (said is None or v in said or row is first)]
+        for video in answered:
+            row = left.pop(video)
+            store.learn(row["id"], sought_at=stamp(now))
+            if said and (text := said.get(video)) and not repeats(text.rstrip("\u2026"), row["title"]):
+                _say(by_id[row["agency_id"]], row, text, store, now)
+                found += 1
+    return found
+
+
+def _not_stock(said: dict[str, str]) -> dict[str, str]:
+    """Without what stands under many videos and says nothing about any of them."""
+    under = Counter(text[:60] for text in said.values())
+    return {video: text if under[text[:60]] < 6 or summary(text) else "" for video, text in said.items()}
+
+
+def _say(agency: Agency, row: dict, text: str, store: Store, now: datetime) -> None:
+    """Keep what an agency wrote under a stored video, and what follows from it."""
+    store.add(_row(agency, _stored(row, description=text), now) | {"unsure": row["unsure"]})
+    if not row["unsure"] and (proof := in_words(row["title"], text)):
+        store.record_checks({row["id"]: proof}, now)
 
 
 class Poller(threading.Thread):
@@ -477,6 +513,7 @@ class Poller(threading.Thread):
             if self._site:
                 self._step("asked how %d video(s) play", ask_player, self._fetcher, self._store, self._site)
             self._step("read the text under %d video(s)", read_posts, self._agencies, self._fetcher, self._store)
+            self._step("found how the text under %d video(s) begins", find_texts, self._agencies, self._fetcher, self._store)
             self._step("told followers in %d message(s)", self._tell)
             self._stopping.wait(max(60, self._seconds - (time.monotonic() - began)))
 

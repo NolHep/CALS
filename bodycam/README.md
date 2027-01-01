@@ -216,6 +216,11 @@ A page shows what is known and no more:
 - **The place** is the town that a county's or a state's agency names, in words or
   on the title card. Without one it is the county.
 - **The summary** is taken from the agency's own text. Birth dates are left out.
+  YouTube can refuse a server the page of a video, where that text stands. For a
+  video without one the site then searches the agency's channel for the video's
+  title, up to 20 times after a check, because that page shows how each text begins:
+  about 150 letters, and a link to the rest. A new video is looked for daily for a
+  week. Words that stand under every video of a channel are left out.
 - **The picture** in a list is the agency's. Where that is only a logo or a title, a
   still with a camera's stamp stands in for it, but not when the text tells of
   somebody hurt or of a child, when it tells nothing, or when YouTube shows the

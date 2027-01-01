@@ -154,6 +154,20 @@ def parse_youtube_page(body: str, now: datetime) -> list[Upload]:
     return uploads
 
 
+def parse_channel_search(body: str) -> dict[str, str] | None:
+    """How the text under each video begins that a channel's own search page lists. None if the channel has no such page."""
+    def words(node: dict | None) -> str:
+        return "".join(run.get("text", "") for run in (node or {}).get("runs", [])) or (node or {}).get("simpleText", "")
+
+    tabs = list(_find(_youtube_data(body), "expandableTabRenderer"))
+    if not tabs:
+        return None
+    return {
+        video["videoId"]: re.sub(r"\s*\.\.\.$", "\u2026", (words(video.get("descriptionSnippet")) or " ".join(words(s.get("snippetText")) for s in video.get("detailedMetadataSnippets", []))).strip())
+        for tab in tabs if tab.get("selected") for video in _find(tab, "videoRenderer")
+    }
+
+
 def _strip_tags(value: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", value))).strip()
 
@@ -258,6 +272,7 @@ class Fetcher:
         self._youtube_turn = threading.Lock()
         self._youtube_closed_until = 0.0
         self._pages_closed_until = 0.0
+        self._search_closed_until = 0.0
         self._reread: dict[str, float] = {}
 
     def _get(self, url: str, params: dict | None = None, headers: dict | None = None, ok=(200,)):
@@ -382,6 +397,20 @@ class Fetcher:
                 self._pages_closed_until = time.monotonic() + 86400
                 raise FeedError("YouTube turned down a request for a video's page")
         return said
+
+    def openings(self, channel: str, title: str) -> dict[str, str] | None:
+        """How the texts begin under the video with this title and under those
+        that a channel's search page lists with it. None if it has no such page."""
+        with self._youtube_turn:
+            if time.monotonic() < self._search_closed_until:
+                raise FeedError("waiting because YouTube turned down an earlier search of a channel")
+            time.sleep(self._pause)
+            words = " ".join(re.findall(r"[\w']+", title))
+            page = self._get(f"https://www.youtube.com/channel/{channel}/search", {"query": words, "hl": "en"}, ok=(200, 403, 404, 429))
+            if page.status_code in (403, 429) or page.url.host != "www.youtube.com":
+                self._search_closed_until = time.monotonic() + 86400
+                raise FeedError("YouTube turned down a search of a channel")
+        return parse_channel_search(page.text) if page.status_code == 200 else None
 
     def _youtube_api(self, playlist: str, known: set[str]) -> Iterator[Upload]:
         # A header keeps the key out of URLs, and so out of logs and errors.

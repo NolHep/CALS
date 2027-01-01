@@ -304,6 +304,14 @@ def test_a_place_is_not_said_twice(store):
     assert ["<dt>Place</dt>" in client.get(f"/v/{n * 11}").text for n in "LEP"] == [False, False, True]
 
 
+def test_the_rest_of_a_cut_text_is_one_link_away(store):
+    store.add(row(CRASH, "Bodycam: Rollover crash", "hpd", days=40, description="On March 3, a driver lost control on the\u2026"))
+    store.add(row(CHASE, "Bodycam: Pursuit ends at a donut shop", days=200, description="And then he stopped for donuts..."))
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=True)
+    more = f'... <a href="https://www.youtube.com/watch?v={CRASH}">Continue on YouTube</a></p>'
+    assert more in client.get(f"/v/{CRASH}").text and "Continue on YouTube" not in client.get(f"/v/{CHASE}").text
+
+
 def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
     names = tmp_path / "names.json"
     names.write_text(json.dumps({f"yt:{CRASH}": {"by": "Houston Police Department", "source": "https://hpd.example/1", "happened": "2026-02-27"}}))

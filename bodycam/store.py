@@ -62,6 +62,7 @@ _LATER = {
     "front": "INTEGER",       # the still to show instead of that picture, a logo or a title
     "by_month": "INTEGER NOT NULL DEFAULT 0",  # "published" is right to the month, not the day
     "read_at": "TEXT",        # when its page on YouTube was read
+    "sought_at": "TEXT",      # when its channel was searched for the beginning of its text
     "looked_at": "TEXT",      # when its stills were read
     "part_of": "TEXT",        # the release whose page plays it
     "opened_at": "TEXT",      # when that page was read for its recordings
@@ -247,6 +248,16 @@ class Store:
         """Videos whose page on YouTube was never read, newest first. A recording
         that belongs to a release page has the text of that page."""
         return self._some("read_at IS NULL AND part_of IS NULL AND plays IS NOT 'gone'", "published DESC, id", limit)
+
+    def silent(self, now: datetime) -> list[dict]:
+        """Listed videos on YouTube without a word from the agency, newest first.
+        A channel's search page can take days to have a new one, so that is
+        looked for daily for a week."""
+        new, before = stamp(now - timedelta(days=7)), stamp(now - timedelta(days=1))
+        return self._some(
+            "description = '' AND part_of IS NULL AND plays IS NOT 'gone'"
+            f" AND (sought_at IS NULL OR published > '{new}' AND sought_at < '{before}')", "published DESC, id", -1,
+        )
 
     def least_asked(self, limit: int) -> list[dict]:
         """New videos first, then those that YouTube was asked about longest ago."""

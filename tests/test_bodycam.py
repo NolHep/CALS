@@ -16,7 +16,7 @@ from bodycam.feeds import (
 from bodycam.models import FeedError, Upload, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city, locate
-from bodycam.poller import _keep, check_new, check_stored, poll_agency, read_posts, take_in
+from bodycam.poller import _keep, check_new, check_stored, find_texts, poll_agency, read_posts, take_in
 from bodycam.registry import Agency, load
 from bodycam.store import Store
 
@@ -98,6 +98,14 @@ def test_incident_place():
         "In the 3200 block of 4th Street SE. The man fled.": "3200 block of 4th Street SE",
         "In the 11300 block of South Avenue L. On August 6": "11300 block of South Avenue L",
         "In the 100 block of St. James Place near the park": "100 block of St. James Place",
+        "On the 2500 block of South 7th Street seeking a man": "2500 block of South 7th Street",
+        "In the 800 block of E.  Rector Drive": "800 block of E. Rector Drive",
+        "In the 5800 block of SW 75th St. The man ran": "5800 block of SW 75th St",
+        "In the 1500 block of Sierra Vista Plaza. The caller": "1500 block of Sierra Vista Plaza",
+        "In the 1200 block of Northwood Drive": "1200 block of Northwood Drive",
+        "In the 900 block of N.E. 5th Avenue. He ran": "900 block of N.E. 5th Avenue",
+        "In the 500 block of E-470 on Monday": "500 block of E-470",
+        "In the 2700 block of North\u2026": None,
         "Nowhere in particular": None,
     }
     for text, place in said.items():
@@ -902,6 +910,69 @@ def test_what_was_found_before_is_listed_but_is_not_news(store, tmp_path, monkey
     assert store.description(video).endswith("found him.")
 
 
+def search_page(*videos, tab=True):
+    """A channel's own search page. It gives the beginning of what stands under a video."""
+    items = [{"videoRenderer": {"videoId": vid, **({key: {"runs": [{"text": part} for part in text]}} if text else {})}} for vid, key, text in videos]
+    renderer = {"expandableTabRenderer": {"selected": True, "content": {"deep": items}}} if tab else {"tabRenderer": {"selected": True}}
+    return "<script>var ytInitialData = " + json.dumps({"contents": {"tabs": [renderer]}}) + ";</script>"
+
+
+def test_the_beginning_of_a_text_comes_from_the_channels_search(store):
+    a, b, c, d = (letter * 11 for letter in "abcd")
+    for n, (video, title) in enumerate([(a, "OIS: 1200 Main St. (Officer's view)"), (b, "Traffic stop"), (c, "Foot chase"), (d, "House fire")]):
+        store.add(video_row(f"yt:{video}", title, video, NOW - timedelta(days=2 + 10 * n)))
+    store.record_checks({f"yt:{b}": "overlay"}, NOW)
+    asked = []
+
+    def youtube(request):
+        asked.append((request.url.path, request.url.params["query"]))
+        return httpx.Response(200, text=search_page(
+            (a, "descriptionSnippet", ("On March 3, 2026, officers in the ", "1200 block of Main Street used body-worn cameras ...")), (c, "", ()), ("z" * 11, "descriptionSnippet", ("Not ours",))))
+
+    tube = fetcher(youtube)
+    assert find_texts([agency(source="UUx PLmine")], tube, store) == 1
+    # The one it did not list is looked for by its own title, and nothing twice.
+    assert asked == [("/channel/UCx/search", "OIS 1200 Main St Officer's view"), ("/channel/UCx/search", "Traffic stop"), ("/channel/UCx/search", "House fire")]
+    now = {v["youtube_id"]: v for v in store.all()}
+    assert now[a]["description"] == "On March 3, 2026, officers in the 1200 block of Main Street used body-worn cameras\u2026"
+    assert (now[a]["place"], now[a]["incident_date"], now[a]["proof"]) == ("1200 block of Main Street", "2026-03-03", "description")
+    assert all(v["sought_at"] for v in now.values()) and find_texts([agency(source="UUx")], tube, store) == 0 and len(asked) == 3
+    # It can take days until a new video can be found, and its own page has the whole text.
+    store.learn(f"yt:{a}", sought_at="2020-01-01T00:00:00Z")
+    assert store.silent(NOW) == []
+    store.add(video_row("yt:" + "n" * 11, "Crash", "n" * 11))
+    store.learn("yt:" + "n" * 11, sought_at=(NOW - timedelta(days=2)).isoformat())
+    assert [v["youtube_id"] for v in store.silent(NOW)] == ["n" * 11]
+
+
+def test_what_stands_under_every_video_is_not_kept(store):
+    about, told = "This channel contains audio and video of critical incidents involving the department ...", "On March 3, 2026, officers responded to a fire on Elm Street."
+    videos = [letter * 11 for letter in "abcdefgh"]
+    for video in videos:
+        store.add(video_row(f"yt:{video}", f"Crash {video[0]}", video))
+    page = search_page(*((v, "descriptionSnippet", (about,)) for v in videos[:6]), (videos[6], "descriptionSnippet", (told,)), (videos[7], "descriptionSnippet", ("Crash h",)))
+    assert find_texts(HERE, fetcher(lambda r: httpx.Response(200, text=page)), store) == 1
+    assert {v["description"] for v in store.all()} == {"", told} and all(v["sought_at"] for v in store.all())
+
+
+def test_a_channel_without_a_search_is_asked_once(store):
+    for letter in "ab":
+        store.add(video_row("yt:" + letter * 11, f"Crash {letter}", letter * 11))
+    asked = []
+    tube = fetcher(lambda r: asked.append(r.url.path) or httpx.Response(200, text=search_page(tab=False)))
+    assert find_texts(HERE, tube, store) == 0 and len(asked) == 1 and all(v["sought_at"] for v in store.all())
+
+
+def test_a_search_that_youtube_turns_down_is_not_repeated(store):
+    store.add(video_row("yt:" + "a" * 11, "Crash", "a" * 11))
+    asked = []
+    tube = fetcher(lambda r: asked.append(r.url.path) or httpx.Response(429))
+    for _ in range(2):
+        with pytest.raises(FeedError, match="turned down"):
+            find_texts(HERE, tube, store)
+    assert len(asked) == 1 and len(store.silent(NOW)) == 1
+
+
 def test_what_somebody_saw_is_no_footage_is_taken_out_for_good(store, tmp_path, monkeypatch):
     found, video = tmp_path / "found.json", "yt:" + "a" * 11
     store.add(video_row(video, "Bodycam: Halloween at the jail", "a" * 11))
@@ -1021,7 +1092,7 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     read.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "videos": {
         p: {"length": 61, "plays": "age", "recorded": "2026-11-28T23:55:00", "description": "In the 1200 block of Main Street."},
         r: {"length": 5, "recorded": "2026-11-12T08:44:24"},  # universal time, taken for local time
-    }, "fronts": {"1": "", "2": "r" * 11, "3": ""}}))
+    }, "fronts": {"1": "", "2": "r" * 11, "3": ""}, "said": {"r" * 11: "On November 12, 2026, officers ran after a man in the 900 block of Oak Street\u2026"}, "silent": "p" * 11}))
     monkeypatch.setattr("bodycam.poller.CHECKED", checked)
     monkeypatch.setattr("bodycam.poller.READ", read)
     store.add(video_row(p, "Traffic stop", "p" * 11))
@@ -1034,6 +1105,8 @@ def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):
     assert now["link:z"]["youtube_id"] == "z" * 11
     assert (now[p]["length"], now[p]["plays"], now[p]["recorded"], now[p]["place"]) == (61, "age", "2026-11-28T23:55:00", "1200 block of Main Street")
     assert now[r]["recorded"] == "2026-11-12T00:44:24"
+    assert (now[r]["place"], now[r]["incident_date"]) == ("900 block of Oak Street", "2026-11-12")
+    assert [v["sought_at"] for v in (now[p], now[r])] == ["2026-12-30T00:00:00Z"] * 2 and [v["id"] for v in store.silent(NOW)] == ["link:z"]
     assert (now[p]["front"], now[r]["front"]) == (None, 2)
     assert q in store.known("x")
     # What was read then is not read again, and does not undo what the server finds out itself.
@@ -1100,6 +1173,11 @@ RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
     ("Shooting on Elm", "SAN ANTONIO (November 30, 2026) \u2013 Officers shot a man.", None),
     ("Shooting on Elm", "Media release: Monday, November 30, 2026. Officers shot a man on November 12.", "2026-11-12"),
     ("Randleman Road Video #5", "Pursuant to a court order filed on May 6, 2026, the department releases this.", None),
+    ("Remains found", "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, deputies went to a wooded area.", "2026-09-23"),
+    ("Shooting", "MIDDLETOWN, CT (November 6, 2026): On Monday, November 2, 2026, detectives were asked to help.", "2026-11-02"),
+    ("Shooting", "Clayton, MO (November 16, 2026): At 1:36 a.m., an officer heard gunshots.", "2026-11-16"),  # the day it was written
+    # In January and February people still write the old year.
+    ("Critical Incident Video 1-09-2026", "Deputy Involved Shooting 1-09-2025, Hemet, California", "2026-01-09"),
     # Without a year, it is the one that fits.
     ("Sept. 5 pursuit", "", "2026-09-05"), ("Pursuit, December 24", "", None),
     ("Pursuit", "On Friday, September 4, deputies chased a car.", "2026-09-04"),
@@ -1138,6 +1216,20 @@ def test_the_picture_of_a_video_is_one_more_still(store):
     shot = [f"{NOW - timedelta(days=3):%Y-%m-%d} 10:00:00 -0600", "AXON BODY 3 X60A0524C"]
     check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", [[], [], []], shot)))
     assert [v["recorded"][11:] for v in store.all()] == ["10:00:00"]
+
+
+def test_half_an_address_is_read_again(store):
+    was = {  # as an earlier version stored it, in which text, and as it is now
+        "a": ("2500 block of North", "in the 2500 block of North 37th Street", "2500 block of North 37th Street"),
+        "b": ("700 block of West", "in the 700 block of West\u2026", None),
+        "c": ("1700 block of Arlington. The", "in the 1700 block of Arlington. The caller", "1700 block of Arlington"),
+        "d": ("2400 S. Rockwell", "in the 2600 block of West Elm Street", "2400 S. Rockwell"),  # the source's own
+        "e": (None, "in the 900 block of Oak Street", "900 block of Oak Street"),
+    }
+    for letter, (place, text, _) in was.items():
+        store.add({**video_row("yt:" + letter * 11, f"Shooting {letter}", letter * 11), "place": place, "description": f"Officers were {text}"})
+    check_stored(HERE, store)
+    assert {v["youtube_id"][0]: v["place"] for v in store.all()} == {letter: place for letter, (_, _, place) in was.items()}
 
 
 def test_stored_days_are_read_again(store):
@@ -1220,6 +1312,14 @@ ISP_VIDEO = "https://ispvideos.illinois.gov/media/videos/"
 def isp_list(*items):
     return json.dumps({"listItems": [
         {"title": title, "url": f"/content/soi/ispvideos/en/media/videos/{page}.html", "pageDate": day, "date": "Wednesday, October 28, 2026"} for title, page, day in items]})
+
+
+def test_a_car_is_not_found_where_it_was_stolen():
+    sheriff = agency(name="Ventura County Sheriff's Office", city="Ventura County", state="CA", lat=34.36, lon=-119.13)
+    where = lambda text: locate(sheriff, "Stolen vehicle recovered", text).city
+    assert where("Two teens fled from deputies in a vehicle stolen from the City of Oxnard.") == "Ventura County"
+    assert where("Deputies saw a car that was stolen out of Oxnard, California, in Moorpark.") == "Moorpark"
+    assert where("Deputies saw a stolen vehicle in the city of Fillmore.") == "Fillmore"
 
 
 def test_a_city_outside_the_county_of_its_name():

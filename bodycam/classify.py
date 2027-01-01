@@ -93,9 +93,13 @@ _WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 # "SAN ANTONIO (October 12, 2022) \u2013" is when the agency wrote this, not when it happened.
 # So is the day that a court let it release the video.
 _DATELINE = re.compile(
-    rf"(?:\b(?:[A-Z][\w.'\u2019-]*,?\s+){{1,4}}\((?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\)\s*[-\u2013\u2014]"
+    rf"(?:\b(?:[A-Z][\w.'\u2019-]*,?\s+){{1,4}}\((?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\)\s*[-\u2013\u2014:]"
+    # "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, ..."
+    rf"|\b[A-Z][\w.'\u2019-]*(?: [A-Z][\w.'\u2019-]*){{0,2}},\s+[A-Z][A-Za-z]{{1,4}}\.?\s*[-\u2013\u2014]+\s*(?i:{MONTH})\.?\s+\d{{1,2}},?\s+\d{{4}}\s*[-\u2013\u2014:]"
     rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(_WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
 )
+# "At 1:36 a.m., an officer ..." without a day was on the day it was written.
+_SAME_DAY = re.compile(r"(?<!yesterday )(?<!last night )\bat (?:approximately |around |about |just (?:before|after) )?\d{1,2}(?::\d\d)? ?[ap]\.?m\b", re.I)
 # "Friday, September 2" leaves the year to the reader.
 _NO_YEAR = (
     rf"(?:\b(?P<weekday>{'|'.join(_WEEKDAYS)})(?: (?:morning|afternoon|evening|night))?,?\s+)?\b(?P<month>(?-i:(?=[A-Z]))(?:{MONTH}))\.?"
@@ -104,9 +108,11 @@ _NO_YEAR = (
 _NO_YEAR_TITLE = re.compile(_NO_YEAR, re.I)
 _NO_YEAR_SAID = re.compile(rf"\b(?:on|of|from|regarding|occurred|happened|today|tonight|yesterday|(?:this )?(?:morning|afternoon|evening|night)),?\s+(?:the )?{_NO_YEAR}(?!.{{0,90}}\bwill\b)", re.I)
 
+_SIDE = r"(?:[NS]\.?[EW]|[NSEW]|(?:North|South)(?:east|west)?|East|West)(?![\w'-])"
 _WHERE = re.compile(
-    r"\b(\d{1,6}(?:-|\s)block (?:of )?(?:[NSEW]\.? )?[A-Z0-9][\w.'-]*(?: [A-Z][\w.'-]*){0,4})"
+    rf"\b(\d{{1,6}}(?:-|\s)block (?:of )?(?:{_SIDE}\.? {{1,2}}|(?!{_SIDE}))[A-Z0-9][\w.'-]*(?: [A-Z][\w.'-]*){{0,4}})"
 )
+_HALF = re.compile(rf"\d+[- ]block (?:of )?{_SIDE}\.?")
 # "Oak Street. Officers saw" goes on with the next sentence.
 _STREET = re.compile(
     r".*? block (?:of )?\S+(?: \S+)*? (?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|way|circle|cir|parkway|pkwy|highway|hwy|terrace|trail)\b"
@@ -211,10 +217,13 @@ def incident_date(title: str, description: str, published: datetime, off: int = 
         written = [day for m in _DATELINE.finditer(description) for day in _dates(m[0], latest)]
         in_text = _in_which_year(_NO_YEAR_SAID.search(told[:600]), written[0] if written else released, 0 if written else off)
         back = timedelta(days=45)  # "Back on Aug. 10" is where the story began.
+        if not in_text and written and _SAME_DAY.search(told):
+            in_text = written[0]
     # A title often has the day of the release. The text goes on with the incident's:
     # "On Tuesday, September 8, 2026, at approximately".
     if in_title and in_text and timedelta(0) < in_title - in_text <= back:
-        return in_text
+        # Early in a year people write the old one.
+        return in_title if (in_title.month, in_title.day) == (in_text.month, in_text.day) else in_text
     return in_title or in_text
 
 
@@ -224,6 +233,15 @@ def incident_place(title: str, description: str) -> str | None:
     return up_to_street(match[1]) if match else None
 
 
+def read_again(place: str, title: str, description: str) -> str | None:
+    """A stored place. Earlier versions could stop after the "North" of "North 7th
+    Street", or read on into the next sentence."""
+    now = incident_place(title, description)
+    if now and now.startswith(place) or _HALF.fullmatch(place):
+        return now
+    return up_to_street(place) if ". " in place else place
+
+
 def up_to_street(place: str) -> str:
     street = _STREET.match(place)
-    return (street[0] if street else place).rstrip(" .")
+    return (street[0] if street else re.split(r"(?<=[a-z]{4})\. ", place)[0]).replace("  ", " ").rstrip(" .")

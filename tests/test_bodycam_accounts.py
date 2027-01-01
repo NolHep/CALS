@@ -183,6 +183,35 @@ def test_the_story_starts_with_what_happened(text, story):
 
 
 @pytest.mark.parametrize("text,story", [
+    # The day or the time begins it, although the police do nothing in it.
+    ("Help us congratulate them! Last week, two suspects tried to break into an occupied residence.", "Last week, two suspects tried to break into an occupied residence."),
+    ("A great day at the office. On March 3, 2026, a powerful storm pushed through the whole city.", "On March 3, 2026, a powerful storm pushed through the whole city."),
+    ("Three teenagers were pulled from the water after their boat capsized.\nVisit our website.", "Three teenagers were pulled from the water after their boat capsized."),
+    # Headings, lead-ins and datelines.
+    ("ARMED SUSPECT CAUGHT ESCAPING VICTIM'S HOME\nA drone flying overhead helped deputies quickly catch an armed man.", "A drone flying overhead helped deputies quickly catch an armed man."),
+    ("Undersheriff Pat Doe provides details of the 8-1-17 incident in which an officer was seriously injured by gunfire.", "An officer was seriously injured by gunfire."),
+    ("LVMPD Capt. Pat Doe provides details on an attempted escape by an inmate who stole a vehicle.", "An attempted escape by an inmate who stole a vehicle."),
+    ("Sheriff Pat Doe provides details of the officer involved shooting that took place on 7/10/15.", ""),
+    ("MILWAUKEE, WI\u2014 At approximately 9:07 p.m., officers conducted a traffic stop on Elm Street.", "At approximately 9:07 p.m., officers conducted a traffic stop on Elm Street."),
+    ("Charlotte, N.C. \u2013 (Friday, February 4, 2022) \u2013 Detectives arrested a man for a crash on Elm Street.", "Detectives arrested a man for a crash on Elm Street."),
+    # Who "they" are stands in the sentence before.
+    ("Deputies were waved down for a robbery that occurred at a store in Everett. They were able to quickly locate the suspect nearby.", "Deputies were waved down for a robbery that occurred at a store in Everett."),
+    # The same under every video of a department, or nothing about an incident.
+    ("When the Burlington Police Department uses force that includes serious bodily injury, officers report it.", ""),
+    ("On March 3, 2026, the review board convened to consider the use of force in an older case.", ""),
+    ("Ever wondered what it's like to be a K9 handler during a live track of a suspect?", ""),
+])
+def test_sentences_that_say_what_happened_and_those_that_do_not(text, story):
+    assert summary(text) == story
+
+
+def test_the_story_does_not_repeat_the_headline():
+    text = "Officers Rescue a Choking Child\nOfficers responded to a home where a child was not breathing."
+    assert summary(text, title="Officers rescue a choking child") == "Officers responded to a home where a child was not breathing."
+    assert summary("Officers rescue a choking child in a home.", title="Officers rescue a choking child, home video") == ""
+
+
+@pytest.mark.parametrize("text,story", [
     ("On Friday, October 23, 2026, at about 5 p.m., officers responded to a fire on Elm Street.", "At about 5 p.m., officers responded to a fire on Elm Street."),
     ("On October 23rd around 5 p.m. officers responded to a fire on Elm Street.", "Around 5 p.m. officers responded to a fire on Elm Street."),
     ("On 10/23/26, officers responded to a fire on Elm Street.", "Officers responded to a fire on Elm Street."),

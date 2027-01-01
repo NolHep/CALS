@@ -130,8 +130,13 @@ def find_city(state: str, text: str) -> str | None:
     return _named(state, text, (_AFTER, _before_state(state), _FORCE, _COUNTY))
 
 
+# A car that was stolen from a town turns up in another one.
+_TAKEN = re.compile(r"\bstolen\b[^.\n]{0,25}?\b(?:from|out of)\s+(?:the\s+)?(?:[Cc]ity\s+of\s+)?" + _NAME + r"{0,2}(?:,\s*[A-Z][A-Za-z]+)?")
+
+
 def _town_in_county(agency: Agency, title: str, description: str) -> str | None:
     """The first town named that this county's agency can have been in."""
+    description = _TAKEN.sub("stolen", description)
     near = towns_near(agency.state, (agency.lat, agency.lon)) - (_INDEPENDENT & {_key(agency.city).removesuffix(" county")})
     before = _before_state(agency.state)
     # Further down, "Ballwin, Missouri" is where somebody lives.

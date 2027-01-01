@@ -305,8 +305,8 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     told = [*papers, *sorted(videos, key=lambda v: v is not lead)]
     written = [tidy(v["description"]) for v in told if v["description"]]
     happened = (named or {}).get("happened") or day(told)
-    text, story = next(((text, s) for text in written if (s := summary(text))), ("", ""))
-    begins, story = text.startswith(story), summary(text, happened) if story.startswith("On ") else story
+    text, story = next(((text, s) for text in written if (s := summary(text, title=headline))), ("", ""))
+    begins, story = text.startswith(story), summary(text, happened, title=headline) if story.startswith("On ") else story
     if named or headline in _NOTHING_SAID or _SPARE.search(" ".join([title, headline, *written])):
         for v in videos:
             v["front"] = None
