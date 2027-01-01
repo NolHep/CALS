@@ -170,13 +170,13 @@ def _publishers(agencies: list[Agency]) -> dict[str, Publisher]:
     return by_source
 
 
-def _with_card(row: dict, agency: Agency) -> dict:
-    """What the video's title card adds to what its title and text say."""
+def _with_card(row: dict, agency: Agency, told_town: str | None = None) -> dict:
+    """What the video's title card, or our own file, adds to what its title and text say."""
     # A release page has a line for the date. In a title it can be any date.
     more = {"agency": agency.name, "state": agency.state, "kind": kind(row["card"]) or told(row["description"]), "firm": agency.kind not in ("youtube", "internet_archive")}
     if not row["incident_date"] and (shown := written_day(row["card"], date.fromisoformat(row["published"][:10]) + timedelta(days=off(row)))):
         more["incident_date"] = shown.isoformat()
-    if (not row["located"] or row["city"] == agency.city) and (name := town(row["card"], agency)):
+    if (not row["located"] or row["city"] == agency.city) and (name := told_town or town(row["card"], agency)):
         lat, lon = _places()[agency.state][name]
         more |= {"city": name, "lat": lat, "lon": lon, "located": 1}
     if row["plays"] == "age":  # YouTube shows these to adults only. No still from inside.
@@ -435,12 +435,14 @@ class Catalog:
         # An entry without a name is there for the day, which the agency told
         # somewhere else, for another agency's video of the same incident, for
         # a headline where the titles are an officer's name and a date, or for
-        # whose camera it was where the title is only a number.
+        # whose camera it was where the title is only a number. A statewide
+        # agency's video can lack the town, which the agency told elsewhere.
+        towns = {i: said for i, said in known.items() if "town" in said}
         more = {i: known.pop(i) for i in list(known) if "name" not in known[i]}
         days = {i: {"incident_date": said["happened"], "day": said if "source" in said and "headline" not in said else None} for i, said in more.items() if "happened" in said}
         joins = {i: said["joins"] for i, said in more.items() if "joins" in said}
         reports = {i: said for i, said in more.items() if "headline" in said}
-        rows = _with_page([_with_card(row, by_id[row["agency_id"]]) | days.get(row["id"], {}) | {"called": called.get(row["id"])} for row in kept])
+        rows = _with_page([_with_card(row, by_id[row["agency_id"]], towns.get(row["id"], {}).get("town")) | days.get(row["id"], {}) | {"called": called.get(row["id"]), "town": towns.get(row["id"])} for row in kept])
         house = {a.id: by_source[a.police or a.id].slug for a in agencies}
         found = [_incident(videos, by_id, by_source, known, reports) for videos in group(rows, house, known, joins)]
         self.incidents = sorted(found, key=lambda i: (i.published, i.key), reverse=True)

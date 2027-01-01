@@ -2655,5 +2655,25 @@
  },
  "yt:KXIHj8hneZ4": {
   "joins": "yt:ds3AgPDoqAM"
+ },
+ "yt:2gYPQ_thO9Y": {
+  "town": "Sykesville",
+  "by": "Maryland Attorney General",
+  "source": "https://www.marylandattorneygeneral.gov/press/2023/060623.pdf"
+ },
+ "yt:OVZCZST0_OI": {
+  "town": "Lexington",
+  "by": "WGLT",
+  "source": "https://www.wglt.org/local-news/2024-03-04/police-video-shows-chaotic-scene-of-interstate-55-shootout-near-lexington"
+ },
+ "yt:yH7R51Cah2k": {
+  "town": "Kingman",
+  "by": "Arizona Department of Public Safety",
+  "source": "https://www.azdps.gov/news/releases/1024"
+ },
+ "yt:-QHyZJk6hSE": {
+  "town": "Scottsdale",
+  "by": "City of Scottsdale",
+  "source": "https://www.scottsdaleaz.gov/construction/project-list/via-linda-roundabouts"
  }
 }

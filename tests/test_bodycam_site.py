@@ -295,6 +295,21 @@ def test_a_known_case_is_found_by_its_name(store, tmp_path, monkeypatch):
     assert "YouTube copy" in [v["label"] for v in one.videos]
 
 
+def test_a_town_told_elsewhere_puts_a_statewide_video_on_the_map(store, tmp_path, monkeypatch):
+    isp = agency(id="isp", name="State Police", city="Springfield", state="IL", lat=39.8, lon=-89.6, statewide=True)
+    store.add(row("I" * 11, "Bodycam: Shooting at milepost 177", "isp", city="Springfield", lat=39.8, lon=-89.6, located=0))
+    store.record_checks({"yt:" + "I" * 11: "overlay"}, NOW)
+    names = tmp_path / "names.json"
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    names.write_text("{}")
+    assert not next(i for i in Catalog([*AGENCIES, isp], store).incidents if i.agency.id == "isp").located
+    names.write_text(json.dumps({"yt:" + "I" * 11: {"town": "Lexington", "by": "State Police", "source": "https://isp.example/177"}}))
+    client = TestClient(create_app([*AGENCIES, isp], store, poll_minutes=0, site=SITE), follow_redirects=True)
+    page = client.get("/v/" + "I" * 11).text
+    assert "Lexington, IL" in page and '<dt>Town from</dt><dd><a href="https://isp.example/177">State Police</a></dd>' in page
+    assert found(client, q="Lexington") == ["I" * 11]
+
+
 def test_a_place_is_not_said_twice(store):
     isp = agency(id="isp", name="State Police", city="Springfield", state="IL", lat=39.8, lon=-89.6)
     for n, title, city, place in (("L", "Driver flees a stop", "LaSalle County", "La Salle County"), ("E", "House fire", "East Saint Louis", "East St. Louis"), ("P", "Lost dog", "Peoria", "Main Street")):
