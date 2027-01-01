@@ -162,7 +162,7 @@ def _publishers(agencies: list[Agency]) -> dict[str, Publisher]:
     by_source: dict[str, Publisher] = {}
     for a in sorted(agencies, key=lambda a: a.kind == "internet_archive"):
         plain = a.name.removesuffix(", Internet Archive copy")
-        own = re.search(r"^City of |\bPolice\b", plain) and not re.search(r"\b(?:State|Regional|University|Airport|Transit|Civilian|County)\b", plain)
+        own = re.search(r"^City of |\bPolice\b", plain) and not re.search(r"^US |\b(?:State|Regional|University|Airport|Transit|Civilian|County)\b", plain)
         house = municipal.setdefault((a.city, a.state), plain) if own else plain.split(",")[0]
         publisher = found.setdefault((house, a.state), Publisher(slug(f"{house.removesuffix(f', {a.state}')} {a.state}"), house, a.state, []))
         publisher.agencies.append(a)

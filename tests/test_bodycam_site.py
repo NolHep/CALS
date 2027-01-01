@@ -16,7 +16,7 @@ from bodycam.app import create_app
 from bodycam.catalog import Catalog, Place, key_of, locate_zip, miles
 from bodycam.poller import ask_player, check_stored, poll_all, read_posts
 from bodycam.models import FeedError
-from bodycam.registry import Agency
+from bodycam.registry import Agency, load
 from bodycam.store import Store, stamp
 
 NOW = datetime.now(timezone.utc)
@@ -245,6 +245,12 @@ def test_an_agency_and_the_archives_copy_of_it_are_one(client):
     assert "videoseries" not in client.get("/agency/new-york-attorney-general-ny").text
     assert "list=PLx" in pages.channel(Catalog([agency(source="UUx PLx")], _empty()).by_source["apd"])
     assert "list=UUx" in pages.channel(Catalog([agency(source="UUx PLx PLy")], _empty()).by_source["apd"])
+
+
+def test_a_federal_police_force_is_not_the_citys_own():
+    by_source = Catalog(load(), _empty()).by_source
+    assert by_source["us-park-police"].name == "US Park Police"
+    assert by_source["dc-mpd"] is by_source["yt-officialdcpolice"]
 
 
 def test_a_report_that_describes_the_footage_is_linked(store):
