@@ -108,7 +108,9 @@ A source is one of these kinds:
 Playlist pages are allowed by YouTube's `robots.txt`; its RSS feeds are not.
 YouTube's terms separately restrict automated reading without its permission, so
 weigh that before running this as a public service. Pages are read one at a time,
-a second apart, and reading stops for six hours if YouTube turns one down. Setting
+a second apart, and reading stops for six hours if YouTube turns one down. Three
+empty pages in a row count as a no too, and stop it until the next hour. A restart
+does not repeat what was checked within the last 36 minutes. Setting
 `YOUTUBE_API_KEY` uses YouTube's own Data API instead, which also gives exact
 dates and older videos.
 
