@@ -255,8 +255,10 @@ the search engines that take part in [IndexNow](https://www.indexnow.org), such 
 Bing and Yandex, which pages are new, read differently or are gone: all of them the
 first time, only the changes after that. This needs no account. The site makes a key
 on first use, keeps it in the database and shows it at its own address, which proves
-that the message comes from it. Nothing is sent unless `BODYCAM_URL` begins with
-`https://`. When the engines turn a message down, they are left alone for a day.
+that the message comes from it. The first message has a single address: until an
+engine has looked at a new key, it answers 403, and the server asks again after the
+next check. Nothing is sent unless `BODYCAM_URL` begins with `https://`. When the
+engines turn a message down for another reason, they are left alone for a day.
 Google does not take part and finds pages through the sitemap.
 
 ## Reports

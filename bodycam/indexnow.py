@@ -56,27 +56,32 @@ def tell_engines(catalog: Catalog, store: Store, site: str, client: httpx.Client
     """Send the addresses of what changed since the last time. Returns how many
     that were, or None where there is no public site or the engines said no today."""
     now = datetime.now(timezone.utc)
-    if not site.startswith("https://") or stamp(now) < (store.setting("indexnow_wait") or ""):
+    if not site.startswith("https://") or stamp(now) < (store.setting("indexnow_pause") or ""):
         return None
     says, told = {path: _says(path, about) for path, about in catalog.addresses().items()}, store.indexed()
     changed = [path for path in says if says[path] != told.get(path)]
     gone = [path for path in told if path not in says]
-    paths = changed + gone
+    left = paths = changed + gone
     with client or httpx.Client(timeout=30) as http:
-        for start in range(0, len(paths), MOST):
-            part = paths[start : start + MOST]
+        while left:
+            # An engine looks at a new key's file only after the first message and
+            # answers 403 until it has. So that message is a single address.
+            size = MOST if told else 1
+            part, left = left[:size], left[size:]
             own = _own_key(store)
             message = {"host": urlparse(site).netloc, "key": own, "keyLocation": f"{site}/{own}.txt", "urlList": [site + path for path in part]}
             try:
-                answer = http.post(ENGINES, json=message).status_code
+                answer = http.post(ENGINES, json=message)
             except httpx.HTTPError as exc:
                 raise FeedError(f"IndexNow could not be reached: {type(exc).__name__}") from exc
-            if answer >= 500:
-                raise FeedError(f"IndexNow answered {answer}")
-            if answer not in (200, 202):
-                store.set_setting("indexnow_wait", stamp(now + timedelta(days=1)))
-                raise FeedError(f"IndexNow answered {answer}, so it is left alone for a day")
-            if answer == 202:
+            if answer.status_code not in (200, 202):
+                said = f"IndexNow answered {answer.status_code}: {' '.join(answer.text.split())[:200]}"
+                if answer.status_code == 403 or answer.status_code >= 500:
+                    raise FeedError(said)
+                store.set_setting("indexnow_pause", stamp(now + timedelta(days=1)))
+                raise FeedError(f"{said} (left alone for a day)")
+            if answer.status_code == 202:
                 log.info("IndexNow has yet to look at this site's key")
-            store.set_indexed({path: says.get(path) for path in part})
+            told = {path: says.get(path) for path in part}
+            store.set_indexed(told)
     return len(paths)

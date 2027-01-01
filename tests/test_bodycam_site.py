@@ -548,11 +548,11 @@ def test_feed_and_sitemap(client):
 
 
 def test_search_engines_hear_of_pages_that_are_new_changed_or_gone(client, store):
-    sent, answers = [], [202]
+    sent, answers = [], [403]
 
     def engines(request):
         sent.append(json.loads(request.content))
-        return httpx.Response(answers[0])
+        return httpx.Response(answers[0], text="key not\n checked")
 
     def tell(*hidden, site=SITE):
         sent.clear()
@@ -561,10 +561,14 @@ def test_search_engines_hear_of_pages_that_are_new_changed_or_gone(client, store
 
     assert tell(site="http://localhost:8001") == (None, []) and client.get("/None.txt").status_code == 404
     everything = {a.removeprefix(SITE) for a in re.findall("<loc>(.*?)</loc>", client.get("/sitemap.xml").text)} - {"/about", "/sources"}
-    assert tell() == (len(everything), sorted(everything))
+    with pytest.raises(FeedError, match="403: key not checked"):  # nobody has looked at the new key's file
+        tell()
     (message,), key = sent, indexnow.key(store)
+    assert len(message["urlList"]) == 1 and not store.indexed()
     assert (message["host"], message["key"], message["keyLocation"]) == ("map.example", key, f"{SITE}/{key}.txt")
     assert client.get(f"/{key}.txt").text == key and client.get("/other.txt").status_code == 404 and "Sitemap" in client.get("/robots.txt").text
+    answers[0] = 202
+    assert tell() == (len(everything), sorted(everything)) and [len(m["urlList"]) for m in sent] == [1, len(everything) - 1]
 
     store.view(f"yt:{SHOT}")
     store.learn(f"yt:{SHOT}", plays="no", watched=9000)
@@ -577,15 +581,16 @@ def test_search_engines_hear_of_pages_that_are_new_changed_or_gone(client, store
     assert tell() == (1, [f"/v/{BRIEF}/officer-involved-shooting-houston"])
     assert tell(BRIEF) == (5, [*lists, f"/v/{BRIEF}/officer-involved-shooting-houston"])  # taken down
 
-    for answer, waits in ((500, False), (429, True)):
+    for answer, waits, street in ((500, False, "Oak"), (403, False, "Pine"), (429, True, "Cedar")):
+        video = street[0] * 11
+        store.record_checks({f"yt:{video}": "overlay"}, NOW)
+        store.add(row(video, f"Bodycam: Foot chase on {street} Street", days=0))
         answers[0] = answer
         with pytest.raises(FeedError):
             tell()
         answers[0] = 200
         assert (tell()[0] is None) is waits
-        store.record_checks({"yt:" + "n" * 11: "overlay"}, NOW)
-        store.add(row("n" * 11, "Bodycam: Foot chase", days=0))
-    store.set_setting("indexnow_wait", stamp(NOW - timedelta(minutes=1)))
+    store.set_setting("indexnow_pause", stamp(NOW - timedelta(minutes=1)))
     assert tell()[0] == 5
 
 
