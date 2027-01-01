@@ -153,6 +153,21 @@ def test_what_was_read_before_is_there_from_the_start(store, tmp_path, monkeypat
     assert f'<dt>Announcement</dt><dd><a href="{NEWS}"' in page and "officers responded to the 100 block of Elm Street" in page
 
 
+def test_what_was_read_before_is_there_for_a_video_that_is_new(store, tmp_path, monkeypatch):
+    shipped = tmp_path / "accounts.json"
+    shipped.write_text(json.dumps({"when": "2027-01-01T00:00:00Z", "texts": {"yt:" + n * 11: [NEWS, TOLD] for n in "ab"}}))
+    monkeypatch.setattr("bodycam.poller.ACCOUNTS", shipped)
+    new = release(store, told=None)
+    (row,) = store.all()
+    assert (row["description"], row["told"], row["place"]) == (TOLD, NEWS, "100 block of Elm Street")
+    site = Site()
+    assert read_accounts([STATE], site, store) == 0 and site.asked == []  # nor is it read again
+    release(store, told=None)
+    assert store.description(new) == TOLD
+    warned = release(store, "b", "Warning: This video contains graphic material and is not suitable for all viewers.")
+    assert store.description(warned).startswith(TOLD) and store.description(warned).endswith("for all viewers.")
+
+
 def test_the_fetcher_reads_pages():
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=PRESS)))
     assert Fetcher(client, pause=0).account(NEWS).startswith("The preliminary")

@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date, datetime, timezone
@@ -22,6 +23,7 @@ from .evidence import BODY, says_so
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 from .pdf import PAGE_ENDS
 from .recordings import called, camera, on_page, said_of
+from .story import sentences
 
 Get = Callable[[str], str]
 
@@ -956,6 +958,114 @@ def delaware(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
         raise failed
 
 
+_FACTS = re.compile(
+    r"(?:(?:FACTUAL SUMMARY|Factual Summary|STATEMENT OF FACTS)[^\n]*|SUMMARY OF THE INVESTIGATION)\s*\n(.*?)(?=\n *(?:[A-Z][A-Z \u2019-]{9,}|(?:Body-Worn|Crime Scene|Legal|Conclusion)[\w -]{0,40})\n|\Z)", re.S
+)
+_ENDED = re.compile(r"[.!?][\"\u201d]?$")
+_CAPTION = re.compile(
+    r"(?:Aerial|Screenshot|Still (?:image|photo|frame)|(?:Photo(?:graph)?|Image|Map|Position|View)s? (?:of|from|showing|taken)|This (?:photo|image)|The (?:photo|image)s? (?:above|below))\b"
+)
+
+
+def _facts(letter: str, longest: int = 8000) -> str:
+    """What happened, as a prosecutor's letter tells it, in paragraphs again: a PDF only
+    has lines. Without page numbers, notes, and what stands under and in pictures."""
+    # The press release in front is not counted.
+    numbered = ((rf"\b(?:{n}|{n - 1})", page) for n, page in enumerate(letter.split(PAGE_ENDS), 1))
+    if not (section := _FACTS.search("\n".join(re.sub(rf"^\s*{n}\s*\n|\s*{n}\s*$", "", page) for n, page in numbered))):
+        return ""
+    text = re.sub(r"(?<=[A-Za-z][.,]|[\w.,!?][\"\u201d\u2019])\d{1,2}(?=\s)", "", re.sub(r"(?m)^\d{1,2} Initials\b.*$", "", section[1]))
+    lines = [line for raw in text.splitlines() if (line := text_of(raw))]
+    wide = sorted(map(len, lines))[len(lines) * 4 // 5] if lines else 0
+    told, paragraph = [], []
+    for line in lines:
+        paragraph.append(line)
+        if len(line) < wide * (0.85 if _ENDED.search(line) else 0.6):
+            told.append(" ".join(paragraph))
+            paragraph = []
+    told = [p for p in [*told, " ".join(paragraph)] if (len(p) > 40 or _ENDED.search(p)) and not (_CAPTION.match(p) and len(p) < 250)]
+    told = [" ".join(s for s in sentences(p) if not _CAPTION.match(s)) for p in told]
+    while len(told) > 1 and len("\n\n".join(told)) > longest:
+        told[-2:] = [told[-2].removesuffix(" \u2026") + " \u2026"]
+    return "\n\n".join(told)
+
+
+def colorado_17th(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """District Attorney for Adams and Broomfield counties: a letter on every police
+    shooting. The press release in front of it links the body camera video, if
+    there is any. The letters before 2021 are scans and link nothing."""
+    letters = {urljoin(url, href): label for href, label in _links(get(url)) if re.search(r"/userfiles/.*\.pdf$", href, re.I) and "letter" in f"{href} {label}".lower()}
+    if not letters:
+        raise FeedError("da17colorado.gov: no letters found; the page layout may have changed")
+    seen, failed = set(), None
+    for link, label in letters.items():
+        name, day = f"link:{link}", _when(label)
+        if name in known or day and day.year < 2021:
+            continue
+        try:
+            letter = get(link)
+        except FeedError as exc:
+            failed = exc  # tried again at the next check
+            continue
+        cover = re.search(r"Decision Letter:(.*?)#\s*#\s*#", letter, re.S)
+        said = text_of(cover[1]) if cover else ""
+        about = re.search(r"[^.]*\brelated to\b.*?\b20\d\d\b.*?\.(?=\s|$)(?: The incident involved .*?\.(?=\s))?", said)
+        incident = _when(about[0]) if about else None
+        # A letter is sometimes linked twice.
+        if not incident or not BODY.search(said) or about[0] in seen:
+            yield _marker(name, link)
+            continue
+        seen.add(about[0])
+        where = re.search(rf"\bin (?:unincorporated )?({_NAME})|\b({_NAME}) Police\b", about[0])
+        # The press release gave the wrong year once, and the letter behind it the right one.
+        released = next((d for d in map(_when, re.findall(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", letter)) if d and d > incident), None)
+        yield Upload(
+            id=name,
+            title="Officer-involved shooting",
+            description=_facts(letter) or about[0].strip(),
+            url=link,
+            published=_midnight(released or incident),
+            youtube_id=next(filter(None, (youtube_id(href) for href, _ in _links(cover[1]))), None),
+            dated=released is not None,
+            incident=incident,
+            place=next(filter(None, where.groups())) if where else None,
+            bodycam=True,
+        )
+    if failed:
+        raise failed
+
+
+def illinois(url: str, get: Get, known: set[str]) -> Iterator[Upload]:
+    """State Police: one video on every critical incident, its own and those it
+    looks into for other forces. The page loads its two lists as data."""
+    lists = [urljoin(url, html.unescape(address)) for address in re.findall(r'\bdata-api-url="([^"]+)"', get(url))]
+    items = [item for address in lists for item in json.loads(get(address)).get("listItems", [])]
+    # Everything released before this site existed carries the day it opened.
+    together, found = Counter(item["date"] for item in items), False
+    for item in items:
+        town = re.match(r"\s*([A-Z][^,]*?)\s*,\s*IL\b", item["title"])
+        incident, posted = _when(item["pageDate"]), _when(item["date"]) if together[item["date"]] < 5 else None
+        if not town or not incident:
+            continue
+        found, town = True, " ".join(town[1].split())
+        page = urljoin(url, re.sub(r"^/content/soi/ispvideos/en(?=/)", "", item["url"]))
+        # "La Salle" is the county where the address of the page says so.
+        if f"{town}county".replace(" ", "").lower() in re.sub(r"[^a-z]", "", _slug(page).lower()):
+            town = f"{town} County"
+        yield Upload(
+            id=f"link:{page}",
+            title=f"{town} critical incident",
+            description="",
+            url=page,
+            published=_midnight(posted or incident),
+            dated=posted is not None,
+            incident=incident,
+            place=town,
+        )
+    if not found:
+        raise FeedError("ispvideos.illinois.gov: no videos found; the page layout may have changed")
+
+
 def nothing_else(source: str, get: Get, known: set[str]) -> Iterator[Upload]:
     """For an agency whose releases are all in single_releases.json."""
     yield from ()
@@ -971,6 +1081,8 @@ READERS = {
     "orange_county": orange_county,
     "connecticut": connecticut,
     "delaware": delaware,
+    "colorado_17th": colorado_17th,
+    "illinois": illinois,
     "single": nothing_else,
     **{name: _list_reader(name) for name in _LISTS},
 }

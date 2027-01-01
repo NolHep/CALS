@@ -36,6 +36,21 @@ class Upload:
     told: str | None = None       # the agency's own account of it, when that is on another page
 
 
+# Adobe's servers give a video file no ending: ".../is/content/isp/name-0x720-3000k".
+# At ".../is/image/" they make pictures of it in any size.
+_ADOBE = "https://s7d1.scene7.com/is/content/"
+
+
+def is_file(url: str) -> bool:
+    """Whether an address is a video file, which a browser plays without YouTube or Vimeo."""
+    return url.endswith(".mp4") or url.startswith(_ADOBE)
+
+
+def poster(url: str, width: int) -> str:
+    """The picture that stands for a video file, or "" where its server has none."""
+    return f"{url.replace('/is/content/', '/is/image/', 1)}?wid={width}" if url.startswith(_ADOBE) else ""
+
+
 def as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)

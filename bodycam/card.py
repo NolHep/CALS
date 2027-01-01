@@ -15,7 +15,7 @@ from functools import lru_cache
 from cals.courts import STATE_NAMES
 
 from .classify import MONTH, month_number, valid_day
-from .places import _by_lower, towns_near
+from .places import _by_key, towns_near
 from .registry import Agency
 
 _PHRASES = tuple((re.compile(pattern), words) for pattern, words in (
@@ -73,10 +73,10 @@ def _letters(text: str) -> str:
 
 @lru_cache(maxsize=None)
 def _towns(agency: Agency) -> dict[str, str]:
-    known = _by_lower(agency.state)
+    known = _by_key(agency.state)
     near = known.keys() if agency.statewide else towns_near(agency.state, (agency.lat, agency.lon))
     own = _letters(agency.name)
-    return {short: known[name] for name in near if len(short := _letters(name)) > 3 and not own.startswith(short) and not name.endswith((" county", " parish"))}
+    return {short: known[name] for name in near if len(short := _letters(known[name])) > 3 and not own.startswith(short) and not name.endswith((" county", " parish"))}
 
 
 def town(card: str | None, agency: Agency) -> str | None:

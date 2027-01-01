@@ -235,7 +235,7 @@ class Store:
         stills, so a new release without proof is looked at daily for a week."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT id, agency_id, youtube_id, published, dated, by_month, incident_date, unsure FROM videos LEFT JOIN checks ON video_id = id"
+                "SELECT id, agency_id, url, youtube_id, published, dated, by_month, incident_date, unsure FROM videos LEFT JOIN checks ON video_id = id"
                 " WHERE proof IS NULL OR (youtube_id IS NOT NULL AND (looked_at IS NULL"
                 " OR (proof = '' AND (published > ? OR unsure) AND looked_at < ?)))"
                 " ORDER BY published DESC, id",

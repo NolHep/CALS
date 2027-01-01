@@ -740,6 +740,7 @@ def test_a_hashtag_is_not_proof():
     (["2822-12-1882:12:55-0680", "AXONB0DY3X68A8B38V"], "overlay"),  # as the reader sees it
     (["AXON FLEET 3 X81234567"], None),  # in-car
     (["AXON BODY 3 X6B33581N", "AXON FLEET 3 X81234567"], "overlay"),
+    (["2025-07-30 19:58:28 -0800", "AXON.FLE3FX68605D9X"], None),  # a car's serial number, its name cut short
     (["Body-Worn Camera: Officer Jones"], "caption"),
     (["MOTOROLA SOLUTIONS", "12/04/202509:01:34BWC2-062521"], "overlay"),
     (["MOTOROLA SOLUTIONS", "06/09/202508:55:24M500-028376"], None),  # in-car
@@ -933,6 +934,50 @@ def test_what_was_found_says_how_well_it_is_known(store, tmp_path, monkeypatch):
     # An official release without proof is kept, but it is not shown as body camera footage.
     assert {v["youtube_id"][0] for v in listed(store)} == {"b", "c"}
     assert [v["youtube_id"][0] for v in store.unchecked(NOW)] == ["e"]
+
+
+def test_when_to_look_into_a_file():
+    assert list(stills.moments(0)) == [] and list(stills.moments(9)) == [2, 6]
+    long = list(stills.moments(1500))
+    assert long[:3] == [2, 6, 10] and {b - a for a, b in zip(long[20:], long[21:])} == {10} and long[-1] > 1480
+
+
+@pytest.mark.parametrize("stamped,proof,stamps", [(True, "overlay", 3), (False, None, 0)])
+def test_a_video_file_is_looked_into(tmp_path, stamped, proof, stamps):
+    """A title card, then what the camera saw."""
+    import cv2
+    import numpy as np
+
+    file, noise = tmp_path / "critical incident.mp4", np.random.default_rng(1)
+    video = cv2.VideoWriter(str(file), cv2.VideoWriter_fourcc(*"mp4v"), 5, (640, 360))
+    for n in range(5 * 90):
+        video.write(np.zeros((360, 640, 3), np.uint8) if n < 25 else cv2.resize(noise.integers(0, 255, (18, 32, 3), np.uint8), (640, 360)))
+    video.release()
+    read = []
+
+    def reader(size, picture):
+        read.append((size, picture.shape[:2]))
+        if picture.std() < 1:
+            return ["Officer Involved Shooting", "Main Street"]
+        return ["2026-08-29 19:44:11 -0500", "AXON BODY 4 D01A"] if stamped and size == "maxres" else ["EXIT"]
+    found, corners, card, front = stills._in_file(str(file), reader)
+    assert (found, card, front) == (proof, ["Officer Involved Shooting", "Main Street"], None) and len(corners) >= stamps
+    assert read[0] == ("whole", (360, 640)) and ("maxres", (120, 320)) in read  # only the corner, once the card is over
+    assert stills._in_file(str(tmp_path / "gone.mp4"), reader) is None
+
+
+def test_a_file_waits_to_be_looked_into(store):
+    address = "https://police.example/media/shooting.mp4"
+    store.add(video_row("file:shooting", "Body camera", None, published=NOW - timedelta(days=90)) | {"url": address})
+    store.add(video_row("link:page", "Shooting, Main St"))
+    asked = []
+
+    def read(videos):
+        asked.extend(videos)
+        return {address: ("overlay", [["2026-08-29 19:44:11 -0500"]] * 3, ["OFFICER INVOLVED SHOOTING"], None)}
+    assert check_new(HERE, store, read) == 1 and asked == [address]
+    assert [(v["id"], v["proof"], v["card"]) for v in listed(store)] == [("file:shooting", "overlay", "OFFICER INVOLVED SHOOTING")]
+    assert check_new(HERE, store, read) == 0 and len(asked) == 1
 
 
 def test_a_broken_reader_process_harms_nothing(monkeypatch):
@@ -1165,3 +1210,126 @@ def test_delaware_reader():
     assert one.description == "Cpl. Dana Smith fired her weapon on 11th Street."
     assert two.title.endswith(", State Police") and two.place is None and two.bodycam is False  # nobody's body camera
     assert list(READERS["delaware"](base, pages.__getitem__, {one.id, two.id})) == []
+
+
+ISP = "https://ispvideos.illinois.gov/officer-involved-critical-incidents.html"
+ISP_PAGE = '<div data-api-url="/content/forces.model.json"></div><div data-api-url="/content/state&#x20;police.model.json"></div>'
+ISP_VIDEO = "https://ispvideos.illinois.gov/media/videos/"
+
+
+def isp_list(*items):
+    return json.dumps({"listItems": [
+        {"title": title, "url": f"/content/soi/ispvideos/en/media/videos/{page}.html", "pageDate": day, "date": "Wednesday, October 28, 2026"} for title, page, day in items]})
+
+
+def test_a_city_outside_the_county_of_its_name():
+    county = agency(city="St. Louis County", state="MO", lat=38.653, lon=-90.242)
+    told = "Officers of the St. Louis Metropolitan Police followed a car that stopped in the City of St. Louis. It crashed at Main Street in the city of Jennings."
+    assert locate(county, "Critical incident briefing", told).city == "Jennings"
+    assert locate(county, "Officer-involved shooting", "It occurred at St. Louis Lambert International Airport.").city == "St. Louis County"
+    assert locate(agency(city="Pinellas County", state="FL", lat=27.893, lon=-82.725), "Deputy involved shooting in St. Petersburg", "").city == "St. Petersburg"
+    assert [find_city("IL", f"Shooting in {name}") for name in ("St Charles", "Saint Charles", "East St. Louis")] == ["St. Charles", "St. Charles", "East Saint Louis"]  # as the map spells them
+
+
+def test_illinois_reader(store):
+    pages = {ISP: ISP_PAGE, "https://ispvideos.illinois.gov/content/state police.model.json": isp_list(), "https://ispvideos.illinois.gov/content/forces.model.json": isp_list(
+        ("St. Charles, IL 12-01-24", "stcharles_12-01-2024-mp4", "Sunday, December 01, 2024"),
+        ("La Salle , IL 07-04-2026", "lasalle_county_07-04-2026-mp4", "Saturday, July 04, 2026"),
+        ("How to ask for a record", "records", "Saturday, July 04, 2026"))}
+    one, two = READERS["illinois"](ISP, pages.__getitem__, set())
+    assert (one.id, one.title, one.place, one.incident) == (f"link:{ISP_VIDEO}stcharles_12-01-2024-mp4.html", "St. Charles critical incident", "St. Charles", date(2024, 12, 1))
+    assert one.published.date() == date(2026, 10, 28) and one.dated and one.bodycam is None  # the video shows whether it is one
+    assert (two.title, two.place) == ("La Salle County critical incident", "La Salle County")
+    # Videos that carry one day all together came out before the site existed.
+    pages["https://ispvideos.illinois.gov/content/state police.model.json"] = isp_list(*((f"Pekin, IL 0{n}-01-2025", f"pekin-{n}", f"{n}/1/2025") for n in range(1, 4)))
+    old = list(READERS["illinois"](ISP, pages.__getitem__, set()))
+    assert [(u.published.date(), u.dated) for u in old] == [(u.incident, False) for u in old] and len(old) == 5
+    with pytest.raises(FeedError):
+        list(READERS["illinois"](ISP, lambda url: "<p>A new layout</p>", set()))
+    # Towns are found however "Saint" is written, and the county as the map spells it.
+    state = agency(id="isp", city="Springfield", state="IL", lat=39.8, lon=-89.64, kind="illinois", source=ISP, curated=True, statewide=True)
+    for u in (one, two):
+        _keep(state, u, store, NOW)
+    assert sorted((v["city"], round(v["lat"])) for v in store.all()) == [("LaSalle County", 41), ("St. Charles", 42)]
+
+
+LETTERS = "https://www.da17colorado.gov/Officer-Involved-Shooting-Letters"
+LETTER = """<time datetime="2022-09-05"></time>COLORADO'S 17TH JUDICIAL DISTRICT
+For Immediate Release:
+{released}
+Decision Letter:
+Attached is the decision letter issued by District Attorney Brian Mason related to the shooting death of Pat Doe
+on {day}. The incident involved {force} Police Officers Lee Smith and Dana Jones.
+{video}
+# # #
+District Attorney Mason assumed the oath of office on January 12, 2021.September 5, 2022
+Chief Lee Brown
+Re: The officer-involved shooting of Pat Doe, occurring on {day}
+Dear Chief Brown,
+{facts}"""
+FACTS = """FACTUAL SUMMARY
+On the evening of the shooting, Officer Smith was sent to an apartment because of a man with a knife who
+had threatened his neighbors.1 She knocked on the door and waited, and nobody answered it for a while.
+Aerial view of the apartment building, taken from Exhibit 7
+2
+The door opened and the man ran at the officers. Officer Jones yelled "drop it!"2 and fired twice.
+Officers began to help him at once. He died in the hospital.
+LEGAL ANALYSIS
+The prosecutor must show that the force was not justified."""
+
+
+def letter(**more):
+    return LETTER.format(**dict(released="September 5, 2022", day="June 1, 2022", force="Thornton", facts=FACTS, video='The body-worn camera video is <a href="https://share.example/1">linked here</a>.') | more)
+
+
+def test_colorado_17th_reader():
+    site = "https://www.da17colorado.gov/userfiles/"
+    links = [("a/Letter1.pdf", "Decision Letter September 5, 2022"), ("a/Letter1(1).pdf", "Decision Letter"), ("b/Letter2.pdf", "Letter"), ("c/Letter3.pdf", "Letter"),
+             ("d/Letter4.pdf", "Letter"), ("e/Letter5.pdf", "Letter, July 1, 2019"), ("f/Budget.pdf", "Budget")]
+    pages = {LETTERS: "".join(f'<a href="/userfiles/{href}">{label}</a>' for href, label in links)}
+    pages |= {f"{site}a/Letter1.pdf": letter(), f"{site}a/Letter1(1).pdf": letter(), f"{site}b/Letter2.pdf": letter(video="No camera recorded it.", day="May 2, 2022"),
+              # A scan: only the first page tells anything, and its year is wrong.
+              f"{site}c/Letter3.pdf": letter(day="May 10, 2022", released="September 5, 2021", force="Northglenn", facts="", video='The body-worn camera video: <a href="https://youtu.be/vvvvvvvvvvv">video</a>')}
+    read = lambda known=(): list(READERS["colorado_17th"](LETTERS, lambda url: pages[url] if url in pages else no_answer(url), set(known)))
+    with pytest.raises(FeedError):  # one letter does not open, and the next check tries again
+        read()
+    pages[f"{site}d/Letter4.pdf"] = letter(day="April 3, 2022")
+    one, again, without, scan, last = read()
+    assert (one.id, one.title, one.place, one.incident) == (f"link:{site}a/Letter1.pdf", "Officer-involved shooting", "Thornton", date(2022, 6, 1))
+    assert one.published.date() == date(2022, 9, 5) and one.dated and one.bodycam and one.youtube_id is None
+    assert one.description == (
+        "On the evening of the shooting, Officer Smith was sent to an apartment because of a man with a knife who had threatened his neighbors."
+        " She knocked on the door and waited, and nobody answered it for a while.\n\n"
+        'The door opened and the man ran at the officers. Officer Jones yelled "drop it!" and fired twice. Officers began to help him at once. He died in the hospital.')
+    assert again.bodycam is False and without.bodycam is False  # linked twice, and nobody's body camera
+    assert scan.youtube_id == "v" * 11 and scan.place == "Northglenn" and scan.published.date() == date(2022, 9, 5)
+    assert scan.description.startswith("Attached is the decision letter") and "Pat Doe on May 10, 2022." in scan.description
+    assert read({u.id for u in (one, again, without, scan, last)}) == []
+    with pytest.raises(FeedError):
+        list(READERS["colorado_17th"](LETTERS, lambda url: "<p>A new layout</p>", set()))
+
+
+def no_answer(url):
+    raise FeedError(f"{url}: 503")
+
+
+def test_a_long_account_is_kept_whole(store, tmp_path, monkeypatch):
+    told = "On June 1, 2026, officers responded to a call in the 100 block of Elm Street. " * 110
+    _keep(agency(), Upload("link:long", "Officer-involved shooting", told, "https://e.com/long", NOW), store, NOW)
+    assert len(store.description("link:long")) > 8000
+    # Earlier versions kept 4,000 characters.
+    store.add(video_row("link:cut", "Officer-involved shooting") | {"description": told[:4000]})
+    store.learn("link:cut", told="https://e.com/cut", told_at="2026-12-01T00:00:00Z")
+    (tmp_path / "accounts.json").write_text(json.dumps({"when": "2027-01-01T00:00:00Z", "texts": {"link:cut": ["https://e.com/cut", told]}}))
+    monkeypatch.setattr(poller, "ACCOUNTS", tmp_path / "accounts.json")
+    check_stored(HERE, store)
+    assert store.description("link:cut") == told
+
+
+def test_a_page_without_a_video_stays_away(store, tmp_path, monkeypatch):
+    page = "https://police.example/only-on-request"
+    store.add(video_row(f"link:{page}", "Shooting of October 1"))
+    (tmp_path / "found.json").write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "not_footage": {"x": f"link:{page}"}, "videos": {}}))
+    monkeypatch.setattr(poller, "FOUND", tmp_path / "found.json")
+    take_in(HERE, store)
+    assert store.all() == [] and not _keep(agency(), Upload(f"link:{page}", "Shooting of October 1", "", page, NOW), store, NOW)

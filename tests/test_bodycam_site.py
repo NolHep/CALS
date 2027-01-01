@@ -288,6 +288,20 @@ def test_a_known_case_is_found_by_its_name(store, tmp_path, monkeypatch):
     assert "<h1>Jane O&#x27;Roe: Rollover crash</h1>" in page and "Mar 4, 2026" in page
     assert '<dt>Name from</dt><dd><a href="https://da.example/roe.pdf">Harris County District Attorney</a></dd>' in page
     assert "Name from" not in client.get(f"/v/{SHOT}", follow_redirects=True).text
+    # Two copies of one video tell themselves apart by a word kept with the name.
+    store.add(row("z" * 11, "Crash on the freeway", "hpd"))
+    names.write_text(json.dumps({f"yt:{CRASH}": {"name": "Jane O'Roe", "label": "YouTube copy"}, "yt:" + "z" * 11: {"joins": f"yt:{CRASH}"}}))
+    (one,) = [i for i in Catalog(AGENCIES, store).incidents if "Roe" in i.headline]
+    assert "YouTube copy" in [v["label"] for v in one.videos]
+
+
+def test_a_place_is_not_said_twice(store):
+    isp = agency(id="isp", name="State Police", city="Springfield", state="IL", lat=39.8, lon=-89.6)
+    for n, title, city, place in (("L", "Driver flees a stop", "LaSalle County", "La Salle County"), ("E", "House fire", "East Saint Louis", "East St. Louis"), ("P", "Lost dog", "Peoria", "Main Street")):
+        store.add(row(n * 11, title, "isp", city=city, place=place))
+        store.record_checks({f"yt:{n * 11}": "overlay"}, NOW)
+    client = TestClient(create_app([*AGENCIES, isp], store, poll_minutes=0, site=SITE), follow_redirects=True)
+    assert ["<dt>Place</dt>" in client.get(f"/v/{n * 11}").text for n in "LEP"] == [False, False, True]
 
 
 def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
@@ -348,6 +362,11 @@ def test_a_city_that_hires_the_sheriff(store):
     assert len(incidents(city)) == 2
     (one,) = incidents(replace(city, police="so"))
     assert one.city == "Deltona" and len(one.publishers) == 2
+    # Nothing says that these are two cameras. They can be two copies of one video.
+    assert [v["label"] for v in one.videos] == ["City of Deltona", "Volusia Sheriff's Office"]
+    store.add(row("E" * 11, "Gas thieves caught", "deltona", incident_date="2026-11-09", city="Deltona"))
+    (one,) = incidents(replace(city, police="so"))
+    assert [v["label"] for v in one.videos] == ["City of Deltona 1", "City of Deltona 2", "Volusia Sheriff's Office"]
 
 
 def test_a_title_that_says_nothing_gives_way_to_the_text(store):
@@ -690,3 +709,14 @@ def test_a_state_with_many_places_folds_the_smaller_ones_away():
     shown, _, folded = pages.towns(many).partition("<details")
     assert shown.count("<span>") == 8 and "Town 14" in shown and "<summary>6 more places</summary>" in folded
     assert folded.index("Town 01") < folded.index("Town 06") and pages.towns([]) == ""
+
+
+@pytest.mark.parametrize("address,says", [
+    ("https://da.example/files/Letter(1).pdf", ("The agency links this video in a document.", "Open it on da.example")),
+    ("https://da.example/releases/1", ("This one is on the agency&#x27;s own page.", "Watch on da.example")),
+])
+def test_a_video_that_is_only_linked_says_where(store, address, says):
+    store.add(row("da:1", "Officer-involved shooting of October 5", "nyag", youtube=None, url=address))
+    store.record_checks({"da:1": "page"}, NOW)
+    page = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE)).get(f"/v/{key_of('da:1')}").text.replace("agency's", "agency&#x27;s")
+    assert says[0] in page and f'<a href="{address}">{says[1]}</a>' in page

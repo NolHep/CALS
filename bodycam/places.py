@@ -34,13 +34,23 @@ def _places() -> dict[str, dict[str, list[float]]]:
     return json.loads(Path(__file__).with_name("places.json").read_text())
 
 
+def _key(name: str) -> str:
+    """"St. Charles", "St Charles" and "Saint Charles" are one town."""
+    return re.sub(r"\bst\.? ", "saint ", name.lower())
+
+
+def one_place(a: str, b: str) -> bool:
+    """"La Salle County" and "LaSalle County" are one place too."""
+    return _key(a).replace(" ", "") == _key(b).replace(" ", "")
+
+
 @lru_cache(maxsize=None)
-def _by_lower(state: str) -> dict[str, str]:
-    return {name.lower(): name for name in _places().get(state, {})}
+def _by_key(state: str) -> dict[str, str]:
+    return {_key(name): name for name in _places().get(state, {})}
 
 
 def has_city(state: str, city: str) -> bool:
-    return city.lower() in _by_lower(state)
+    return _key(city) in _by_key(state)
 
 
 def states_with(city: str) -> set[str]:
@@ -78,7 +88,7 @@ def _cuts(words: list[str], pattern: re.Pattern) -> list[list[str]]:
 
 
 # How people write a place that GeoNames lists under another name.
-_ALIASES = {("NY", "bronx"): "The Bronx", ("NY", "new york city"): "New York City"}
+_ALIASES = {("NY", "bronx"): "The Bronx", ("NY", "new york city"): "New York City", ("IL", "la salle county"): "LaSalle County"}
 
 
 def miles(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -87,17 +97,19 @@ def miles(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 7918 * math.asin(math.sqrt(h))
 
 
+# Cities that are no part of the county with their name.
+_INDEPENDENT = {"saint louis", "baltimore"}
 # From the middle of the largest counties to their farthest towns.
 _COUNTY_WIDE = 110
 
 
 def towns_near(state: str, spot: tuple[float, float]) -> set[str]:
-    return {name.lower() for name, at in _places().get(state, {}).items() if miles(spot, tuple(at)) <= _COUNTY_WIDE}
+    return {_key(name) for name, at in _places().get(state, {}).items() if miles(spot, tuple(at)) <= _COUNTY_WIDE}
 
 
 def _named(state: str, text: str, patterns: tuple[re.Pattern, ...], among: set[str] | None = None) -> str | None:
     """The first of the state's places that one of the patterns finds."""
-    known = _by_lower(state)
+    known = _by_key(state)
     # "New York State Police" is not New York City.
     text = re.sub(re.escape(STATE_NAMES.get(state, "?")) + r"\s+State\b", "the state", text)
     for pattern in patterns:
@@ -107,9 +119,7 @@ def _named(state: str, text: str, patterns: tuple[re.Pattern, ...], among: set[s
                 if pattern is _AFTER and _ROAD.match(" ".join(words[len(candidate):])):
                     continue
                 name = " ".join(candidate).lower()
-                name = _ALIASES.get((state, name), name).lower()
-                if name not in known:
-                    name = re.sub(r"^st ", "saint ", name)
+                name = _key(_ALIASES.get((state, name), name))
                 if name in known and (among is None or name in among):
                     return known[name]
     return None
@@ -122,7 +132,8 @@ def find_city(state: str, text: str) -> str | None:
 
 def _town_in_county(agency: Agency, title: str, description: str) -> str | None:
     """The first town named that this county's agency can have been in."""
-    near, before = towns_near(agency.state, (agency.lat, agency.lon)), _before_state(agency.state)
+    near = towns_near(agency.state, (agency.lat, agency.lon)) - (_INDEPENDENT & {_key(agency.city).removesuffix(" county")})
+    before = _before_state(agency.state)
     # Further down, "Ballwin, Missouri" is where somebody lives.
     return (
         _named(agency.state, title, (_AFTER, before, _FORCE), near)

@@ -498,6 +498,7 @@ def test_a_state_investigation_says_who_died():
     ("The driver, Pat Doe (B/M, DOB: 10/24/2001), fled.", "The driver, Pat Doe (B/M), fled."),
     ("The suspect, Pat Doe, 08/17/1996, was wanted", "The suspect, Pat Doe was wanted"),
     ("On 08/17/2026, deputies stopped a car.", "On 08/17/2026, deputies stopped a car."),
+    ("Pat Doe, date of birth, June 14, 1975, lived there. On June 14, 2026, he left.", "Pat Doe, lived there. On June 14, 2026, he left."),
     ("Officers arrested Pat Doe (5/15/91) on Friday (12/2/22).", "Officers arrested Pat Doe on Friday (12/2/22)."),
 ])
 def test_birth_dates_are_not_repeated(text, left):

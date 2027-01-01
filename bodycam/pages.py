@@ -16,6 +16,8 @@ from cals.courts import STATE_NAMES
 from .catalog import SORTS, Incident, Place, Publisher, _plain, miles, player
 from .classify import TOPICS
 from .evidence import PROOFS
+from .models import is_file, poster
+from .places import one_place
 from .recordings import KINDS
 from .sites import kept_by_hand
 from .story import tidy
@@ -184,14 +186,16 @@ def _page(title: str, body: str, head: Head | None = None, kind: str = "", scrip
 # Lists of incidents
 
 def _still(v: dict, size: str) -> str:
-    return f"https://i.ytimg.com/vi/{v['youtube_id']}/{size}{v['front'] or 'default'}.jpg"
+    """The picture that stands for a video, or "" where there is none."""
+    if not v["youtube_id"]:
+        return poster(v["url"], {"mq": 320, "hq": 640}[size])
+    return "" if v["plays"] == "gone" else f"https://i.ytimg.com/vi/{v['youtube_id']}/{size}{v['front'] or 'default'}.jpg"
 
 
 def _picture(i: Incident) -> str:
-    v = i.lead
-    if v["youtube_id"] and v["plays"] != "gone":
-        return f'<img src="{escape(_still(v, "mq"))}" alt="" width="320" height="180" loading="lazy">'
-    return f"<span>{escape(_host(_page_of(i, v)))}</span>"
+    if still := _still(i.lead, "mq"):
+        return f'<img src="{escape(still)}" alt="" width="320" height="180" loading="lazy">'
+    return f"<span>{escape(_host(_page_of(i, i.lead)))}</span>"
 
 
 def rows(incidents: list[Incident], near: tuple[float, float] | None = None, here: str = "") -> str:
@@ -408,8 +412,9 @@ def _screen(i: Incident, v: dict) -> str:
         # Vimeo says only to the visitor's browser whether a video plays here.
         there = _page_of(i, v)
         away = f'<p class="quiet">If it does not play here, {_link(there, f"watch it on {_host(there)}")}.</p>' if "vimeo.com" in source else ""
-        if source.endswith(".mp4"):
-            return f'<video class="player" src="{escape(source)}" title="{escape(v["title"])}" controls playsinline preload="metadata"></video>'
+        if is_file(source):
+            still = f' poster="{escape(p)}"' if (p := poster(source, 1280)) else ""
+            return f'<video class="player" src="{escape(source)}"{still} title="{escape(v["title"])}" controls playsinline preload="metadata"></video>'
         return (
             f'<iframe class="player" src="{escape(source)}" title="{escape(v["title"])}" allow="fullscreen; picture-in-picture; encrypted-media"'
             f' allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>{away}'
@@ -420,9 +425,10 @@ def _screen(i: Incident, v: dict) -> str:
             "gone": "The agency has taken this video off YouTube.",
         }.get(v["plays"], "The agency lets this video play only on YouTube.")
         link = "" if v["plays"] == "gone" else f"<p>{_link(v['url'], 'Watch on YouTube')}</p>"
-        still = "" if v["plays"] == "gone" else f'<img src="{escape(_still(v, "hq"))}" alt="">'
+        still = f'<img src="{escape(image)}" alt="">' if (image := _still(v, "hq")) else ""
         return f'<div class="player away">{still}<div><p>{why}</p>{link}</div></div>'
-    return f'<div class="player away"><div><p>This one is on the agency\'s own page.</p><p>{_link(v["url"], f"Watch on {_host(v["url"])}")}</p></div></div>'
+    where, do = ("The agency links this video in a document.", "Open it") if urlparse(v["url"]).path.endswith(".pdf") else ("This one is on the agency's own page.", "Watch")
+    return f'<div class="player away"><div><p>{where}</p><p>{_link(v["url"], f"{do} on {_host(v["url"])}")}</p></div></div>'
 
 
 def _turn(i: Incident, v: dict) -> str:
@@ -482,7 +488,7 @@ def _by_hand(i: Incident, v: dict) -> bool:
 def _facts(i: Incident, v: dict) -> str:
     # The place and the days stand above the video already.
     facts = []
-    if i.place and _plain(i.place) not in _plain(f"{i.headline}\n{i.city}"):
+    if i.place and _plain(i.place) not in _plain(f"{i.headline}\n{i.city}") and not one_place(i.place, i.city):
         facts.append(("Place", escape(i.place)))
     if v["recorded"]:
         at = datetime.fromisoformat(v["recorded"])
@@ -547,13 +553,13 @@ def watch_head(i: Incident, v: dict, site: str) -> Head:
     if len(i.videos) > 1 and v is not i.lead:
         title += f" ({v['label']})"
     about = i.story or f"Body camera footage published by {v['by'][0]}. {_when(i)}."
-    image = _still(v, "hq") if v["youtube_id"] and v["plays"] != "gone" else ""
+    image = _still(v, "hq")
     data = {"name": title}
     if (source := player(v)) and image and v["proof"]:
         data |= {
             "@context": "https://schema.org", "@type": "VideoObject", "description": about, "thumbnailUrl": [image],
             # Where only the year of a release is known, its date would lie before the day it shows.
-            "uploadDate": max(v["published"], f"{i.happened}T00:00:00Z" if i.happened else ""), "embedUrl": source,
+            "uploadDate": max(v["published"], f"{i.happened}T00:00:00Z" if i.happened else ""), "contentUrl" if is_file(source) else "embedUrl": source,
         }
         if v["length"]:
             data["duration"] = f"PT{v['length']}S"

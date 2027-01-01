@@ -9,7 +9,8 @@
   "name": "Sonya Massey",
   "by": "Sangamon County",
   "source": "https://sangamonil.gov/departments/s-z/sheriff/sonya-massey-information",
-  "happened": "2024-07-06"
+  "happened": "2024-07-06",
+  "label": "YouTube copy"
  },
  "link:https://www.minneapolismn.gov/resident-services/public-safety/police-public-safety/police-reports-and-data-requests/frequently-requested/critical-incidents/feb-2-2022-officer-involved-shooting/": {
   "name": "Amir Locke",
@@ -1536,29 +1537,20 @@
   "name": "Tyre Nichols",
   "happened": "2023-01-07"
  },
- "link:https://www.grandrapidsmi.gov/Government/Departments/Police-Department/Critical-Incident-April-4": {
-  "name": "Patrick Lyoya",
-  "by": "City of Grand Rapids",
-  "source": "https://www.grandrapidsmi.gov/Government/Departments/Police-Department/Critical-Incident-April-4",
-  "happened": "2022-04-04"
- },
  "yt:9J083hi1m1w": {
   "name": "Patrick Lyoya",
-  "by": "City of Grand Rapids",
-  "source": "https://www.grandrapidsmi.gov/Government/Departments/Police-Department/Critical-Incident-April-4",
+  "by": "Michigan Attorney General",
+  "source": "https://www.michigan.gov/ag/news/press-releases/2022/04/13/ag-nessel-provides-statement-on-shooting-of-patrick-lyoya",
   "happened": "2022-04-04"
  },
  "yt:h8uTKq8lTms": {
   "name": "Patrick Lyoya",
-  "by": "City of Grand Rapids",
-  "source": "https://www.grandrapidsmi.gov/Government/Departments/Police-Department/Critical-Incident-April-4",
+  "by": "Michigan Attorney General",
+  "source": "https://www.michigan.gov/ag/news/press-releases/2022/04/13/ag-nessel-provides-statement-on-shooting-of-patrick-lyoya",
   "happened": "2022-04-04"
  },
  "link:https://www.alamedaca.gov/Shortcut-Content/News-Media/City-releases-body-worn-camera-footage-of-in-custody-death-of-Mario-Gonzalez": {
   "name": "Mario Gonzalez"
- },
- "link:https://phillyda.org/news/ppd-officer-charged-with-murder-for-fatal-vehicle-stop-of-eddie-irizarry/": {
-  "name": "Eddie Irizarry"
  },
  "link:https://ag.ny.gov/sipu/footage/daniel-prude": {
   "name": "Daniel Prude"
@@ -1568,11 +1560,13 @@
  },
  "link:https://www.grassley.senate.gov/news/news-releases/grassley-releases-newly-obtained-video-records-in-aftermath-of-trump-assassination-attempt": {
   "name": "Assassination attempt on Donald Trump",
-  "happened": "2024-07-13"
+  "happened": "2024-07-13",
+  "label": "Released July 23"
  },
  "link:https://www.grassley.senate.gov/news/news-releases/grassley-releases-additional-bodycam-footage-from-moments-after-trump-assassination-attempt": {
   "name": "Assassination attempt on Donald Trump",
-  "happened": "2024-07-13"
+  "happened": "2024-07-13",
+  "label": "On the roof, released July 25"
  },
  "yt:xj58ca7pRqg": {
   "name": "DeCynthia Clements",
@@ -2436,5 +2430,135 @@
  },
  "yt:3FaQMlIolrk": {
   "label": "Body camera 8"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ofallon_08_29_25-mp4.html": {
+  "headline": "Officer-involved shooting of a man with a knife"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/oici-decatur-il-02-23-26-mp4.html": {
+  "headline": "Struggle to take a person to the hospital after a welfare check"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/bradley-ois-video-mp4.html": {
+  "headline": "Officer-involved shooting of a man with a bladed weapon"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois_decatur_04_22_26-mp4.html": {
+  "headline": "Man with a crossbow is shot in a building search"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois-sangamoncounty-07-06-2024-mp4.html": {
+  "joins": "yt:HFun2GydGyU"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois-princeton_05-10-2026-mp4.html": {
+  "headline": "Officer-involved shooting after several people are held hostage"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/oak_park_05-31-2026-mp4.html": {
+  "joins": "link:https://www.oak-park.us/News-articles/Footage-Released-from-Officer-Involved-Shooting"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/oici-warrenville-04-27-26-update-1-mp4.html": {
+  "headline": "Missing driver brandishes a gun and flees on I-88"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois_macon_il_05-03-25-mp4.html": {
+  "headline": "Suspect with knives steals a police vehicle"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois_st_charles_12-01-24-mp4.html": {
+  "headline": "Man with a chainsaw is shot in a senior living home",
+  "by": "ABC News",
+  "source": "https://www.goodmorningamerica.com/news/story/man-with-chainsaw-fatally-shot-by-police-inside-seniorliving-facility-officials-say-116363815",
+  "known": true
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois_charleston_01-25-2025-mp4.html": {
+  "headline": "Officer-involved shooting after a well-being check at a gas station"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois_bloomington_02-25-2025-mp4.html": {
+  "headline": "Officer-involved shooting after a call of a person with a gun"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/effingham_oici_07-05-2026-mp4.html": {
+  "headline": "Shooting at a church after a call about a suspicious man"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/peoria-police-dpartment-05082026-mp4.html": {
+  "headline": "Suspect shoots a woman dead as an officer approaches"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/richland_county_06_08_2026-mp4.html": {
+  "headline": "Struggle with a man who said he took a bottle of pills"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois-mattoon-02-13-26-mp4.html": {
+  "headline": "Robbery suspect shoots himself in a hotel parking lot"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois-peoria-long-version-08-05-2025.html": {
+  "headline": "Officer-involved shooting at Glen Oak and Prospect"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/granite_city_08-24-26_oici-mp4.html": {
+  "headline": "Officers face a man with a handgun and a long gun"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/lasalle_county_07-04-2026-mp4.html": {
+  "headline": "Driver who fled a traffic stop fires at deputies"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/ois-swansea-st-clair-county-01-11-26-mp4.html": {
+  "headline": "Officer-involved shooting of a man pointing a gun after a reported stabbing"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/other-law-enforcement-agency/lansing-ois-11-29-26-mp4.html": {
+  "headline": "Struggle over an officer's gun ends in gunfire"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/illinois-state-police/ois-lexington-02-06-25-mp4.html": {
+  "headline": "Gunfire at a gas station after an armed robbery"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/illinois-state-police/ois-east-st-louis-01-04-26-mp4.html": {
+  "headline": "Trooper shoots and kills the driver of a car reported stolen"
+ },
+ "link:https://ispvideos.illinois.gov/media/videos/officer-involved-critical-incidents/illinois-state-police/chicago_final_ois_04-15-2026-mp4.html": {
+  "headline": "Officer-involved shooting after a passenger's call for help on I-57"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/OISDecisionLetter92525Final.pdf": {
+  "headline": "Driver rams a police car and shoots at officers at a storage facility",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/OISDecisionLetter92525Final.pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetter71323Final.pdf": {
+  "headline": "Driver of a stolen pickup draws a gun on a deputy at a motel",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetter71323Final.pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS92922Final_Redacted(1).pdf": {
+  "headline": "Homicide suspect takes a driver hostage and shoots a detective",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS92922Final_Redacted(1).pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS1022022.pdf": {
+  "headline": "Officer-involved shooting of a man with a knife on a bus",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS1022022.pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterJune282021.pdf": {
+  "headline": "Man with a knife runs at an officer who waits outside",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterJune282021.pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetterFinal51225.pdf": {
+  "joins": "yt:CBqWXfSRod8",
+  "headline": "Officer-involved shooting of an unarmed man after a fight in a parking lot",
+  "by": "17th Judicial District Attorney",
+  "source": "https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetterFinal51225.pdf"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetter81124Final.pdf": {
+  "joins": "yt:UogUzQBIo1U"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetter11024Final.pdf": {
+  "joins": "yt:ho0mJ0cla8w"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS10123Final.pdf": {
+  "joins": "link:https://www.westminsterco.gov/873/Critical-Incidents#2023-19447"
+ },
+ "link:https://www.da17colorado.gov/userfiles/2358/files/OISDecisionLetter9522Final.pdf": {
+  "joins": "yt:yrLHaEqsNlc"
+ },
+ "yt:WQbaJFccsfY": {
+  "headline": "Officer-involved shooting of a man accused of trying to break into cars",
+  "by": "Kern County Sheriff's Office",
+  "source": "https://nixle.us/E7HQX",
+  "happened": "2022-12-02"
+ },
+ "yt:CBqWXfSRod8": {
+  "label": "Briefing"
+ },
+ "yt:3Ylcw0SZxuk": {
+  "label": "Chief's statement at the scene"
  }
 }

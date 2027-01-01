@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -15,7 +16,7 @@ from bodycam.feeds import Fetcher, videos_in
 from bodycam.models import FeedError
 from bodycam.pdf import as_html
 from bodycam.poller import attach, check_stored, read_pages, take_in
-from bodycam.recordings import at, called, camera, on_page, readable
+from bodycam.recordings import at, behind, called, camera, on_page, readable
 from bodycam.registry import Agency, load
 from bodycam.store import Store, stamp
 
@@ -88,6 +89,29 @@ def test_a_page_plays_its_own_file():
     assert (found.id, found.url) == ("file:briefing_12.16.2023", "https://coloradosprings.gov/system/files/2024-01/briefing_12.16.2023.mp4")
 
 
+ISP = "https://ispvideos.illinois.gov/media/videos/ottawa_07-04-2026-mp4.html"
+ADOBE = "https://s7d1.scene7.com/is"
+ISP_PLAYER = '<h1>Ottawa, IL</h1><div data-asset-path="isp/Ottawa 07-04-2026-AVS" data-viewer="video"></div>'
+ISP_FILES = """/*jsonp*/s7jsonResponse({"set":{"item":[""" + ",".join(
+    f'{{"dy":"{h}","bitrate":"{r}","id":"isp/Ottawa 07-04-2026-0x{h}-{r}k"}}' for h, r in ((360, 730), (720, 3000), (540, 2000))) + """]},"Video_Length":"377.8"},"");"""
+
+
+def test_illinois_keeps_its_files_on_another_server():
+    files = f"{ADOBE}/image/isp/Ottawa%2007-04-2026-AVS?req=set,json,UTF-8"
+    assert behind(ISP, ISP_PLAYER) == files and behind(ISP, "<h1>Ottawa, IL</h1>") is None and behind(COPA, ISP_PLAYER) is None
+    (video,), _ = on_page(ISP, ISP_FILES)
+    assert (video.id, video.url, video.length) == ("file:isp/Ottawa 07-04-2026", f"{ADOBE}/content/isp/Ottawa%2007-04-2026-0x720-3000k", 378)
+    assert at(f"{ADOBE}/content/isp/Ottawa 07-04-2026-0x720-3000k", length=378) == replace(video, label="")
+    assert on_page(ISP, "")[0] == [] and at(f"{ADOBE}/image/isp/Ottawa") is None
+    asked = []
+
+    def answer(request):
+        asked.append(str(request.url))
+        return httpx.Response(200, text=ISP_FILES if "scene7" in str(request.url) else ISP_PLAYER)
+    found, _ = fetcher(answer).recordings(ISP, "Ottawa critical incident")
+    assert [r.id for r in found] == [video.id] and asked == [ISP, files]
+
+
 def test_a_report_names_its_recordings():
     url = "https://portal.ct.gov/dcj/-/media/report.pdf"
     found, _ = on_page(url, CONNECTICUT)
@@ -128,6 +152,8 @@ def test_the_address_of_a_recording_has_its_key():
     ("BWC 1 | Shooting officer 1 | Captures OIS", "body", "Body camera 1, shooting officer 1, captures the shooting"),
     ("Log #2020-3664 POD 2", "fixed", "Street camera 2"),
     ("3rd Party 2 | Bystander video | Video shows OIS", "phone", "Phone 2, shows the shooting"),
+    ("Bystander's phone, from a rooftop", "phone", "Bystander's phone, from a rooftop"),
+    ("Bystander cell phone 2", "phone", "Bystander's phone 2"),
     ("3rd Party Residential Video 3 | Prior to OIS", "fixed", "Home camera 3, before the shooting"),
     ("ICC 2 | Arrives after OIS", "car", "Car camera 2, arrives after the shooting"),
     ("Video Clip", "other", "Video"),
@@ -321,6 +347,50 @@ def test_pages_are_read_once_and_again_after_a_while(store, monkeypatch):
     store.learn("spd:1", opened_at=stamp(NOW - timedelta(days=8)))
     read_pages(reader, store)
     assert reader.asked[2:] == [COPA]  # the other came out years ago
+
+
+def test_what_is_known_goes_to_recordings_that_are_new(store, tmp_path, monkeypatch):
+    known = {"vimeo:1000001": {"recorded": "2026-10-02T10:00:00"}, "vimeo:1000002": {"recorded": "2026-10-02T11:00:00"}}
+    (tmp_path / "r.json").write_text(json.dumps({"when": "2026-12-01T00:00:00Z", "pages": {"copa:1": {"more_on": "", "recordings": [], "known": known}}}))
+    monkeypatch.setattr(poller, "RECORDED", tmp_path / "r.json")
+    attach(store, paper(store), THREE[:1], NOW)
+    store.learn("vimeo:1000001", recorded="2026-10-02T10:30:00")  # read by the server since
+    read_pages(Reader(SAC), store)
+    assert {r["id"]: r["recorded"] for r in store.all() if r["part_of"]} == {
+        "vimeo:1000001": "2026-10-02T10:30:00", "vimeo:1000002": "2026-10-02T11:00:00", "vimeo:1000003": None}
+
+
+def test_a_file_that_says_nothing_is_looked_into(tmp_path):
+    """Nothing on the page says whose camera it was. The file itself can."""
+    state = Agency("isp", "Illinois State Police", "Springfield", "IL", 39.8, -89.64, "illinois", "https://i/", "https://i/", curated=True, statewide=True)
+    s, file = Store(str(tmp_path / "i.sqlite3")), at(f"{ADOBE}/content/isp/ottawa-0x720-3000k", length=378)
+    s.add(page_row("link:ottawa", ISP, "Ottawa critical incident", "isp", city="Ottawa", lat=41.35, lon=-88.84, place=None, incident_date="2026-07-04"))
+
+    class Player(Reader):
+        def recordings(self, url, title):
+            return [file], ""
+    assert read_pages(Player(), s) == 1
+    assert {r["id"] for r in s.unchecked(NOW)} == {"link:ottawa", file.id} and not any(i.confirmed for i in Catalog([state], s).incidents)
+    card = ["La Salle County Sheriff's Office", "Officer Involved Shooting", "July 4, 2026"]
+    assert poller.check_new([state], s, lambda videos: dict.fromkeys(videos, ("overlay", [["2026-07-04 12:51:12 -0500"]] * 3, card, None))) == 1
+    (i,) = Catalog([state], s).incidents
+    assert i.confirmed and i.headline == "Officer-involved shooting" and [v["recorded"] for v in i.videos] == ["2026-07-04T12:51:12"]
+    client = TestClient(create_app([state], s, poll_minutes=0, site=SITE))
+    picture = f"{ADOBE}/image/isp/ottawa-0x720-3000k"
+    assert f'src="{picture}?wid=320"' in client.get("/").text
+    page = client.get(f"/v/{i.key}").text
+    assert f'<video class="player" src="{file.url}" poster="{picture}?wid=1280"' in page and f'<meta property="og:image" content="{picture}?wid=640">' in page
+    assert f'"contentUrl": "{file.url}"' in page and '"embedUrl"' not in page
+    s.close()
+
+
+def test_recordings_from_two_agencies_say_whose_they_are(store, tmp_path, monkeypatch):
+    (tmp_path / "n.json").write_text(json.dumps({"spd:1": {"joins": "copa:1"}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", tmp_path / "n.json")
+    attach(store, paper(store), [recording(1, ""), recording(2, "BWC Officer Lee")], NOW)
+    attach(store, paper(store, "spd:1"), [recording(3, "")], NOW)
+    (i,) = Catalog(AGENCIES, store).incidents
+    assert sorted(v["label"] for v in i.videos) == ["Chicago Civilian Office of Police Accountability", "Officer Lee", "Sacramento Police Department"]
 
 
 def test_a_page_that_fails_does_not_hold_up_the_others_of_its_site(store):

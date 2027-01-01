@@ -18,6 +18,7 @@ _LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+")
 _BORN = re.compile(
     r"\s*\((?:D\.?O\.?B\.?|date of birth)[\s:-]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\)"
     r"|[\s,;]*\b(?:D\.?O\.?B\.?|date of birth)[\s:-]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}"
+    rf"|[\s,;]*\b(?:D\.?O\.?B\.?|date of birth)[\s,:-]*(?:{MONTH})\.? \d{{1,2}}(?:st|nd|rd|th)?,? \d{{4}}"
     r"|,\s*\d{1,2}/\d{1,2}/(?:19\d\d|200\d)\b,?"
     r"|\s*\(\d{1,2}[/-]\d{1,2}[/-](?:19\d\d|200\d|[4-9]\d|0\d)\)",  # older than any body camera
     re.I,

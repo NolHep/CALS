@@ -28,7 +28,7 @@ from .accounts import account
 from .classify import incident_date
 from .models import FeedError, Upload, as_utc, watch_url, youtube_id
 from .pdf import as_html
-from .recordings import Recording, called, on_page
+from .recordings import Recording, behind, called, on_page
 from .registry import Agency
 from .sites import READERS, single_releases
 
@@ -315,6 +315,8 @@ class Fetcher:
         """What a release page plays, and which of its YouTube playlists hold
         more than can be read: "PL123:358" has 358 videos."""
         page = self._page(url)
+        if files := behind(url, page):
+            page = self._page(files)
         found, playlists = on_page(url, page)
         lists = [(p, self._playlist(p)) for p in playlists]
         read = {p: parse_youtube_page(body, datetime.now(timezone.utc)) for p, body in lists}

@@ -17,7 +17,7 @@ from . import clock, stills
 from .classify import classify, incident_date, incident_place, up_to_street
 from .evidence import in_picture, in_words
 from .feeds import Fetcher
-from .models import FeedError, Upload, watch_url
+from .models import FeedError, Upload, is_file, watch_url
 from .places import locate
 from .recordings import Recording, at, camera, readable
 from .registry import Agency
@@ -51,7 +51,7 @@ def _row(agency: Agency, u: Upload, now: datetime) -> dict:
         "id": u.id,
         "agency_id": agency.id,
         "title": u.title,
-        "description": u.description[:4000],
+        "description": u.description[:12000],
         "url": u.url,
         "youtube_id": u.youtube_id,
         "published": stamp(u.published),
@@ -82,7 +82,12 @@ def _vouched(u: Upload) -> str | None:
 @lru_cache(maxsize=4)
 def _thrown_out(found: Path) -> frozenset[str]:
     """Videos that somebody looked at and saw something else in, whatever their titles say."""
-    return frozenset(f"yt:{v}" for videos in json.loads(found.read_text())["not_footage"].values() for v in videos.split())
+    return frozenset(_id(v) for videos in json.loads(found.read_text())["not_footage"].values() for v in videos.split())
+
+
+def _id(name: str) -> str:
+    """found.json names a video on YouTube by its ID there, and a release page as the store does."""
+    return name if name.startswith("link:") else f"yt:{name}"
 
 
 @lru_cache(maxsize=4)
@@ -91,9 +96,17 @@ def _seen(checked: Path) -> dict[str, str]:
     return json.loads(checked.read_text())["proofs"]
 
 
+@lru_cache(maxsize=4)
+def _accounts(path: Path) -> dict:
+    """What agencies' announcements said, for the releases whose announcement was read already."""
+    return json.loads(path.read_text())
+
+
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # A playlist has titles only. What the video's own page said is stored.
-    u = replace(u, description=u.description or store.description(u.id))
+    said, told = store.description(u.id), _accounts(ACCOUNTS)["texts"].get(u.id)
+    fresh = bool(told) and not said
+    u = replace(u, description=_with_account(u.description, told[1]), told=told[0]) if fresh else replace(u, description=u.description or said)
     verdict = classify(u.title, u.description, curated=agency.curated or u.curated)
     # Agencies post many arrests and rescues without a word about the camera.
     # Such a video is taken in to be looked into, and is not listed before that.
@@ -102,6 +115,8 @@ def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
         store.skip(agency.id, u.id)
         return False
     new = store.add({**_row(agency, u, now), "unsure": int(look)})
+    if fresh:
+        store.learn(u.id, told_at=_accounts(ACCOUNTS)["when"])
     if look:
         return False
     if proof := _vouched(u):
@@ -181,7 +196,8 @@ def attach(store: Store, page: dict, found: list[Recording], now: datetime, know
             new.add(r.id)
         if r.id in new or r.id in known:  # "8 years ago" is no better the second time
             store.learn(r.id, **facts)
-    store.record_checks({r.id: _worn(r, page, len(found) == 1) or _seen(CHECKED).get(r.id, "") for r in found}, now)
+    proofs = {r.id: _worn(r, page, len(found) == 1) or _seen(CHECKED).get(r.id, None if is_file(r.url) else "") for r in found}
+    store.record_checks({i: proof for i, proof in proofs.items() if proof is not None}, now)  # The rest is looked into next.
     # Agencies take recordings down. If none is left the page has changed its
     # look instead. YouTube's are not always all in its list.
     here = {r.id for r in found}
@@ -195,6 +211,7 @@ def attach(store: Store, page: dict, found: list[Recording], now: datetime, know
 def read_pages(fetcher: Fetcher, store: Store, limit: int = 40) -> int:
     """Find the recordings that play on agencies' own release pages."""
     now, new, refused, read = datetime.now(timezone.utc), 0, set(), 0
+    opened_before = json.loads(RECORDED.read_text())["pages"]
     for page in store.to_open(now):
         host = urlparse(page["url"]).hostname
         if not readable(page["url"]) or host in refused:
@@ -209,7 +226,8 @@ def read_pages(fetcher: Fetcher, store: Store, limit: int = 40) -> int:
             refused.add(host)
             store.learn(page["id"], refused_at=stamp(now))
             continue
-        new += attach(store, page, found, now)
+        known = opened_before.get(page["id"], {}).get("known", {})
+        new += attach(store, page, found, now, {i: known[i] for i in known.keys() - store.parts(page["id"])})
         store.learn(page["id"], opened_at=stamp(now), more_on=more_on)
     return new
 
@@ -246,7 +264,7 @@ def _tells(text: str) -> bool:
 
 def _with_account(text: str, account: str) -> str:
     """The account goes before a mere warning. Words that already say what happened stay as they are."""
-    return text if _tells(text) else account if _cut(text) else f"{account}\n\n{text}"
+    return text if _tells(text) else account if _cut(text) else f"{account}\n\n{text}".strip()
 
 
 def _stored(row: dict, **changes) -> Upload:
@@ -272,7 +290,7 @@ def take_in(agencies: list[Agency], store: Store) -> None:
     here = {row["id"] for row in store.all() if row["proof"] or not row["unsure"]}
     for agency in agencies:
         for video in found["not_footage"].get(agency.id, "").split():  # Somebody looked.
-            store.drop(agency.id, f"yt:{video}")
+            store.drop(agency.id, _id(video))
         store.skip(agency.id, *({f"yt:{v}" for v in found["nothing"].get(agency.id, "").split()} - here))
         for video, facts in found["videos"].get(agency.id, {}).items():
             if f"yt:{video}" in here:
@@ -293,7 +311,8 @@ def take_in(agencies: list[Agency], store: Store) -> None:
 def check_stored(agencies: list[Agency], store: Store) -> None:
     """Apply today's rules, and what was already read, to what earlier versions stored."""
     now, by_id = datetime.now(timezone.utc), {a.id: a for a in agencies}
-    checked, read, recorded, accounts = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED, ACCOUNTS))
+    checked, read, recorded = (json.loads(path.read_text()) for path in (CHECKED, READ, RECORDED))
+    accounts = _accounts(ACCOUNTS)
     store.set_videos(checked["videos"])
     proofs = checked["proofs"]
     fronts = {video: int(n) for n, videos in read["fronts"].items() for video in videos.split()}
@@ -320,10 +339,11 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
         facts = dict(read["videos"].get(row["id"], {})) if not row["looked_at"] else {}
         said = facts.pop("description", "")
         text = row["description"] or said
-        if row["id"] in accounts["texts"] and not row["told_at"]:
+        cut = len(text) == 4000  # Earlier versions kept no more of it.
+        if row["id"] in accounts["texts"] and (cut or not row["told_at"]):
             page, account = accounts["texts"][row["id"]]
             store.learn(row["id"], told=page, told_at=accounts["when"])
-            text = _with_account(text, account)
+            text = account if cut else _with_account(text, account)
         # Whether its source is curated is not stored, so only the rules that
         # hold for every source are applied.
         verdict = classify(row["title"], text, curated=True)
@@ -364,13 +384,15 @@ def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int
     time is left for the next poll, which must not come late."""
     began = time.monotonic()
     now, state = datetime.now(timezone.utc), {a.id: a.state for a in agencies}
-    waiting = store.unchecked(now)
-    # Only YouTube offers stills. The rest has no more to look at.
-    store.record_checks({row["id"]: _seen(CHECKED).get(row["id"], "") for row in waiting if not row["youtube_id"]}, now)
     videos: dict[str, list[dict]] = {}  # two sources can link the same video
-    for row in waiting:
-        if row["youtube_id"]:
-            videos.setdefault(row["youtube_id"], []).append(row)
+    nothing_more = {}
+    for row in store.unchecked(now):
+        known = _seen(CHECKED).get(row["id"])
+        if video := row["youtube_id"] or (known is None and is_file(row["url"]) and row["url"]):
+            videos.setdefault(video, []).append(row)
+        else:  # Only YouTube's stills and a file can be looked at.
+            nothing_more[row["id"]] = known or ""
+    store.record_checks(nothing_more, now)
     proven, ids = 0, list(videos)[:limit]
     for start in range(0, len(ids), 25):
         if start and time.monotonic() - began > seconds:

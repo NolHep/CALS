@@ -151,7 +151,8 @@ def _axon(line: str) -> str | None:
     if len(text) < 8:
         return None
     worn = min(_off_by(text[:8], "AXONBOOY"), _off_by(text[:8], "AXONFLEX"))
-    fleet = _off_by(text[:9], "AXONFLEET")
+    # Its car cameras have serial numbers of their own.
+    fleet = 0 if worn and re.search(r"FX[68B]", text) else _off_by(text[:9], "AXONFLEET")
     if min(worn, fleet) > 2:
         return None
     return "dash" if fleet <= worn else "body"

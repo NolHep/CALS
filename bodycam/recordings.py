@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from .classify import MONTH
 from .evidence import BODY
@@ -67,7 +67,7 @@ _CAMERAS: tuple[tuple[str, str, str], ...] = (
     ("car", "Car camera", r"\bICC\d*\b|\bMVRs?\b|\bmotor vehicle (?:recorder|recording|camera)s?\b|\bin[\s-]?car\b(?:[\s-]*(?:cameras?|videos?))?|\bdash(?:board)?[\s-]*cam(?:era)?s?\b|\bVMC\b|\bsquad (?:car )?(?:camera|video)\b|\bfleet\b"),
     ("air", "Drone", r"\bUAS\b|\bdrones?\b|\bun(?:crewed|manned) aerial (?:system|vehicle)s?\b"),
     ("air", "Helicopter", r"\bhelicopter\b|\bair ?(?:one|support|\d)\b"),
-    ("phone", "Phone", r"\bcell ?phones?\b|\bbystander\b"),
+    ("phone", "Phone", r"\bbystander(?:['\u2019]s)?(?: (?:cell ?)?phone)?\b|\bcell ?phones?\b"),
     ("fixed", "Street camera", r"\bPOD\b(?: video)?|\bcity cameras?\b|\bHALO\b"),
     ("fixed", "Transit camera", r"\bCTA\b(?: video)?"),
     ("fixed", "Housing authority camera", r"\bCHA\b(?: video)?"),
@@ -234,7 +234,7 @@ def camera(label: str) -> tuple[str, str]:
     if whose:
         owner = whose[1].lower().removesuffix("s'").removesuffix("'s") + ("s" if whose[1].lower().endswith("ss'") else "")
         name = f"{owner.capitalize()} {name[:1].lower()}{name[1:]}"
-    if name in ("Phone", "Drone") and m[0].lower() == "bystander":
+    if name == "Phone" and m[0].lower().startswith("bystander"):
         name = "Bystander's phone"
     person = _PERSON.search(rest)
     # "BWC1 Mercadal" names somebody too.
@@ -275,6 +275,8 @@ def at(address: str, label: str = "", **more) -> Recording | None:
         return Recording(f"yt:{video}", watch_url(video), label, video, **more)
     if m := re.fullmatch(r"https://[^\s\"']+/([\w.-]+)\.mp4", address):  # a file on the agency's own site
         return Recording(f"file:{m[1]}", address, label, **more)
+    if m := re.fullmatch(r"(https://s7d1\.scene7\.com/is/content/)([^\"'?]+?)(-\d+x\d+-\d+k)", address):
+        return Recording(f"file:{m[2]}", m[1] + quote(m[2] + m[3]), label, **more)
     return None
 
 
@@ -515,6 +517,15 @@ def _in_delaware(label: str, people: dict[str, str]) -> str:
     return f"{'BWC' if kind == 'body' else 'MVR'} {who}".strip()
 
 
+def _illinois(files: str) -> list[Recording]:
+    """One video in three sizes, in the list that the page's player asks for."""
+    sizes = re.findall(r'"dy":"(\d+)","bitrate":"\d+","id":"([^"]+)"', files)
+    length = re.search(r'"Video_Length":"([\d.]+)"', files)
+    largest = max(sizes, key=lambda size: int(size[0]), default=None)
+    found = largest and at(f"https://s7d1.scene7.com/is/content/{largest[1]}", length=round(float(length[1])) if length else None)
+    return [found] if found else []
+
+
 _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "www.chicagocopa.org": _chicago,
     "ag.ny.gov": _new_york,
@@ -526,6 +537,7 @@ _SITES: dict[str, Callable[[str], list[Recording]]] = {
     "www.minneapolismn.gov": _minneapolis,
     "portal.ct.gov": _connecticut,
     "attorneygeneral.delaware.gov": _delaware,
+    "ispvideos.illinois.gov": _illinois,
 }
 # Sites whose recordings are better named once YouTube's name for them is known.
 _CALLED: dict[str, Callable[[Recording, str], str]] = {"portal.ct.gov": _in_connecticut}
@@ -533,6 +545,13 @@ _CALLED: dict[str, Callable[[Recording, str], str]] = {"portal.ct.gov": _in_conn
 
 def readable(url: str) -> bool:
     return urlparse(url).hostname in _SITES
+
+
+def behind(url: str, page: str) -> str | None:
+    """Where a page's player gets its list of files, if the page does not name them."""
+    if urlparse(url).hostname == "ispvideos.illinois.gov" and (m := re.search(r'\bdata-asset-path="([^"]+)"', page)):
+        return f"https://s7d1.scene7.com/is/image/{quote(html.unescape(m[1]))}?req=set,json,UTF-8"
+    return None
 
 
 def called(url: str, page: str, r: Recording) -> str:

@@ -34,24 +34,25 @@ that searches a long list of cameras.
 
 ## Sources
 
-Listed in `agencies.json`, 456 in all. Channels that re-cut, compile or narrate
+Listed in `agencies.json`, 457 in all. Channels that re-cut, compile or narrate
 footage are not used.
 
 - 322 YouTube channels run by the agencies or their cities. Their newest 100
   videos and any playlists of footage are read from YouTube's public playlist
   pages every hour, and only incidents are kept. Each channel also has a page with
   an embedded player. What is older than that is in `found.json`, see below.
-- 33 web pages that are checked for new releases: those of New York's and
-  Maryland's attorneys general, Connecticut's inspector general and Delaware's
-  Department of Justice, who look into every such case in their state, of Customs
-  and Border Protection (five entries, by region), and of 24 local agencies. What the
-  Orange County sheriff and the states' investigators show is unlisted on YouTube, so
-  their pages are the only way to it. Connecticut's reports are PDFs, and
-  `pdf.py` reads them.
+- 35 web pages that are checked for new releases: those of New York's and
+  Maryland's attorneys general, Connecticut's inspector general, Delaware's
+  Department of Justice and the Illinois State Police, who look into such cases in
+  their state, of the district attorney of two Colorado counties, of Customs and
+  Border Protection (five entries, by region), and of 24 local agencies. What the
+  Orange County sheriff and most of the states' investigators show is unlisted on
+  YouTube or not there at all, so their pages are the only way to it. Connecticut's
+  reports and Colorado's letters are PDFs, and `pdf.py` reads them.
 - 33 Internet Archive copies of city channels, read once a day. They hold videos
   the city may since have removed. A copy of a video already listed is not
   listed twice.
-- 68 places whose releases are listed by hand in `single_releases.json` and are not
+- 67 places whose releases are listed by hand in `single_releases.json` and are not
   checked for more, because they put out footage once, or because their sites do
   not let a program in, such as the New Jersey attorney general's with 65 releases.
   Six of them are not agencies: three sets of court exhibits, two records-request
@@ -61,12 +62,12 @@ footage are not used.
   attorney's 49 reports with video, which say more than their titles on YouTube.
 
 Some release pages play the recordings themselves. For those of Chicago's
-oversight office, the states' investigators in New York, Connecticut and Delaware,
-the Sacramento, San Francisco, Minneapolis, Colorado Springs and South Portland
+oversight office, the states' investigators in New York, Connecticut, Delaware and
+Illinois, the Sacramento, San Francisco, Minneapolis, Colorado Springs and South Portland
 police and Judicial Watch, `recordings.py` finds every player on the page, and
 video files that the page plays itself, and works out from its title, or from what
 the page says next to it, whose camera it was.
-`recorded.json` holds the 6,936 that were found before the server did so itself, and
+`recorded.json` holds the 6,977 that were found before the server did so itself, and
 those of some pages that are listed by hand, such as Vallejo's, Raleigh's and Claremont's. A page is read when it
 turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
 taken off it disappear here at the next reading. YouTube says itself when a video
@@ -78,7 +79,9 @@ to. From those, and from the release pages of the Sacramento and San Francisco
 police, `accounts.py` takes the sentences that say what happened and leaves out what
 every announcement says: whom to call, who investigates, when names are given out.
 An announcement is read once, 20 in one check at most, and the incident's page links to it.
-`accounts.json` holds the 249 that were read before the server did so itself.
+`accounts.json` holds what was read before the server did so itself, and what the
+cards at the start of Illinois' videos say. Colorado's letters bring the
+prosecutor's own summary of the facts, except for those that are only scans.
 
 - New York, Chicago, San Francisco, Judicial Watch, Colorado Springs, South Portland
   and most of the pages that are listed by hand use Vimeo. Its `robots.txt` does not allow automated visits, so nothing is ever read from
@@ -87,8 +90,10 @@ An announcement is read once, 20 in one check at most, and the incident's page l
   A line under the player links to the agency's page in case it does not.
 - Sacramento uses YouTube playlists, of which YouTube shows 100 videos. Eight are
   longer, and those incidents say so.
-- The National Park Service has the video files on its own site, and they play from
-  there.
+- The National Park Service and the Illinois State Police have video files of their
+  own, and they play from there.
+- Colorado's letters link to videos in a document store that does not let them play
+  anywhere else, so those incidents link to the letter.
 - Chicago's calls and radio traffic are on SoundCloud and are not listed.
 
 A source is one of these kinds:
@@ -152,8 +157,9 @@ agencies post many arrests and rescues without a word about the camera. One whos
 title does not say what it is gets listed when a camera's stamp is found, and is
 dropped when all three stills show none. YouTube can take days to make stills, so a
 video without proof is looked at daily in its first week. Reading stops after
-twenty minutes, so that the next check is not late, and goes on after it. The
-reader needs `libGL` and `glib`, which `railpack.json` adds on Railway. Without
+twenty minutes, so that the next check is not late, and goes on after it. Where an
+agency has the video as a file, a frame every few seconds is read out of that
+instead. The reader needs `libGL` and `glib`, which `railpack.json` adds on Railway. Without
 them the site still runs, says so in its log, and leaves new videos unconfirmed.
 
 `checked.json` holds what was found for every release listed when this check was
