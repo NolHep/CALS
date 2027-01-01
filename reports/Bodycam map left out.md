@@ -67,7 +67,7 @@ Lenexa KS, Independence MO, Carson City NV, Tacoma WA, Chico CA (March 2025), So
 
 The Berkshire district attorney's report on the Hinsdale MA shooting of January 7, 2026 describes body camera footage but links none.
 
-Official channels without one confirmed video are not in the list. 23 of those checked on January 1, 2027 have a video that could be footage, but nothing shows that it is: Brevard County, Fort Myers, Palm Beach County, Polk County, Sarasota County and St. Lucie County FL; Citrus Heights, Downey, Manteca, Palo Alto, Placer County, Santa Cruz and Sutter County CA; Dover DE, Dunwoody and Peachtree City GA, Eugene OR, Fayetteville NC, New Haven CT, Oxford MS, Yakima WA, the Missouri State Highway Patrol and the Vermont State Police. Wichita has none.
+Official channels without one confirmed video are not in the list. 23 of those checked on January 1, 2027 have a video that could be footage, but nothing shows that it is: Brevard County, Fort Myers, Palm Beach County, Polk County, Sarasota County and St. Lucie County FL; Citrus Heights, Downey, Manteca, Palo Alto, Placer County, Santa Cruz and Sutter County CA; Dover DE, Dunwoody and Peachtree City GA, Eugene OR, Fayetteville NC, New Haven CT, Oxford MS, Yakima WA, the Missouri State Highway Patrol and the Vermont State Police. Wichita has none. At 91 such channels, about 4,800 uploads whose titles do not mention a camera have not been read at all, so some may be footage.
 
 20 of the Greenville County SC sheriff's 32 numbered briefings (CICB) are listed only on request: their stills show the presenters, and no report was found that says what that one shows.
 
