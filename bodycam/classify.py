@@ -54,7 +54,7 @@ _SHOWS_VIDEO = re.compile(
 _TOPICS: tuple[tuple[str, str, re.Pattern], ...] = tuple(
     (key, label, re.compile(pattern, re.I))
     for key, label, pattern in (
-        ("shooting", "Shootings", r"\bshooting|\bshots? fired|(?-i:\bOIS\b)|\bgunfire|\bfirearm discharge|\bdischarg\w+ (?:of )?(?:a |their |his |her )?(?:fire|w)?(?:arm|eapon)|\buse of deadly force"),
+        ("shooting", "Shootings", r"\bshooting|(?<!mentioned a )(?<!threatened a )\bshoot-?outs?\b|\b(?:gun)?shots? fired|(?-i:(?<![A-Za-z])OIS(?![A-Za-z]))|\bgunfire|\bfirearm discharge|\bdischarg\w+ (?:of )?(?:a |their |his |her )?(?:fire|w)?(?:arm|eapon)|\buse of deadly force"),
         ("pursuit", "Chases", r"\bpursuit|\bchas(?:e[sd]?|ing)\b|\bflee(?:s|ing)?\b|\bfled\b"),
         ("crash", "Crashes", r"\bcrash|\bcollision|\bcollid|\bhit[\s-]and[\s-]run"),
         ("force", "Use of force", r"\buse[\s-]of[\s-](?:deadly )?force|(?-i:\bUOF\b)|\btasers?\b|\btased\b|\bneck restraint|\binjury during an arrest|\bexcessive force"),

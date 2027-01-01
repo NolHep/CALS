@@ -535,6 +535,8 @@ def test_a_text_that_nobody_wrote_is_left_out(text):
 def test_kinds_come_from_the_title_first():
     assert topics("Foot chase ends in arrest", "A shooting was reported") == ("pursuit",)
     assert topics("Media release", "Officers responded to a burglary") == ("theft",)
+    assert topics("OIS_ SYCAMORE _April 22, 2020") == topics("Gunshots Fired at Officers") == topics("Arrest after Shootout") == ("shooting",)
+    assert topics("Drone assist", "He threatened to harm himself and mentioned a shootout.") == ()
     assert topics("Critical Incident Briefing") == ("critical",) and topics("Critical incident: shooting") == ("shooting",)
     assert topics("Officer hugs a goat") == () and "critical" in TOPICS
 

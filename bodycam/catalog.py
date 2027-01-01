@@ -314,7 +314,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
         headline, story = story.rstrip("."), ""  # the title says nothing, the text begins with what happened
     agency = agencies[lead["agency_id"]]
     publisher = publishers[agency.id]
-    kinds = topics(title, "\n".join(written)[:600]) + (("known",) if named or report and report.get("known") else ())
+    kinds = topics(f"{title} \n{headline}", "\n".join(written)[:600]) + (("known",) if named or report and report.get("known") else ())
     # Police and a prosecutor can both have published it.
     sources = {v["agency_id"]: agencies[v["agency_id"]] for v in rows}.values()
     posted = {p.slug: p for p in (publishers[a.id] for a in sources)}
