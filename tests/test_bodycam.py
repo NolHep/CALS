@@ -16,7 +16,7 @@ from bodycam.feeds import (
 from bodycam.models import FeedError, Upload, youtube_id
 from bodycam.sites import _LISTS, READERS, chicago_copa, dc_police, new_york, single_releases
 from bodycam.places import find_city, locate
-from bodycam.poller import _keep, check_new, check_stored, find_texts, poll_agency, read_posts, take_in
+from bodycam.poller import Poller, _keep, check_new, check_stored, find_texts, poll_agency, read_posts, take_in
 from bodycam.registry import Agency, load
 from bodycam.store import Store
 
@@ -256,6 +256,32 @@ def test_youtube_is_left_alone_after_it_says_no(store, no):
     poll_agency(agency(id="y"), f, store)
     assert asked.count("www.youtube.com") == 1
     assert "turned" in store.polls()["y"]["error"]
+
+
+def test_three_empty_pages_in_a_row_end_the_round(store):
+    asked, good = [], playlist_page()
+    answers = iter(["<html></html>", "<html></html>", good, "<html></html>", "<html></html>", "<html></html>"])
+
+    def answer(request):
+        asked.append(request.url.path)
+        return httpx.Response(200, text=next(answers))
+    f = fetcher(answer, youtube_key=None)
+    for n in range(9):
+        poll_agency(agency(id=f"a{n}"), f, store)
+    assert len(asked) == 6 and "waiting" in store.polls()["a8"]["error"]
+    with pytest.raises(FeedError, match="waiting"):
+        f.player("a" * 11, "https://site.example")
+    assert len(asked) == 6
+
+
+def test_a_new_version_does_not_ask_everyone_again(store):
+    now = datetime.now(timezone.utc)
+    sources = [agency(id=i) for i in ("fresh", "old", "failed", "never")]
+    store.record_poll("fresh", now - timedelta(minutes=5), None)
+    store.record_poll("old", now - timedelta(minutes=50), None)
+    store.record_poll("failed", now - timedelta(minutes=9), None)
+    store.record_poll("failed", now - timedelta(minutes=5), "could not reach it")
+    assert [a.id for a in Poller(sources, None, store, 60)._due()] == ["old", "failed", "never"]
 
 
 def test_api_key_never_reaches_an_error(store):

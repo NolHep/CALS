@@ -499,14 +499,23 @@ class Poller(threading.Thread):
         except Exception:
             log.exception("%s failed", do.__name__)
 
+    def _due(self) -> list[Agency]:
+        """The sources to check now. A new version starts with what the last one
+        found: it asks again only where that was a while ago or did not work."""
+        polls, late = self._store.polls(), stamp(datetime.now(timezone.utc) - timedelta(seconds=0.6 * self._seconds))
+        return [a for a in self._agencies if (polls.get(a.id) or {}).get("error") or ((polls.get(a.id) or {}).get("ok_at") or "") < late]
+
     def run(self) -> None:
         self._step("", take_in, self._agencies, self._store)
         self._step("", check_stored, self._agencies, self._store)
         if stills.works():
             log.info("stills can be read")
         while not self._stopping.is_set():
-            began = time.monotonic()
-            self._step("poll found %d new video(s)", poll_all, self._agencies, self._fetcher, self._store)
+            began, due = time.monotonic(), self._due()
+            if not due:
+                self._stopping.wait(300)
+                continue
+            self._step("poll found %d new video(s)", poll_all, due, self._fetcher, self._store)
             self._step("release pages play %d new recording(s)", read_pages, self._fetcher, self._store)
             self._step("read what happened in %d case(s)", read_accounts, self._agencies, self._fetcher, self._store)
             self._step("stills proved %d video(s)", check_new, self._agencies, self._store)

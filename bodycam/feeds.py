@@ -271,6 +271,7 @@ class Fetcher:
         self._pause = pause
         self._youtube_turn = threading.Lock()
         self._youtube_closed_until = 0.0
+        self._empty_pages = 0
         self._pages_closed_until = 0.0
         self._search_closed_until = 0.0
         self._reread: dict[str, float] = {}
@@ -354,10 +355,16 @@ class Fetcher:
         named = (replace(r, label=self._title(r.youtube_id)) if r.youtube_id and not r.label else r for r in found)
         return [replace(r, label=called(url, page, r)) for r in named], " ".join(cut)
 
+    def _ask_youtube(self) -> None:
+        """Wait for a request's turn. None is made for a while once YouTube says no."""
+        if time.monotonic() < self._youtube_closed_until:
+            raise FeedError("waiting because YouTube turned down an earlier request")
+        time.sleep(self._pause)
+
     def _title(self, video_id: str) -> str:
         """What YouTube calls a video that a page shows without a name."""
         with self._youtube_turn:
-            time.sleep(self._pause)
+            self._ask_youtube()
             answer = self._get("https://www.youtube.com/oembed", {"url": watch_url(video_id), "format": "json"}, ok=(200, 400, 401, 403, 404))
         return answer.json().get("title", "") if answer.status_code == 200 else ""
 
@@ -368,19 +375,23 @@ class Fetcher:
         # One page at a time with a pause between, and none for six hours once
         # YouTube says no.
         with self._youtube_turn:
-            if time.monotonic() < self._youtube_closed_until:
-                raise FeedError("waiting because YouTube turned down an earlier request")
-            time.sleep(self._pause)
+            self._ask_youtube()
             response = self._get(YOUTUBE_PLAYLIST, {"list": playlist, "hl": "en"}, ok=(200, 403, 429))
             if response.status_code != 200 or response.url.host != "www.youtube.com":
                 self._youtube_closed_until = time.monotonic() + 6 * 3600
                 raise FeedError("YouTube turned the request down")
+            # To a server that asks too much it can also send pages with nothing
+            # on them. Three in a row are not three broken channels.
+            self._empty_pages = 0 if _DATA.search(response.text) else self._empty_pages + 1
+            if self._empty_pages >= 3:
+                self._youtube_closed_until = time.monotonic() + 3000
+                raise FeedError("YouTube sends empty pages, so it is left alone until the next hour")
         return response.text
 
     def player(self, video_id: str, site: str) -> dict:
         """How a video plays on ``site``. YouTube answers for a site, not in general."""
         with self._youtube_turn:
-            time.sleep(self._pause)
+            self._ask_youtube()
             page = self._get(f"https://www.youtube.com/embed/{video_id}", {"hl": "en"}, {"Referer": site})
         plays, length = details.player(page.text)
         return {"plays": plays, "length": length}
@@ -390,7 +401,7 @@ class Fetcher:
         with self._youtube_turn:
             if time.monotonic() < self._pages_closed_until:
                 raise FeedError("waiting because YouTube turned down an earlier request for a video's page")
-            time.sleep(self._pause)
+            self._ask_youtube()
             page = self._get("https://www.youtube.com/watch", {"v": video_id, "hl": "en"}, ok=(200, 403, 429))
             said = details.post(page.text) if page.status_code == 200 and page.url.host == "www.youtube.com" else None
             if said is None:
@@ -404,7 +415,7 @@ class Fetcher:
         with self._youtube_turn:
             if time.monotonic() < self._search_closed_until:
                 raise FeedError("waiting because YouTube turned down an earlier search of a channel")
-            time.sleep(self._pause)
+            self._ask_youtube()
             words = " ".join(re.findall(r"[\w']+", title))
             page = self._get(f"https://www.youtube.com/channel/{channel}/search", {"query": words, "hl": "en"}, ok=(200, 403, 404, 429))
             if page.status_code in (403, 429) or page.url.host != "www.youtube.com":
