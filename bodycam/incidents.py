@@ -162,10 +162,12 @@ def day(videos: list[dict]) -> str | None:
     seen = sorted(clocks, key=lambda day: (-clocks[day], day))
     if said and first.get("firm"):
         return said
-    if said and not all(_far(said, day) for day in seen):
+    late = {day: date.fromisoformat(said) - date.fromisoformat(day) for day in seen} if said else {}
+    # A release comes after the event, so a day in a title can be too late but hardly too early.
+    if said and not all(by >= NEAR or by < -NEAR for by in late.values()):
         # "Officers late Wednesday night shot ...", under a title with Thursday's date.
         told = " ".join(f"{v['title']} {v.get('description') or ''}" for v in videos).lower()
-        return next((day for day in seen if day < said and _weekday(day) in told and _weekday(said) not in told), said)
+        return next((day for day in seen if late[day] > timedelta(0) and _weekday(day) in told and _weekday(said) not in told), said)
     return next(iter(seen), said)
 
 

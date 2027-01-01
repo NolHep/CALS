@@ -81,4 +81,4 @@ Lenexa KS, Independence MO, Carson City NV, Eugene OR, Tacoma WA, Chico CA (Marc
 - A video that does not mention a camera is found by the camera's stamp in one of three stills. Without a readable stamp it is missed
 - Many smaller California agencies got one combined web search only: Sunnyvale, Mountain View, Palo Alto, Redwood City, South San Francisco, Inglewood, Hawthorne, Downey, South Gate, Whittier, El Monte, West Covina, Upland, Redlands, Colton, Hanford, Porterville, Delano, Barstow, Berkeley, Livermore, Pleasanton, Santa Cruz, Gilroy, Daly City, Manteca
 - Delaware's reports before 2019 and Colorado's scanned letters before 2021 are not read
-- 3,089 confirmed incidents have no sentence on what happened, because the agency wrote none or YouTube does not show it
+- About 3,100 listed incidents have no sentence on what happened, because the agency wrote none or YouTube does not show it

@@ -169,7 +169,9 @@ def test_a_date_that_is_the_releases_does_not_keep_cameras_apart():
     assert day([late]) == "2025-12-04"
     assert day([{**late, "firm": True}]) == "2025-12-17"  # an agency's page has a line for the date
     assert day([{**late, "recorded": "2025-12-04"}]) == "2025-12-17"  # a clock without a time can be a shop's
-    assert day([{**late, "recorded": "2025-12-15T23:00:00"}]) == "2025-12-17"
+    assert day([{**late, "recorded": "2025-12-16T23:00:00"}]) == "2025-12-17"  # a night across midnight
+    assert day([{**late, "recorded": "2025-12-15T23:00:00"}]) == "2025-12-15"  # "Bodycam 12.17.2025" is the day it was posted
+    assert day([{**late, "recorded": "2025-12-19T01:00:00"}]) == "2025-12-17"
     assert day([video("a", "Traffic stop", recorded="2025-12-04")]) == "2025-12-04"
     # December 17 is a Wednesday. The text says which of two days next to each other is meant.
     eve = {**late, "recorded": "2025-12-16T22:53:00"}
