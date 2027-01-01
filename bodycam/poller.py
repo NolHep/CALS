@@ -81,6 +81,12 @@ def _thrown_out(found: Path) -> frozenset[str]:
     return frozenset(f"yt:{v}" for videos in json.loads(found.read_text())["not_footage"].values() for v in videos.split())
 
 
+@lru_cache(maxsize=4)
+def _seen(checked: Path) -> dict[str, str]:
+    """What somebody found out about releases, some of which a source brings only later."""
+    return json.loads(checked.read_text())["proofs"]
+
+
 def _keep(agency: Agency, u: Upload, store: Store, now: datetime) -> bool:
     # A playlist has titles only. What the video's own page said is stored.
     u = replace(u, description=u.description or store.description(u.id))
@@ -171,7 +177,7 @@ def attach(store: Store, page: dict, found: list[Recording], now: datetime, know
             new.add(r.id)
         if r.id in new or r.id in known:  # "8 years ago" is no better the second time
             store.learn(r.id, **facts)
-    store.record_checks({r.id: _worn(r, page, len(found) == 1) for r in found}, now)
+    store.record_checks({r.id: _worn(r, page, len(found) == 1) or _seen(CHECKED).get(r.id, "") for r in found}, now)
     # Agencies take recordings down. If none is left the page has changed its
     # look instead. YouTube's are not always all in its list.
     here = {r.id for r in found}
@@ -255,11 +261,14 @@ def check_stored(agencies: list[Agency], store: Store) -> None:
     ours = {r.id for page in recorded["pages"].values() for r in (at(**r) for r in page["recordings"])} | recorded["pages"].keys()
     store.record_checks({i: proof for i, proof in proofs.items() if i in ours}, now)
     for row in store.all():
-        if row["id"] in recorded["pages"] and not row["opened_at"]:
-            if row["youtube_id"]:  # An earlier version took the page for the first of its videos.
-                store.only_a_page(row["id"])
+        # Once the server has read a page itself it knows better.
+        if row["id"] in recorded["pages"] and row["opened_at"] in (None, recorded["when"]):
             shipped = recorded["pages"][row["id"]]
             found = [at(**r) for r in shipped["recordings"]]
+            if row["opened_at"] and {r.id for r in found} <= store.parts(row["id"]):
+                continue
+            if row["youtube_id"]:  # An earlier version took the page for the first of its videos.
+                store.only_a_page(row["id"])
             attach(store, row, found, now, shipped["known"])
             store.learn(row["id"], opened_at=recorded["when"], more_on=shipped["more_on"])
     for row in store.all():
@@ -314,7 +323,7 @@ def check_new(agencies: list[Agency], store: Store, read=stills.read, limit: int
     now, state = datetime.now(timezone.utc), {a.id: a.state for a in agencies}
     waiting = store.unchecked(now)
     # Only YouTube offers stills. The rest has no more to look at.
-    store.record_checks({row["id"]: "" for row in waiting if not row["youtube_id"]}, now)
+    store.record_checks({row["id"]: _seen(CHECKED).get(row["id"], "") for row in waiting if not row["youtube_id"]}, now)
     videos: dict[str, list[dict]] = {}  # two sources can link the same video
     for row in waiting:
         if row["youtube_id"]:

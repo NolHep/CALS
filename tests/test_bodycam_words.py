@@ -17,6 +17,7 @@ from bodycam.titles import headline
 @pytest.mark.parametrize("title,agency,city,says", [
     ("HPD Critical Incident - 2026-11-28 at 8417 Eastover Street - Smith", "Houston Police Department", "Houston", "Critical incident at 8417 Eastover Street"),
     ("Critical Incident Briefing - April 24, 2020", "Mesa Police Department", "Mesa", "Critical incident"),
+    ("Version 2  - OIS Shooting BWC Narration Captain Smith 8.5.21", "Atlanta Police Department", "Atlanta", "Officer-involved shooting"),
     ("Harbor Area OIS 11/23/25 (NRF052-25)", "Los Angeles Police Department", "Los Angeles", "Harbor Area officer-involved shooting"),
     ("OIS 4000 Keystone Ave", "Los Angeles Police Department", "Los Angeles", "Officer-involved shooting, 4000 Keystone Ave"),
     ("Officer Involved Shooting Near 6500 S. Harvard", "COPA", "Chicago", "Officer-involved shooting near 6500 S. Harvard"),
@@ -259,6 +260,37 @@ def test_a_title_card_names_an_incident():
     assert shown("Officer-Involved Critical Incident", "In-custody death") == "In-custody death"
     assert shown("Community Briefing 26-1234", "Officer-involved shooting") == "Officer-involved shooting"
     assert shown("Pursuit on Main Street", "Officer-involved shooting") == "Pursuit on Main Street"
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("SAPD is releasing video from an Officer Involved Shooting that occurred on October 25, 2026.", "Officer-involved shooting"),
+    ("This is a Critical Incident Video for a Deputy-involved shooting in Geyserville on 7/29/22.", "Deputy-involved shooting"),
+    ("Update and footage from the police-involved shooting on Hanover Street", "Police-involved shooting"),
+    ("This is the critical incident video for the in-custody death that occurred on August 15, 2020.", "In-custody death"),
+    ("Critical Incident Video Release Use of Force on August 20, 2025", "Use of force"),
+    # What the force always does, and what it does not say of this video.
+    ("When an officer-involved shooting occurs, the Department will release video within 45 days.", ""),
+    ("The Department releases video of critical incidents such as officer-involved shootings.", ""),
+    ("The Review Board will consider the use of force.", ""),
+    ("", ""),
+    (None, ""),
+])
+def test_the_text_below_says_which_critical_incident_it_was(text, kind):
+    assert card.told(text) == kind
+
+
+@pytest.mark.parametrize("title, shown", [
+    ("Greeley Police Officers Wrangle Some Cattle", "Greeley Police Officers Wrangle Some Cattle"),
+    ("Officer Cervantes Gives Back", "Officer Cervantes Gives Back"),
+    ("Deputy Shook's Takedown", "Deputy Shook's Takedown"),
+    ("Seattle Police Officer Charged With Assault", "Seattle Police Officer Charged With Assault"),
+    ("Officer Del Dotto 2", ""),
+    ("Body-worn Camera Detective Christopher Van Buren - August 6, 2023", ""),
+    ("Community Incident Briefing 1125", "Critical incident"),
+    ("OKCPD Community Incident Briefing: Pursuit and Less-Lethal 1-5-23", "Pursuit and Less-Lethal"),
+])
+def test_what_an_officer_does_is_no_name(title, shown):
+    assert headline(title, "Oklahoma City Police Department" if "Community" in title else "Greeley Police Department" if "Greeley" in title else "Aurora Police Department", "Aurora") == shown
 
 
 def test_a_headline_never_comes_from_one_camera_or_a_translation():

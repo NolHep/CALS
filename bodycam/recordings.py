@@ -314,11 +314,13 @@ def _judicial_watch(page: str) -> list[Recording]:
 
 
 def _players(page: str) -> list[Recording]:
-    """Players anywhere on the page, and links that open one."""
+    """Players anywhere on the page, files it plays itself, and links that open a player."""
     found = []
-    for m in re.finditer(r'<iframe\b([^>]*)>|<a\b[^>]*?\bhref="([^"]*player\.vimeo\.com[^"]*)"[^>]*>(.*?)</a>', page, re.S):
-        source = re.search(r'\bsrc="([^"]*)"', m[1])[1] if m[1] and 'src="' in m[1] else m[2] or ""
-        if recording := at(source, _text(m[3] or "")):
+    for m in re.finditer(
+        r'<iframe\b([^>]*)>|<source\b[^>]*?\bsrc="([^"]+\.mp4)"|<a\b[^>]*?\bhref="([^"]*player\.vimeo\.com[^"]*)"[^>]*>(.*?)</a>', page, re.S
+    ):
+        source = re.search(r'\bsrc="([^"]*)"', m[1])[1] if m[1] and 'src="' in m[1] else m[2] or m[3] or ""
+        if recording := at(source, _text(m[4] or "")):
             found.append(recording)
     return found
 
@@ -541,6 +543,7 @@ def called(url: str, page: str, r: Recording) -> str:
 
 def on_page(url: str, page: str) -> tuple[list[Recording], list[str]]:
     """The recordings a release page plays, and the YouTube playlists that hold more."""
+    page = re.sub(r'(<source\b[^>]*?\bsrc=")(?=/[^/])', rf"\1https://{urlparse(url).hostname}", page)
     found = {r.id: r for r in reversed(_SITES[urlparse(url).hostname](page))}
     lists = re.findall(r"youtube(?:-nocookie)?\.com/[^\"'<>\s]*?playlist\?(?:[^\"'<>\s]*?&)?list=(PL[\w-]+)", unquote(html.unescape(page)))
     return list(reversed(found.values())), list(dict.fromkeys(lists))

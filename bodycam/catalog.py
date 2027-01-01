@@ -18,7 +18,7 @@ from pathlib import Path
 
 from cals.courts import STATE_NAMES
 
-from .card import day as written_day, kind, town
+from .card import day as written_day, kind, told, town
 from .classify import TOPICS, topics
 from .incidents import day, group, labels, name, with_name
 from .places import _places, miles
@@ -107,11 +107,17 @@ class Incident:
     places: frozenset[str]  # the pages of the places it is listed under
     publishers: frozenset[str]  # everybody who published some of it
     named: dict | None = None  # the official document that has the name in the headline
+    report: dict | None = None  # where the headline is from, if the agency's titles say nothing
     words: str = field(repr=False, default="")
 
     @property
     def key(self) -> str:
         return self.lead["key"]
+
+    @property
+    def known_as(self) -> str:
+        """What the whole country knows it by: a name, or else what happened."""
+        return self.named["name"] if self.named else self.headline if "known" in self.topics else ""
 
     @property
     def state(self) -> str:
@@ -168,7 +174,7 @@ def _publishers(agencies: list[Agency]) -> dict[str, Publisher]:
 def _with_card(row: dict, agency: Agency) -> dict:
     """What the video's title card adds to what its title and text say."""
     # A release page has a line for the date. In a title it can be any date.
-    more = {"agency": agency.name, "state": agency.state, "kind": kind(row["card"]), "firm": agency.kind not in ("youtube", "internet_archive")}
+    more = {"agency": agency.name, "state": agency.state, "kind": kind(row["card"]) or told(row["description"]), "firm": agency.kind not in ("youtube", "internet_archive")}
     if not row["incident_date"] and (shown := written_day(row["card"], date.fromisoformat(row["published"][:10]) + timedelta(days=off(row)))):
         more["incident_date"] = shown.isoformat()
     if (not row["located"] or row["city"] == agency.city) and (name := town(row["card"], agency)):
@@ -249,6 +255,8 @@ def _named(papers: list[dict], videos: list[dict], parts: list[dict]) -> str:
     headline = name(whose or told)
     for v, label in zip(videos, labels(videos, headline) if len(videos) + len(parts) > 1 else [""]):
         v["label"], v["camera"] = label, camera(v["title"])[0]
+        if v.get("called"):
+            v["camera"], v["label"] = camera(v["called"])
     said = [("other", "Video") if v["title"] == papers[0]["title"] else camera(v["title"]) for v in parts]
     for v, (sort, _), label in zip(parts, said, _told_apart([label for _, label in said])):
         v["label"], v["camera"] = label, sort
@@ -262,13 +270,15 @@ def _named(papers: list[dict], videos: list[dict], parts: list[dict]) -> str:
 _BOROUGHS = {"The Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"}
 
 
-def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[str, Publisher], known: dict[str, dict]) -> Incident:
+def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[str, Publisher], known: dict[str, dict], reports: dict[str, dict]) -> Incident:
     # A release page that plays recordings is what the agency says about them.
     pages = {v["part_of"] for v in rows if v["part_of"]}
     papers = [v for v in rows if v["id"] in pages]
     parts = sorted((v for v in rows if v.get("recording")), key=lambda v: v["row"])
     others = sorted((v for v in rows if v["id"] not in pages and not v.get("recording")), key=lambda v: (v["recorded"] or "9", v["published"], v["id"]))
     headline = _named(papers, others, parts)
+    if report := next((reports[v["id"]] for v in rows if v["id"] in reports), None):
+        headline = report["headline"]
     if named := next((known[v["id"]] for v in rows if v["id"] in known), None):
         headline = with_name(named["name"], headline)
     first = list(KINDS)
@@ -278,7 +288,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     located = [v for v in [*papers, *videos] if v["located"]]
     placed = next((v for v in located if v["city"] != agencies[v["agency_id"]].city), located[0] if located else lead)
     newest = max(videos, key=lambda v: v["published"])
-    title = " \n".join(f"{v['title']} \n{v['kind']}" for v in [*papers, *others])
+    title = " \n".join([*(f"{v['title']} \n{v['kind']}" for v in [*papers, *others]), report["headline"] if report else ""])
     told = [*papers, *sorted(videos, key=lambda v: v is not lead)]
     written = [tidy(v["description"]) for v in told if v["description"]]
     text, story = next(((text, s) for text in written if (s := summary(text))), ("", ""))
@@ -292,7 +302,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     happened = (named or {}).get("happened") or day(told)
     agency = agencies[lead["agency_id"]]
     publisher = publishers[agency.id]
-    kinds = topics(title, "\n".join(written)[:600]) + (("known",) if named else ())
+    kinds = topics(title, "\n".join(written)[:600]) + (("known",) if named or report and report.get("known") else ())
     # Police and a prosecutor can both have published it.
     sources = {v["agency_id"]: agencies[v["agency_id"]] for v in rows}.values()
     posted = {p.slug: p for p in (publishers[a.id] for a in sources)}
@@ -306,7 +316,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
         city=placed["city"], located=bool(placed["located"]), lat=placed["lat"], lon=placed["lon"],
         place=next((v["place"] for v in told if v["place"]), None), happened=happened,
         published=newest["published"], release=newest, topics=kinds, confirmed=any(v["proof"] for v in videos),
-        story=story, length=sum(v["length"] or 0 for v in videos), watched=sum(v["watched"] or 0 for v in videos), places=frozenset(places), publishers=frozenset(posted), named=named,
+        story=story, length=sum(v["length"] or 0 for v in videos), watched=sum(v["watched"] or 0 for v in videos), places=frozenset(places), publishers=frozenset(posted), named=named, report=report,
         words=_plain(" ".join([title, headline, *written, *names, *kinds, *{v["label"] for v in parts}])),
     )
 
@@ -410,13 +420,16 @@ class Catalog:
         kept = (row for row in store.all() if row["agency_id"] in by_id and key_of(row["id"]) not in withheld and (row["proof"] or not row["unsure"]))
         known = json.loads(NAMES.read_text())
         # An entry without a name is there for the day, which the agency told
-        # somewhere else, or for another agency's video of the same incident.
+        # somewhere else, for another agency's video of the same incident, for
+        # a headline where the titles are an officer's name and a date, or for
+        # whose camera it was where the title is only a number.
         more = {i: known.pop(i) for i in list(known) if "name" not in known[i]}
-        days = {i: {"incident_date": said["happened"]} for i, said in more.items() if "happened" in said}
+        days = {i: {key: said[word] for word, key in (("happened", "incident_date"), ("label", "called")) if word in said} for i, said in more.items()}
         joins = {i: said["joins"] for i, said in more.items() if "joins" in said}
+        reports = {i: said for i, said in more.items() if "headline" in said}
         rows = _with_page([_with_card(row, by_id[row["agency_id"]]) | days.get(row["id"], {}) for row in kept])
         house = {a.id: by_source[a.police or a.id].slug for a in agencies}
-        found = [_incident(videos, by_id, by_source, known) for videos in group(rows, house, known, joins)]
+        found = [_incident(videos, by_id, by_source, known, reports) for videos in group(rows, house, known, joins)]
         self.incidents = sorted(found, key=lambda i: (i.published, i.key), reverse=True)
         # A release page stands for what it plays: addresses given out before
         # its recordings were known open the first of them.

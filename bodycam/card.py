@@ -22,6 +22,8 @@ _PHRASES = tuple((re.compile(pattern), words) for pattern, words in (
     (r"officers?.{0,10}inv[o0]i?ved.{0,10}shooting", "Officer-involved shooting"),
     (r"deputy.{0,3}inv[o0]i?ved.{0,3}shooting", "Deputy-involved shooting"),
     (r"trooper.{0,3}inv[o0]i?ved.{0,3}shooting", "Trooper-involved shooting"),
+    (r"poiiceinvoivedshooting", "Police-involved shooting"),
+    (r"agentinvoivedshooting", "Agent-involved shooting"),
     (r"incustodydeath|deathincustody", "In-custody death"),
     (r"useofdeadiyforce", "Use of deadly force"),
     (r"useofforce", "Use of force"),
@@ -40,6 +42,19 @@ def kind(card: str | None) -> str:
     """The kind of incident, in the words that agencies use for it."""
     said = _joined(card or "")
     return next((words for pattern, words in _PHRASES if pattern.search(said)), "")
+
+
+# One incident, and not what the force does whenever there is one.
+_TOLD = re.compile(
+    r"(?<!\bwhen )(?<!\bwhen an )(?<!\bevent of )(?<!\bevent of an )(?<!\bsuch as )(?<!\bsuch as an )(?<!\bany )(?<!\beach )(?<!\bevery )(?<!\bnot an )(?<!\bif an )"
+    r"\b(?:(?:officer|deputy|trooper|police|agent)[\s-]+involved[\s-]+shooting|in[\s-]custody[\s-]+death|use[\s-]of[\s-]force (?=incident|on [A-Z][a-z]+ \d))\b",
+    re.I,
+)
+
+
+def told(description: str | None) -> str:
+    """The kind of incident, where the title says "critical incident" and the text below it says which."""
+    return kind(m.group()) if (m := _TOLD.search((description or "")[:900])) else ""
 
 
 # With a time beside it, it is some camera's clock and not the agency's word.

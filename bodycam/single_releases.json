@@ -1409,6 +1409,88 @@
       "released": "2022-02-04",
       "place": "I-440",
       "url": "https://raleighnc.gov/news/2022-02-04-police-dash-and-body-cam-video-release-addendum"
+    },
+    {
+      "title": "Arrest at Garner Road and Martin Luther King Jr. Boulevard",
+      "incident": "2018-08-17",
+      "released": "2018-08-20",
+      "place": "Garner Road and Martin Luther King Jr. Boulevard",
+      "description": "Officers struggled with a man at the intersection and arrested him. The district attorney decided against charging the officers.",
+      "url": "https://www.youtube.com/watch?v=ovDNB3334Tw"
+    },
+    {
+      "title": "Search of a home on Friar Tuck Road",
+      "incident": "2018-11-14",
+      "released": "2019-02-13",
+      "place": "Friar Tuck Road",
+      "description": "The Selective Enforcement Unit searched the home after an armed robbery at a phone store. The police published the recordings after a woman told the City Council that officers had pointed rifles at her son, which they denied.",
+      "url": "https://www.youtube.com/watch?v=Ab7cdbWLNJQ"
+    },
+    {
+      "title": "Officer-involved shooting at a stolen car",
+      "incident": "2018-08-13",
+      "description": "A car that had been reported stolen drove toward an officer, who fired at it. The driver was not hit and got away.",
+      "url": "https://www.youtube.com/watch?v=94Xob6uAs1g"
+    },
+    {
+      "title": "Officer-involved shooting at an apartment complex on Falls of Neuse Road",
+      "incident": "2019-05-19",
+      "released": "2019-05-30",
+      "place": "Falls of Neuse Road",
+      "description": "Officers came to a medical call. One of them shot a man who held what turned out to be a BB gun.",
+      "url": "https://www.youtube.com/watch?v=l5HugLyw11I"
+    },
+    {
+      "title": "Officer-involved shooting after a chase on US 64",
+      "incident": "2019-09-24",
+      "released": "2019-10-04",
+      "place": "US 64",
+      "description": "Officers stopped the car of a man who was suspected of a kidnapping. He ran toward the woods and fired, and a sergeant shot back. The man died of a shot from his own gun. The battery of the sergeant's body camera was empty.",
+      "url": "https://www.youtube.com/watch?v=-d43tpF8wm8"
+    },
+    {
+      "title": "Officer-involved shooting at an attempted carjacking on Creech Road",
+      "incident": "2020-01-04",
+      "place": "Creech Road",
+      "description": "An officer fired four shots at a man after an attempted carjacking.",
+      "url": "https://www.youtube.com/watch?v=MR8bJURU288"
+    },
+    {
+      "title": "Arrest after a hit and run on Wake Forest Road",
+      "incident": "2020-01-14",
+      "place": "3500 block of Wake Forest Road",
+      "description": "Officers stopped the driver on Navaho Drive. A bystander's video of the arrest had spread online before the police released these.",
+      "url": "https://www.youtube.com/watch?v=-9EdB3n9rVc"
+    },
+    {
+      "title": "Officer-involved shooting on North Rogers Lane",
+      "incident": "2020-03-10",
+      "place": "North Rogers Lane",
+      "description": "Officers were called about a man with a gun and one of them shot him. He survived.",
+      "url": "https://www.youtube.com/watch?v=yYUDOeSD5Ys"
+    },
+    {
+      "title": "Officer-involved shooting after a gas station robbery on New Bern Avenue",
+      "incident": "2020-05-13",
+      "place": "2120 New Bern Avenue",
+      "description": "Officers came to an armed robbery at the gas station.",
+      "url": "https://www.youtube.com/watch?v=TElNerWPJjg"
+    },
+    {
+      "title": "Arrests at a demonstration downtown",
+      "incident": "2020-06-18",
+      "released": "2020-06-26",
+      "place": "Downtown",
+      "description": "Officers pushed demonstrators to the ground. The police released all eleven recordings after a judge allowed it.",
+      "url": "https://www.youtube.com/watch?v=bM1Qh9s46Qk"
+    },
+    {
+      "title": "Deadly crash on Capital Boulevard",
+      "incident": "2024-10-07",
+      "released": "2025-05-23",
+      "place": "Capital Boulevard and West Peace Street",
+      "description": "Raleigh officers came to the crash of a man whom a state trooper had chased shortly before. The trooper told an officer that he had not tried to stop the car.",
+      "url": "https://www.youtube.com/playlist?list=PL0kBIN5Zbb7JGdXzQ-aPA6h567EfKQLGL"
     }
   ],
   "nh-doj": [
@@ -2333,6 +2415,33 @@
       "description": "Two Anaheim officers followed Valenzuela into a laundromat after a call about a suspicious man and held him by the neck. He died eight days later.",
       "url": "https://ocdistrictattorney.gov/press/media-advisory-fermin-valenzuela-jr-custodial-death-news-conference/",
       "video": "https://youtu.be/1KY8WS_leI4",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Anaheim police",
+      "incident": "2017-11-25",
+      "released": "2018-12-07",
+      "place": "900 block of South Citron Street",
+      "description": "Three Anaheim officers went to an apartment to arrest a man after reports of domestic violence. One of them shot him in a bedroom. He survived.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-gerardo-ramos-officer-involved-shooting-investigation/"
+    },
+    {
+      "title": "Custodial death of Chong Tok Rha after a struggle in La Mirada, Orange County Sheriff",
+      "incident": "2019-07-15",
+      "released": "2020-04-10",
+      "place": "La Mirada",
+      "description": "Deputies went to his parents' home over a restraining order and used a Taser in a struggle. Rha died in a hospital three weeks later. The deputies had no body cameras, the district attorney's letter says; this is another officer's.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-custodial-death-report-chong-tok-rha/",
+      "video": "https://youtu.be/YYzo8wELwOA",
+      "bodycam": null
+    },
+    {
+      "title": "Custodial death of Daniel Flores Espinoza, Fullerton police",
+      "incident": "2019-02-11",
+      "released": "2020-04-03",
+      "description": "Fullerton officers were called because a man was shouting at people in the street. Espinoza struggled with them, lost consciousness and died in a hospital that evening.",
+      "url": "https://ocdistrictattorney.gov/press/ocda-issues-custodial-death-report-daniel-flores-espinoza/",
+      "video": "https://youtu.be/v3U-3-lFS64",
       "bodycam": null
     }
   ],

@@ -82,6 +82,12 @@ def test_recordings_on_a_page(url, page, ids, labels):
     assert readable(url) and on_page(url, "<html>A new layout</html>") == ([], [])
 
 
+def test_a_page_plays_its_own_file():
+    page = '<video controls><source src="/system/files/2024-01/briefing_12.16.2023.mp4" type="video/mp4"></video>'
+    (found,), _ = on_page("https://coloradosprings.gov/significant-event-briefing-1", page)
+    assert (found.id, found.url) == ("file:briefing_12.16.2023", "https://coloradosprings.gov/system/files/2024-01/briefing_12.16.2023.mp4")
+
+
 def test_a_report_names_its_recordings():
     url = "https://portal.ct.gov/dcj/-/media/report.pdf"
     found, _ = on_page(url, CONNECTICUT)
@@ -370,6 +376,24 @@ def test_what_was_shipped_is_added_once(store, tmp_path, monkeypatch):
         rows = {r["id"]: r for r in store.all() if r["part_of"]}
         assert {i: (r["proof"], r["length"], r["by_month"]) for i, r in rows.items()} == {"vimeo:1000001": ("title", None, 1), "vimeo:1000002": ("page", 61, 0)}
         store.add({**rows["vimeo:1000001"], "title": "BWC 1 | Shooting officer"})  # read again since
+
+
+def test_a_recording_shipped_later_reaches_a_page_the_server_has_not_read(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(poller, "RECORDED", tmp_path / "r.json")
+    parts = lambda: [r["id"] for r in store.all() if r["part_of"]]
+
+    def ship(*numbers):
+        recordings = [{"address": f"https://vimeo.com/{n}", "label": f"BWC {n}"} for n in numbers]
+        poller.RECORDED.write_text(json.dumps({"when": stamp(NOW), "pages": {"copa:1": {"more_on": "", "recordings": recordings, "known": {}}}}))
+        check_stored(AGENCIES, store)
+
+    ship()
+    assert parts() == []
+    ship(1000001)
+    assert parts() == ["vimeo:1000001"]
+    store.learn("copa:1", opened_at=stamp(NOW + timedelta(hours=1)))
+    ship(1000001, 1000002)
+    assert parts() == ["vimeo:1000001"]
 
 
 def test_the_shipped_recordings_can_be_read():

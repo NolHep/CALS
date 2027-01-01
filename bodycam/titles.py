@@ -53,7 +53,7 @@ _ASIDE = re.compile(
     r"[(\[]?\b(?:viewer discretion(?: is)?(?: advised)?|(?:(?:content |trigger )?warning[\s:-]*)?graphic(?: content| video| footage)?(?: warning)?\b(?! (?:novel|design))|(?:content|trigger) warning|audio[\s-]*described(?: version)?"
     r"|(?:in |with )?(?:spanish|english|asl) (?:version|subtitles|captions)|(?:versi\u00f3n )?en espa[n\u00f1]ol|espa\u00f1ol"
     r"|redact(?:ed|ion)?(?: for privacy)?|no redaction needed|HD ?1080p?|16x9|CICB|recap|media edit|media kit|for media|(?:without|no) narration|(?:reduced|slow) speed|SD 480p"
-    r"|blurred|closed caption(?:ed|s)?|audio only|social media version|confidential briefing version|(?:FPDT )?website video|final[\s\d]*$|v\d$|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full(?: version)?|summary|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
+    r"|^version \d+|narration (?:by )?(?:captain|lieutenant|sergeant|chief) \w+|blurred|closed caption(?:ed|s)?|audio only|social media version|confidential briefing version|(?:FPDT )?website video|final[\s\d]*$|v\d$|for the media\b\.?|the videos? (?:is|are) being released(?: on)?|corrected (?:date|version)|this video (?:contains|may contain) [^.|]*\.?|(?:warning[\s:\u2013-]*)?(?:extremely |very )?(?:strong|explicit) language(?: in video)?)\b[)\]]?|\((?:spanish|english|asl|CIB|(?:no )?(?:sound|audio)|full(?: version)?|summary|edited)\)|\[archive\]|[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+|\((?:PDF|DOCX?)\b[^)]*\)|\bRAW\b(?: video)?|[*~\u26a1\ufe0f]+|#[A-Za-z]\w*",
     re.I,
 )
 # "Chief Garcia Press Conference - OIS Bahama Dr", "Statement From The Dallas Police Department Concerning", "Sheriff Gualtieri releases"
@@ -142,7 +142,9 @@ _EMPTY = set(
 _KEEP_CAPS = re.compile(r"^(?:[NSEW]|[NS][EW]|I|II|US|SR|DUII?|DWI|OWI|K-?9s?|SUV|SWAT|CPR|ATV|UTV|RV|AED|IH|FM|CR|ICE|LEO|PIT|UAS|PSA|AR|CA|TX|FL|(?!ALSO)[A-Z]{1,4}(?:PD|SO)|(?:[A-Z]{1,4}(?:PD|SO|FD)/)+[A-Z]{1,4}(?:PD|SO|FD))$")
 # "Officer Brandon Huddleston" names a camera. "Deputy Survives Shooting" is news.
 _NEWS = r"(?!.*\b(?i:surviv|shoot|shot|rescu|sav(?:e|ing)|arrest|stop|help|find|respond|injur|accident|crash|pursu|involv|attack|struck|kill|catch|chas|hit|assist|deliver|recover|locat|track|stole|steal|search|seiz|investigat|bust|detain|fight|flee|confront|pull)\w*)"
-_OFFICER = re.compile(rf"^{_NEWS}(?i:(?:senior )?(?:police (?=officer\b))?{_RANK})\s+(?:{_NAME}\s*){{1,3}}\d*(?:\s*\([A-Z]\d+\))?$")
+# "Officers Wrangle Some Cattle" and "Deputy Shook's Takedown" are no names of officers.
+_ACTS = r"(?!(?i:officers|deputies|detectives|troopers|agents)\b|.*(?:['\u2019]s [A-Z]|\b(?:With|Gives?|Hugs?|Saves?|Helps?|Rescues?|Charged|Fired|Award|Arrests?|Stops?|Finds?)\b))"
+_OFFICER = re.compile(rf"^{_ACTS}{_NEWS}(?i:(?:senior )?(?:police (?=officer\b))?{_RANK})\s+(?:{_NAME}\s*){{1,3}}\d*(?:\s*\([A-Z]\d+\))?$")
 
 
 def _calm(text: str, least: int = 8) -> str:
@@ -220,7 +222,8 @@ OFCR = re.compile(r"\bOfcr?\.? ?(?=\d)", re.I)  # "MPD Ofcr1"
 
 
 def spaced(text: str) -> str:
-    """"CitrinitiLongBodyCam" in words."""
+    """"CitrinitiLongBodyCam" in words, and "OIS Shooting" said once."""
+    text = re.sub(r"\bOIS Shooting\b", "OIS", text)
     return re.sub(r"\b\w*[a-z][A-Z][a-z]+[A-Z][a-z]\w*", lambda m: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", m[0]), text)
 
 
@@ -297,7 +300,7 @@ def headline(title: str, agency: str = "", city: str = "") -> str:
         said = []
     if said:
         said[0] = ("", _STARTS.sub("", said[0][1]))
-    if re.search(r"\bcritical incident", title, re.I) and not any(_KIND.search(p) for _, p in said):
+    if re.search(r"\bcritical incident" + "|\\bcommunity incident briefing" * (not said), title, re.I) and not any(_KIND.search(p) for _, p in said):
         said.insert(0, ("", "critical incident"))
     text = ""
     for mark, part in said:

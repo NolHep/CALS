@@ -36,9 +36,8 @@ def _day(value: str) -> str:
     return f"{d:%b} {d.day}, {d.year}"
 
 
-def released(v: dict) -> str:
+def released(v: dict, happened: str | None = None) -> str:
     """When a video came out, only as exactly as it is known."""
-    d = date.fromisoformat(v["published"][:10])
     if v["dated"]:
         return _day(v["published"])
     if v["published"][:10] == v["incident_date"]:
@@ -46,11 +45,12 @@ def released(v: dict) -> str:
     age = datetime.fromisoformat(v["first_seen"]) - datetime.fromisoformat(v["published"])
     if age < timedelta(days=2) and not v["by_month"]:
         return _day(v["published"])
+    d = date.fromisoformat(max(v["published"][:10], happened or ""))  # an estimate can lie before the day the video shows
     return f"{d:%b} {d.year}" if v["by_month"] or age < timedelta(days=330) else str(d.year)
 
 
 def _when(i: Incident) -> str:
-    out = released(i.release)
+    out = released(i.release, i.happened)
     # Some agencies add recordings years later.
     known = [v["published"][:10] for v in i.videos if v["published"][:10] != v["incident_date"]]
     if known and (date.fromisoformat(max(known)) - date.fromisoformat(min(known))).days > 365:
@@ -333,8 +333,8 @@ def home_lead(incidents: int, videos: int, agencies: int) -> str:
 def cases_lead(found: list[Incident]) -> str:
     """Every well-known case by name, for those who would rather look through names than pictures."""
     years: dict[str, dict[str, Incident]] = {}
-    for i in sorted(found, key=lambda i: _plain(i.named["name"])):
-        years.setdefault((i.happened or "")[:4], {}).setdefault(i.named["name"], i)
+    for i in sorted(found, key=lambda i: _plain(i.known_as)):
+        years.setdefault((i.happened or "")[:4], {}).setdefault(i.known_as, i)
     rows = "\n".join(f"<dt>{year or 'Undated'}</dt><dd>{', '.join(_link(i.path, name) for name, i in names.items())}</dd>" for year, names in sorted(years.items(), reverse=True))
     index = f'\n<details class="places"><summary>All names, by year</summary>\n<dl>\n{rows}\n</dl>\n</details>' if found else ""
     return f"<h1>Well-known cases</h1>\n<p>Footage of cases that were in the news across the country, under the name they are known by.</p>{index}"
@@ -488,12 +488,14 @@ def _facts(i: Incident, v: dict) -> str:
         at = datetime.fromisoformat(v["recorded"])
         time = f", {at:%I:%M %p}" if len(v["recorded"]) > 10 else ""  # of some, only the day can be read
         facts.append(("Camera's clock", f"{at:%b} {at.day}, {at.year}{time}".replace(", 0", ", ")))
-    if (out := released(v)) and out != released(i.release):
+    if (out := released(v, i.happened)) and out != released(i.release, i.happened):
         facts.append(("Released", out))
     name, path = v["by"]
     facts.append(("Published by", _link(path, name)))
     if i.named and i.named.get("source"):
         facts.append(("Name from", _link(i.named["source"], i.named["by"])))
+    if i.report and i.report.get("source"):
+        facts.append(("Headline from", _link(i.report["source"], i.report["by"])))
     if i.topics:
         facts.append(("Kind", ", ".join(_link(f"/?topic={k}", TOPICS[k]) for k in i.topics)))
     if v["length"]:
@@ -548,7 +550,8 @@ def watch_head(i: Incident, v: dict, site: str) -> Head:
     if (source := player(v)) and image and v["proof"]:
         data |= {
             "@context": "https://schema.org", "@type": "VideoObject", "description": about, "thumbnailUrl": [image],
-            "uploadDate": v["published"], "embedUrl": source,
+            # Where only the year of a release is known, its date would lie before the day it shows.
+            "uploadDate": max(v["published"], f"{i.happened}T00:00:00Z" if i.happened else ""), "embedUrl": source,
         }
         if v["length"]:
             data["duration"] = f"PT{v['length']}S"

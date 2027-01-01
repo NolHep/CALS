@@ -487,6 +487,17 @@ LISTS = {
 }
 
 
+@pytest.mark.parametrize("heading,title,day", [
+    ("Significant Event Briefing Video: Officer Involved Shooting, October 7, 2024", "Officer Involved Shooting", date(2024, 10, 7)),
+    ("Significant Event Briefing: Tactical Vehicle Intervention, April 13th, 2023", "Tactical Vehicle Intervention", date(2023, 4, 13)),
+    ("Significant Event Briefing: Officer-Involved Shooting on March 13, 2023", "Officer-Involved Shooting", date(2023, 3, 13)),
+])
+def test_headings_of_colorado_springs(heading, title, day):
+    page = f'<h3>{heading}</h3><p>This briefing is about a shooting in Colorado Springs on May 1, 2020.</p><a href="/significant-event-briefing-1">Watch</a>'
+    (upload,) = READERS["colorado_springs"]("https://list/", lambda url: page, set())
+    assert (upload.title, upload.incident) == (title, day)
+
+
 def test_every_list_reader_has_a_sample():
     assert set(LISTS) == set(_LISTS)
 
@@ -945,6 +956,16 @@ def test_the_still_to_show_is_kept(store):
     store.add(video_row("yt:" + "s" * 11, "Bodycam: foot chase", "s" * 11))
     check_new(HERE, store, lambda ids: dict.fromkeys(ids, ("overlay", [], ["POLICE"], 3)))
     assert store.all()[0]["front"] == 3
+
+
+def test_what_somebody_found_out_counts_for_a_release_that_comes_later(store, tmp_path, monkeypatch):
+    checked, report = tmp_path / "checked.json", "https://news.example/police-release-body-camera-footage"
+    checked.write_text(json.dumps({"proofs": {"link:a": report}}))
+    monkeypatch.setattr("bodycam.poller.CHECKED", checked)
+    store.add(video_row("link:a", "Officer-involved shooting"))
+    store.add(video_row("link:b", "Officer-involved shooting"))
+    check_new(HERE, store, lambda ids: {})
+    assert {v["id"]: v["proof"] for v in store.all()} == {"link:a": report, "link:b": ""}
 
 
 def test_stored_releases_are_judged_again(store, tmp_path, monkeypatch):

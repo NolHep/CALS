@@ -58,14 +58,15 @@ footage are not used.
   releases and what a senator's office was given. The file also holds releases
   that other sources in the list no longer show, videos that an agency shows on its
   own pages but keeps unlisted on YouTube, and the Orange County district
-  attorney's 46 reports with video, which say more than their titles on YouTube.
+  attorney's 49 reports with video, which say more than their titles on YouTube.
 
 Some release pages play the recordings themselves. For those of Chicago's
 oversight office, the states' investigators in New York, Connecticut and Delaware,
 the Sacramento, San Francisco, Minneapolis, Colorado Springs and South Portland
-police and Judicial Watch, `recordings.py` finds every player on the page and works
-out from its title, or from what the page says next to it, whose camera it was.
-`recorded.json` holds the 6,844 that were found before the server did so itself, and
+police and Judicial Watch, `recordings.py` finds every player on the page, and
+video files that the page plays itself, and works out from its title, or from what
+the page says next to it, whose camera it was.
+`recorded.json` holds the 6,936 that were found before the server did so itself, and
 those of some pages that are listed by hand, such as Vallejo's, Raleigh's and Claremont's. A page is read when it
 turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
 taken off it disappear here at the next reading. YouTube says itself when a video
@@ -148,7 +149,8 @@ reader needs `libGL` and `glib`, which `railpack.json` adds on Railway. Without
 them the site still runs, says so in its log, and leaves new videos unconfirmed.
 
 `checked.json` holds what was found for every release listed when this check was
-added.
+added, and what was found by hand for releases that a source brings only later, such
+as the news reports that describe each of Colorado Springs' briefings.
 
 ### Older videos
 
@@ -176,13 +178,17 @@ A page shows what is known and no more:
 
 - **The headline** is the title that says the most, without what the page shows
   elsewhere: the date, the agency, the camera, the case number. Where the title is
-  only the name of a series, it is the first sentence of the agency's text.
+  only the name of a series, it is the first sentence of the agency's text. Where
+  neither says what happened, `names.json` can give a headline written by hand,
+  with a link to the report it was taken from.
 - **The name** of a well-known case comes from `names.json`, which gives an official
   document for each, unless the agency says the name itself. Nobody else is named
   unless the agency's title does it. A case counts as well known when it was in the
   news across the country. That is a judgment made by hand. Entries without a name
-  only give a day that the agency or a news report told somewhere else, or another
-  agency's video of the same incident.
+  only give a day that the agency or a news report told somewhere else, another
+  agency's video of the same incident, a headline, or whose camera it was. A few
+  headlines are marked as well known too: events that were in the news across the
+  country and are remembered by what happened.
 - **Happened** is the day the agency gives. A date in the title of a YouTube video
   can be the day of its release, so the clock of a worn camera counts more when
   the two are over two days apart. Where nothing is written, it is the day on the
@@ -190,7 +196,8 @@ A page shows what is known and no more:
   look-alike is put right when that gives the agency's day.
 - **Released** is a month or a year when YouTube's pages give nothing better.
 - **The kind** comes from the title. Agencies that call everything a "critical
-  incident" often name it on the video's title card, so that is read as well.
+  incident" often name it on the video's title card or in the text below the
+  video, so those are read as well.
 - **The place** is the town that a county's or a state's agency names, in words or
   on the title card. Without one it is the county.
 - **The summary** is taken from the agency's own text. Birth dates are left out.

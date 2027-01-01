@@ -279,9 +279,9 @@ def create_app(
 
         if i.located:
             add(f"More from {i.city}", i.place_path, now.find(state=i.state, city=i.city))
-        if i.named:  # the ones closest in time
+        if i.known_as:  # the ones closest in time
             add("More well-known cases", "/?topic=known", sorted(now.find(topic="known", here=True), key=lambda x: abs(on(x) - on(i))))
-        for kind in i.topics[: not i.named]:
+        for kind in i.topics[: not i.known_as]:
             add(f"More {TOPICS[kind].lower() if kind != 'dui' else 'DUI arrests'}", f"/?topic={kind}", now.find(topic=kind, here=True))
         return pages.watch(i, v, pages.watch_head(i, v, base(request)), more)
 
@@ -471,7 +471,7 @@ def create_app(
         shown = [i for i in catalog().incidents if i.confirmed]
         paths: dict[str, str] = {}
         for i in shown:
-            for path in ("/", *(["/?topic=known"] if i.named else []), f"/{i.state.lower()}", i.place_path, *(f"/agency/{p}" for p in i.publishers), i.path):
+            for path in ("/", *(["/?topic=known"] if i.known_as else []), f"/{i.state.lower()}", i.place_path, *(f"/agency/{p}" for p in i.publishers), i.path):
                 paths[path] = max(paths.get(path, ""), i.published[:10])
         root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
         for path, changed_on in [*paths.items(), ("/about", ""), ("/sources", "")]:

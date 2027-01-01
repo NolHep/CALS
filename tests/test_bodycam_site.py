@@ -300,6 +300,21 @@ def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
     assert "Well-known" not in client.get("/").text
 
 
+def test_a_report_says_what_the_titles_do_not(store, tmp_path, monkeypatch):
+    names = tmp_path / "names.json"
+    told = {"headline": "Driver takes a wasp for a shot", "by": "Houston Public Media", "source": "https://hpm.example/1"}
+    names.write_text(json.dumps({f"yt:{CRASH}": told, f"yt:{SHOT}": {"headline": "Officer-involved shooting at the port", "known": True}}))
+    monkeypatch.setattr("bodycam.catalog.NAMES", names)
+    client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=True)
+    page = client.get(f"/v/{CRASH}").text
+    assert "<h1>Driver takes a wasp for a shot</h1>" in page and '<dt>Headline from</dt><dd><a href="https://hpm.example/1">Houston Public Media</a></dd>' in page
+    assert found(client, q="wasp") == [CRASH]
+    # The agency's own text needs no link, and a well-known event needs no name.
+    page = client.get(f"/v/{SHOT}").text
+    assert "<h1>Officer-involved shooting at the port</h1>" in page and "Headline from" not in page
+    assert found(client, topic="known") == [SHOT] and "All names, by year" in client.get("/?topic=known").text
+
+
 def test_another_agencys_video_of_the_same_incident(store, tmp_path, monkeypatch):
     names = tmp_path / "names.json"
     names.write_text(json.dumps({f"yt:{CRASH}": {"joins": f"yt:{SHOT}"}, "yt:" + "z" * 11: {"joins": f"yt:{CHASE}"}}))
@@ -379,6 +394,14 @@ def test_watch_pages(client):
     assert f'<a href="/v/{CHASE}/' in page  # more from Austin
     away = client.get(f"/v/{NY}/death-of-pat-doe-rochester").text
     assert "Watch on ag.example" in away and "<iframe" not in away and "ld+json" not in away
+
+
+def test_an_estimated_release_does_not_come_before_the_day_it_shows(store):
+    day = (NOW - timedelta(days=60)).date()
+    store.add(row("y" * 11, "Bodycam: Arrest on Elm Street", days=100, dated=0, first_seen=stamp(NOW), incident_date=day.isoformat()))
+    store.record_checks({"yt:" + "y" * 11: "title"}, NOW)
+    page = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE)).get("/v/" + "y" * 11).text
+    assert f'"uploadDate": "{day}T00:00:00Z"' in page and f"{day.year}, released {day:%b} {day.year}<" in page
 
 
 @pytest.mark.parametrize("plays,says", [("age", "to adults who are signed in"), ("no", "play only on YouTube"), ("gone", "taken this video off YouTube")])

@@ -427,8 +427,8 @@ def _glendale(part: str) -> Item | None:
 
 def _colorado_springs(part: str) -> Item | None:
     link = re.search(r'href="([^"]*/significant-event-briefing[^"]*)"', part)
-    found = re.match(r"Significant Event Briefing: (.+?), ([A-Z][a-z]+ \d+, \d{4})", text_of(part))
-    return (found[2], found[1], None, link[1]) if link and found else None
+    found = re.match(r"Significant Event Briefing(?: Video)?: ([^,]+?)(?:,| on) ([A-Z][a-z]+ \d+)(?:st|nd|rd|th)?, (\d{4})", text_of(part))
+    return (f"{found[2]}, {found[3]}", found[1], None, link[1]) if link and found else None
 
 
 def _minneapolis(part: str) -> Item | None:
