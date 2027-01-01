@@ -205,6 +205,20 @@ def test_sentences_that_say_what_happened_and_those_that_do_not(text, story):
     assert summary(text) == story
 
 
+@pytest.mark.parametrize("text,story", [
+    ("Yesterday, deputies responded to a report of a missing man.", "Deputies responded to a report of a missing man."),
+    ("Yesterday (10/23/26), deputies responded to a hit-and-run crash.", "Deputies responded to a hit-and-run crash."),
+    ("Last night just before midnight, two deputies were shot at during a traffic stop.", "Just before midnight, two deputies were shot at during a traffic stop."),
+    ("Last night our deputies rescued a man from a burning house.", "Our deputies rescued a man from a burning house."),
+    ("Early this morning October 23rd around 3:30am, deputies were dispatched to a burglary.", "Around 3:30am, deputies were dispatched to a burglary."),
+    ("Last week, two suspects tried to break into an occupied residence.", "Two suspects tried to break into an occupied residence."),
+    ("Today, Pat Doe fled from a stop, drove around town and hid in the woods.", "Pat Doe fled from a stop, drove around town and hid in the woods."),
+    ("Today marks one year since officers rescued a man from a burning house.", "Today marks one year since officers rescued a man from a burning house."),
+])
+def test_yesterday_is_left_out_where_the_day_is_given(text, story):
+    assert summary(text, "2026-10-23") == story and summary(text) == text
+
+
 def test_the_story_does_not_repeat_the_headline():
     text = "Officers Rescue a Choking Child\nOfficers responded to a home where a child was not breathing."
     assert summary(text, title="Officers rescue a choking child") == "Officers responded to a home where a child was not breathing."

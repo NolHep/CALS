@@ -98,6 +98,10 @@ _DATELINE = re.compile(
     rf"|\b[A-Z][\w.'\u2019-]*(?: [A-Z][\w.'\u2019-]*){{0,2}},\s+[A-Z][A-Za-z]{{1,4}}\.?\s*[-\u2013\u2014]+\s*(?i:{MONTH})\.?\s+\d{{1,2}},?\s+\d{{4}}\s*[-\u2013\u2014:]"
     rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(_WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
 )
+# "September 26, 2025 - The chief speaks about a shooting that occurred on September 18, 2025."
+_ONE_DAY = rf"(?:(?:{'|'.join(_WEEKDAYS)}),?\s+)?(?:(?:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}|\d{{1,2}}/\d{{1,2}}/\d{{2,4}})"
+_WRITTEN_ON = re.compile(rf"(?:(?:^|\n)\W*(?:update[d:]*\s+)?|\b(?:press|news) (?:conference|briefing)s? (?:(?:from|on|of|held)\s+)*){_ONE_DAY}", re.I)
+_ON_A_DAY = re.compile(rf"\bon {_ONE_DAY}(?!,? the (?:\w+ )?chief of police authorized)", re.I)
 # "At 1:36 a.m., an officer ..." without a day was on the day it was written.
 _SAME_DAY = re.compile(r"(?<!yesterday )(?<!last night )\bat (?:approximately |around |about |just (?:before|after) )?\d{1,2}(?::\d\d)? ?[ap]\.?m\b", re.I)
 # "Friday, September 2" leaves the year to the reader.
@@ -213,6 +217,9 @@ def incident_date(title: str, description: str, published: datetime, off: int = 
     in_title = min(_dates(title, latest, bare=True), default=None) or _in_which_year(_NO_YEAR_TITLE.search(title), released, off)
     told = _DATELINE.sub(" ", description)
     in_text, back = next(iter(_dates(told, latest)), None), timedelta(days=730)  # A year off by ten is a typo.
+    if in_text and (heading := _WRITTEN_ON.search(told[:400])) and in_text in _dates(heading[0], latest):
+        later = _dates(" ".join(_ON_A_DAY.findall(told[heading.end():][:900])), latest)
+        in_text = next((day for day in later if timedelta(0) < in_text - day <= timedelta(days=400)), in_text)
     if not in_text:
         written = [day for m in _DATELINE.finditer(description) for day in _dates(m[0], latest)]
         in_text = _in_which_year(_NO_YEAR_SAID.search(told[:600]), written[0] if written else released, 0 if written else off)

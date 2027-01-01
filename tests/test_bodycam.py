@@ -1176,6 +1176,12 @@ RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
     ("Remains found", "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, deputies went to a wooded area.", "2026-09-23"),
     ("Shooting", "MIDDLETOWN, CT (November 6, 2026): On Monday, November 2, 2026, detectives were asked to help.", "2026-11-02"),
     ("Shooting", "Clayton, MO (November 16, 2026): At 1:36 a.m., an officer heard gunshots.", "2026-11-16"),  # the day it was written
+    # A press release begins with its own day.
+    ("News conference", "September 26, 2026 - The chief speaks about a shooting that occurred on Thursday, September 17, 2026.", "2026-09-17"),
+    ("Officer hospitalized", "UPDATE November 20, 2026: Video Released\nBelow is the video of a sergeant who was attacked on November 16, 2026.", "2026-11-16"),
+    ("Press Conference March 23rd 2026", "This is a recording of the press conference from 3/23/26 about the shooting which occurred on March 12, 2026.", "2026-03-12"),
+    ("Shooting", "August 20, 2026\nUpdate\nOn Tuesday, August 18, 2026, the Chief of Police authorized the release of the names.\nOn August 15, 2026, officers", "2026-08-15"),
+    ("Burglary", "November 20, 2026\nOfficers caught two men. They are to appear in court on December 11, 2026.", "2026-11-20"),
     # In January and February people still write the old year.
     ("Critical Incident Video 1-09-2026", "Deputy Involved Shooting 1-09-2025, Hemet, California", "2026-01-09"),
     # Without a year, it is the one that fits.

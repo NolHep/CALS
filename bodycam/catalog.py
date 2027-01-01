@@ -26,7 +26,7 @@ from .places import _places, miles
 from .recordings import KINDS, camera
 from .registry import Agency
 from .store import Store, off
-from .story import summary, tidy
+from .story import says_when, summary, tidy
 
 SORTS = {"": "Newest", "watched": "Most watched", "long": "Longest"}
 # Older footage turns up when a source is added. Only what just came out is news.
@@ -306,7 +306,7 @@ def _incident(rows: list[dict], agencies: dict[str, Agency], publishers: dict[st
     written = [tidy(v["description"]) for v in told if v["description"]]
     happened = (named or {}).get("happened") or day(told)
     text, story = next(((text, s) for text in written if (s := summary(text, title=headline))), ("", ""))
-    begins, story = text.startswith(story), summary(text, happened, title=headline) if story.startswith("On ") else story
+    begins, story = text.startswith(story), summary(text, happened, title=headline) if happened and says_when(story) else story
     if named or headline in _NOTHING_SAID or _SPARE.search(" ".join([title, headline, *written])):
         for v in videos:
             v["front"] = None

@@ -151,6 +151,25 @@ def _without_day(sentence: str, day: str | None) -> str:
     return sentence[m.end()].upper() + sentence[m.end() + 1:]
 
 
+# "Last night, deputies ..." says nothing months later, when the day stands next to it.
+_LATELY = re.compile(
+    r"(?:(?:just|late|early|earlier) )?(?:yesterday|today|tonight|(?:over|during) the (?:past )?weekend|last (?:night|week|month|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+    r"|this (?:past )?(?:morning|afternoon|evening|week|weekend|month))(?: (?:morning|afternoon|evening|night))?"
+    rf"(?:,? (?:\(?\d{{1,2}}/\d{{1,2}}(?:/\d{{2,4}})?\)?|(?:on )?(?:{MONTH})\.? \d{{1,2}}(?:st|nd|rd|th)?(?:,? \d{{4}})?))?"
+    r"(?:, ?(?=\S)| (?=(?-i:[A-Z\d])|(?:our|the|an?|at|around|about|approximately|just|in|near|deput(?:y|ies)|officers?|police|two|three|four|five|several|members|detectives)\b))", re.I
+)
+
+
+def says_when(sentence: str) -> bool:
+    return bool(_ON.match(sentence) or _LATELY.match(sentence))
+
+
+def _without_lately(sentence: str) -> str:
+    if not (m := _LATELY.match(sentence)):
+        return sentence
+    return sentence[m.end()].upper() + sentence[m.end() + 1:]
+
+
 def _shorter(sentence: str, limit: int) -> str:
     return sentence if len(sentence) <= limit else sentence[:limit].rsplit(" ", 1)[0].rstrip(" ,;") + "\u2026"
 
@@ -204,6 +223,8 @@ def summary(description: str, day: str | None = None, limit: int = 260, title: s
         best = _perhaps(opened)
     if best is None:
         best = next(iter(whole or clear), None)
+    if day:
+        told = [_without_lately(sentence) for sentence in told]
     if best is not None:
         return _shorter(told[best], limit)
     alone = told[0] if told else ""
