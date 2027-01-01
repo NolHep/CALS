@@ -288,13 +288,17 @@ def take_in(agencies: list[Agency], store: Store) -> None:
     for agency in agencies:  # First, because recordings and proof that were found for them are added next.
         for upload in single_releases(agency.id):
             _keep(agency, upload, store, now)
-    here = {row["id"] for row in store.all() if row["proof"] or not row["unsure"]}
+    rows = store.all()
+    here = {row["id"] for row in rows if row["proof"] or not row["unsure"]}
+    guessed = {row["id"] for row in rows if not row["dated"]}
     for agency in agencies:
         for video in found["not_footage"].get(agency.id, "").split():  # Somebody looked.
             store.drop(agency.id, _id(video))
         store.skip(agency.id, *({f"yt:{v}" for v in found["nothing"].get(agency.id, "").split()} - here))
         for video, facts in found["videos"].get(agency.id, {}).items():
             if f"yt:{video}" in here:
+                if facts.get("dated") and f"yt:{video}" in guessed:  # Somebody has since found the day.
+                    store.learn(f"yt:{video}", published=stamp(datetime.fromisoformat(facts["published"])), dated=1, by_month=0)
                 continue
             upload = Upload(
                 f"yt:{video}", facts["title"], facts.get("said", ""), watch_url(video), datetime.fromisoformat(facts["published"]), video,

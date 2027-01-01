@@ -912,6 +912,22 @@ def test_only_so_many_are_looked_into_at_once(store):
     assert asked == ["a" * 11] and len(store.unchecked(NOW)) == 1
 
 
+def test_an_exact_release_date_found_later_replaces_the_guess(store, tmp_path, monkeypatch):
+    found, facts = tmp_path / "found.json", {"title": "Body camera video", "published": "2026-07-01T00:00:00Z", "proof": "overlay"}
+    monkeypatch.setattr("bodycam.poller.FOUND", found)
+
+    def start(**more):
+        found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {}, "not_footage": {}, "videos": {"x": {"a" * 11: facts | more}}}))
+        take_in(HERE, store)
+        [v] = listed(store)
+        return v["published"][:10], v["dated"], v["by_month"]
+
+    assert start(by_month=1) == ("2026-07-01", 0, 1)
+    assert start(published="2026-06-01T00:00:00Z") == ("2026-07-01", 0, 1)  # one guess does not replace another
+    assert start(published="2026-02-17T12:00:00Z", dated=1) == ("2026-02-17", 1, 0)
+    assert start(published="2026-02-20T12:00:00Z", dated=1) == ("2026-02-17", 1, 0)
+
+
 def test_what_was_found_before_is_listed_but_is_not_news(store, tmp_path, monkeypatch):
     found, video = tmp_path / "found.json", "yt:" + "a" * 11
     found.write_text(json.dumps({"when": "2026-12-30T00:00:00Z", "nothing": {"x": f"{'b' * 11} {'c' * 11}"}, "not_footage": {}, "videos": {"x": {"a" * 11: {
