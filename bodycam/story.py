@@ -111,7 +111,7 @@ def tidy(description: str) -> str:
     # A link that was taken out can leave a space before the comma.
     kept = [re.sub(r" (?=[,;.](?:\s|$))", "", line) for line in lines if not _CONTACT.search(line) or len(line) > 300]
     text = re.sub(r"\n{3,}", "\n\n", without_birth_dates("\n".join(kept))).strip()
-    text = re.sub(r"^(?:Description|[A-Z]{3,}\d+)(?=[A-Z][a-z]+ )", "", text)  # "PHXPD800Patrol officers saw ..."
+    text = re.sub(r"^(?:Description|#?[A-Z]{3,}\d+)(?=[A-Z][a-z]+ )", "", text)  # "#PHXPD800Patrol officers saw ..."
     return "" if _LEFT_BLANK.fullmatch(text) else text
 
 

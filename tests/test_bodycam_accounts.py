@@ -197,7 +197,7 @@ def test_the_story_starts_with_what_happened(text, story):
     ("AURORA, Colo. (Sept. 18, 2025) \u2013 The police department was involved in a shooting on Thursday.", "The police department was involved in a shooting on Thursday."),
     ("(Douglas County, CO) While on his way into work, a deputy spotted a tornado touching down.", "While on his way into work, a deputy spotted a tornado touching down."),
     ("ATLANTIC CITY- On the evening of June 22, 2018, police officers responded to a fire.", "On the evening of June 22, 2018, police officers responded to a fire."),
-    ("PHXPD800Patrol officers observed a car run a red light and drive off.", "Patrol officers observed a car run a red light and drive off."),
+    ("#PHXPD800Patrol officers observed a car run a red light and drive off.", "Patrol officers observed a car run a red light and drive off."),
     ("DescriptionOn 3/25/19, officers responded to a 911 call from a man.", "On 3/25/19, officers responded to a 911 call from a man."),
     ("Materials include numerous body-worn footage and 911 calls. Officers shot a man who fired at them on Elm Street.", "Officers shot a man who fired at them on Elm Street."),
     ("Officers (two of them) rescued a man from a burning house on Elm Street.", "Officers (two of them) rescued a man from a burning house on Elm Street."),
