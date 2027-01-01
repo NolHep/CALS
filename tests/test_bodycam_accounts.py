@@ -194,6 +194,10 @@ def test_the_story_starts_with_what_happened(text, story):
     ("Sheriff Pat Doe provides details of the officer involved shooting that took place on 7/10/15.", ""),
     ("MILWAUKEE, WI\u2014 At approximately 9:07 p.m., officers conducted a traffic stop on Elm Street.", "At approximately 9:07 p.m., officers conducted a traffic stop on Elm Street."),
     ("Charlotte, N.C. \u2013 (Friday, February 4, 2022) \u2013 Detectives arrested a man for a crash on Elm Street.", "Detectives arrested a man for a crash on Elm Street."),
+    ("AURORA, Colo. (Sept. 18, 2025) \u2013 The police department was involved in a shooting on Thursday.", "The police department was involved in a shooting on Thursday."),
+    ("(Douglas County, CO) While on his way into work, a deputy spotted a tornado touching down.", "While on his way into work, a deputy spotted a tornado touching down."),
+    ("ATLANTIC CITY- On the evening of June 22, 2018, police officers responded to a fire.", "On the evening of June 22, 2018, police officers responded to a fire."),
+    ("Officers (two of them) rescued a man from a burning house on Elm Street.", "Officers (two of them) rescued a man from a burning house on Elm Street."),
     # Who "they" are stands in the sentence before.
     ("Deputies were waved down for a robbery that occurred at a store in Everett. They were able to quickly locate the suspect nearby.", "Deputies were waved down for a robbery that occurred at a store in Everett."),
     # The same under every video of a department, or nothing about an incident.

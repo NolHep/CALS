@@ -139,7 +139,7 @@ _EMPTY = set(
     " new full complete critical community involves reference additional recording recordings view camera cam scene raw spanish english audio ccn &"
     " body dash radio uas drone entire final first clipped warning transparency compilation officer officers officer's deputy deputies police".split()
 )
-_KEEP_CAPS = re.compile(r"^(?:[NSEW]|[NS][EW]|I|II|US|SR|DUII?|DWI|OWI|K-?9s?|SUV|SWAT|CPR|ATV|UTV|RV|AED|IH|FM|CR|ICE|LEO|PIT|UAS|PSA|AR|CA|TX|FL|(?!ALSO)[A-Z]{1,4}(?:PD|SO)|(?:[A-Z]{1,4}(?:PD|SO|FD)/)+[A-Z]{1,4}(?:PD|SO|FD))$")
+_KEEP_CAPS = re.compile(r"^(?:[NSEW]|[NS][EW]|I|II|US|SR|DUII?|DWI|OWI|K-?9s?|SUV|SWAT|CPR|ATV|UTV|RV|AED|IH|FM|CR|ICE|LEO|PIT|UAS|PSA|MPH|DOC|BWC|THC|BOLO|SRO|EMS|EMT|FHP|CHP|FBI|DEA|ATF|NYC|CCTV|GPS|DNA|USPS|AR|CA|TX|FL|(?!ALSO)[A-Z]{1,4}(?:PD|SO)|(?:[A-Z]{1,4}(?:PD|SO|FD)/)+[A-Z]{1,4}(?:PD|SO|FD))$")
 # "Officer Brandon Huddleston" names a camera. "Deputy Survives Shooting" is news.
 _NEWS = r"(?!.*\b(?i:surviv|shoot|shot|rescu|sav(?:e|ing)|arrest|stop|help|find|respond|injur|accident|crash|pursu|involv|attack|struck|kill|catch|chas|hit|assist|deliver|recover|locat|track|stole|steal|search|seiz|investigat|bust|detain|fight|flee|confront|pull)\w*)"
 # "Officers Wrangle Some Cattle" and "Deputy Shook's Takedown" are no names of officers.
@@ -152,7 +152,12 @@ def _calm(text: str, least: int = 8) -> str:
     letters = [c for c in text if c.isalpha()]
     if len(letters) < least or sum(c.isupper() for c in letters) < 0.8 * len(letters):
         return text
-    return " ".join(w if _KEEP_CAPS.match(w.strip(".,()")) or any(c.isdigit() for c in w) else w.capitalize() for w in text.split())
+
+    def word(w: str) -> str:
+        bare, whose = (w[:-2], "\u2019s" if "\u2019" in w else "'s") if re.search(r"\w['\u2019]S$", w) else (w, "")
+        return bare + whose if _KEEP_CAPS.match(bare.strip(".,():;!?\"\u201c\u201d")) or any(c.isdigit() for c in w) else re.sub(r"[a-z]", lambda m: m[0].upper(), w.lower(), count=1)
+
+    return " ".join(map(word, text.split()))
 
 
 _SMALL = set("a an and as at by during following for from in is of on or regarding the to with".split())

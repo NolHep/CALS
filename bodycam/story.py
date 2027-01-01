@@ -128,9 +128,14 @@ def sentences(text: str) -> list[str]:
     return [sentence for sentence in _ENDS.split(text) if sentence]
 
 
+# "AURORA, Colo. (Sept. 18, 2025) \u2013 The ..." falls apart at the "Colo." or the "Sept."
+_LEFT_OVER = re.compile(r"(?:\(?[^()]{0,45}\)\s*[-\u2013\u2014:]*|[-\u2013\u2014]+|[A-Z][A-Z .,']{2,30}[-\u2013\u2014]+(?= ))\s*(?=\S)")
+
+
 def _opened(sentence: str) -> str:
     """The sentence without what only leads up to it."""
-    rest = _PRESENTS.sub("", _OPENING.sub("", sentence)).strip()
+    rest = _LEFT_OVER.sub("", sentence, count=1) if _LEFT_OVER.match(sentence) else sentence
+    rest = _PRESENTS.sub("", _OPENING.sub("", rest)).strip()
     return rest[:1].upper() + rest[1:] if rest != sentence else rest
 
 

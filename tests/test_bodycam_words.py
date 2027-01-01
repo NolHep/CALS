@@ -11,7 +11,7 @@ from bodycam.classify import TOPICS, topics
 from bodycam.incidents import day, group, labels, name, names_one, with_name
 from bodycam.registry import Agency
 from bodycam.story import summary, tidy
-from bodycam.titles import headline
+from bodycam.titles import _calm, headline
 
 
 @pytest.mark.parametrize("title,agency,city,says", [
@@ -291,6 +291,16 @@ def test_the_text_below_says_which_critical_incident_it_was(text, kind):
 ])
 def test_what_an_officer_does_is_no_name(title, shown):
     assert headline(title, "Oklahoma City Police Department" if "Community" in title else "Greeley Police Department" if "Greeley" in title else "Aurora Police Department", "Aurora") == shown
+
+
+@pytest.mark.parametrize("title,shown", [
+    ("SUPER SPEEDER ARRESTED \u2013 155 MPH IN A 40 MPH ZONE", "Super Speeder Arrested \u2013 155 MPH In A 40 MPH Zone"),
+    ("MCSO'S AIR ONE FINDS A DOC ESCAPEE", "MCSO's Air One Finds A DOC Escapee"),
+    ("DRIVER FLEES FROM DEPUTIES FOR \"FUN\"", "Driver Flees From Deputies For \"Fun\""),
+    ("DEPUTY'S QUICK THINKING SAVES A BABY!", "Deputy's Quick Thinking Saves A Baby!"),
+])
+def test_a_shouted_title_keeps_its_abbreviations(title, shown):
+    assert _calm(title) == shown
 
 
 def test_a_headline_never_comes_from_one_camera_or_a_translation():
