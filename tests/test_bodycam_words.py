@@ -179,6 +179,10 @@ def test_a_date_that_is_the_releases_does_not_keep_cameras_apart():
     assert day([{**eve, "description": "From Tuesday night to Wednesday, officers searched."}]) == "2025-12-17"
     assert day([{**eve, "description": "Officers were called at night."}]) == "2025-12-17"
     assert day([{**eve, "description": "Officers were called late Tuesday night.", "firm": True}]) == "2025-12-17"
+    # The title is mistyped: text and camera agree.
+    said = "On December 18, 2025, at approximately 4:44 p.m., officers were dispatched to a house."
+    assert day([{**late, "recorded": "2025-12-18T17:12:00", "description": said}]) == "2025-12-18"
+    assert day([{**late, "recorded": "2025-12-18T17:12:00", "description": f"{said} This was on December 17, 2025."}]) == "2025-12-17"
     # Every camera has to disagree.
     assert day([late, video("b", "Red Deer Circle", recorded="2025-12-17T01:00:00")]) == "2025-12-17"
 

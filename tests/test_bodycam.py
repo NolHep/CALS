@@ -1176,6 +1176,7 @@ RELEASED = datetime(2026, 12, 1, tzinfo=timezone.utc)
     ("Remains found", "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, deputies went to a wooded area.", "2026-09-23"),
     ("Shooting", "MIDDLETOWN, CT (November 6, 2026): On Monday, November 2, 2026, detectives were asked to help.", "2026-11-02"),
     ("Shooting", "Clayton, MO (November 16, 2026): At 1:36 a.m., an officer heard gunshots.", "2026-11-16"),  # the day it was written
+    ("Shooting", "Henderson, Nev. \u2013 (November 23, 2026) On November 22, 2026, at approximately 4:30 P.M., the police", "2026-11-22"),
     # A press release begins with its own day.
     ("News conference", "September 26, 2026 - The chief speaks about a shooting that occurred on Thursday, September 17, 2026.", "2026-09-17"),
     ("Officer hospitalized", "UPDATE November 20, 2026: Video Released\nBelow is the video of a sergeant who was attacked on November 16, 2026.", "2026-11-16"),

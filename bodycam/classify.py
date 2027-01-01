@@ -96,6 +96,8 @@ _DATELINE = re.compile(
     rf"(?:\b(?:[A-Z][\w.'\u2019-]*,?\s+){{1,4}}\((?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\)\s*[-\u2013\u2014:]"
     # "Puyallup, WA \u2014 September 24, 2026 \u2014 On September 23, 2026, ..."
     rf"|\b[A-Z][\w.'\u2019-]*(?: [A-Z][\w.'\u2019-]*){{0,2}},\s+[A-Z][A-Za-z]{{1,4}}\.?\s*[-\u2013\u2014]+\s*(?i:{MONTH})\.?\s+\d{{1,2}},?\s+\d{{4}}\s*[-\u2013\u2014:]"
+    # "Henderson, Nev. \u2013 (September 23, 2023) On September 22, 2023, ..."
+    rf"|\b[A-Z][\w.'\u2019-]*(?: [A-Z][\w.'\u2019-]*){{0,2}},\s+[A-Z][A-Za-z]{{1,4}}\.?\s*[-\u2013\u2014]+\s*\((?i:{MONTH})\.?\s+\d{{1,2}},?\s+\d{{4}}\)"
     rf"|\b(?i:(?:news|press|media) release|release update|date|order filed on):?\s+(?:(?i:{'|'.join(WEEKDAYS)}),?\s+)?(?i:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}})"
 )
 # "September 26, 2025 - The chief speaks about a shooting that occurred on September 18, 2025."

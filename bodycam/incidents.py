@@ -148,8 +148,10 @@ def _days(v: dict) -> set[str]:
     return {said, seen[:10]} if len(seen) > 10 and _far(said, seen) else {said}
 
 
-def _weekday(day: str) -> str:
-    return WEEKDAYS[date.fromisoformat(day).weekday()]
+def _names(day: str) -> tuple[str, str]:
+    """What a text calls this day: "wednesday" and "december 30, 2026"."""
+    on = date.fromisoformat(day)
+    return WEEKDAYS[on.weekday()], f"{on:%B} {on.day}, {on.year}".lower()
 
 
 def day(videos: list[dict]) -> str | None:
@@ -166,8 +168,8 @@ def day(videos: list[dict]) -> str | None:
     # A release comes after the event, so a day in a title can be too late but hardly too early.
     if said and not all(by >= NEAR or by < -NEAR for by in late.values()):
         # "Officers late Wednesday night shot ...", under a title with Thursday's date.
-        told = " ".join(f"{v['title']} {v.get('description') or ''}" for v in videos).lower()
-        return next((day for day in seen if late[day] > timedelta(0) and _weekday(day) in told and _weekday(said) not in told), said)
+        told = " ".join(v.get("description") or "" for v in videos).lower()
+        return next((day for day in seen if any(ours in told and others not in told for ours, others in zip(_names(day), _names(said)))), said)
     return next(iter(seen), said)
 
 

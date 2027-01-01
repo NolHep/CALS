@@ -207,8 +207,8 @@ A page shows what is known and no more:
 - **Happened** is the day the agency gives. A date in the title of a YouTube video
   can be the day of its release, so the clock of a worn camera counts more when it
   is two days earlier or more than two days later. One day earlier is mostly a night
-  across midnight: then it counts only if the text names its weekday and not the
-  other ("late Wednesday night"). Where nothing is written, it is the day on the
+  across midnight: then it counts only if the text names its date or weekday and
+  not the other ("late Wednesday night"). Where nothing is written, it is the day on the
   clock, or on the video's title card. One digit that the reader mistook for a
   look-alike is put right when that gives the agency's day.
 - **Released** is a month or a year when YouTube's pages give nothing better.
