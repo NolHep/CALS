@@ -77,7 +77,8 @@ Lenexa KS, Independence MO, Carson City NV, Eugene OR, Tacoma WA, Chico CA (Marc
 
 - YouTube shows 100 videos of a list, 30 lists of a channel and 30 results of a search. That cuts Los Angeles County's list (119), Phoenix's (154), Atlanta's "Crime Videos" (755) and eight Sacramento incidents
 - Five channels have no search, so their older videos are missing
-- Videos that an agency keeps unlisted are found only if a page of the agency shows them
+- Videos that an agency keeps unlisted are found only if a page of the agency shows them. Denver links them only in the text under its news conferences. The six from October 23 and November 28, 2026 were added by hand, and what is linked under 16 earlier conferences about police shootings is not known
+- About 160 news conferences about police shootings show only people talking in the stills that were read. They are left out, although some may play footage: mostly Anchorage, Denver, Corpus Christi, Dallas, Pinellas County, Aurora and Houston
 - A video that does not mention a camera is found by the camera's stamp in one of three stills. Without a readable stamp it is missed
 - Many smaller California agencies got one combined web search only: Sunnyvale, Mountain View, Palo Alto, Redwood City, South San Francisco, Inglewood, Hawthorne, Downey, South Gate, Whittier, El Monte, West Covina, Upland, Redlands, Colton, Hanford, Porterville, Delano, Barstow, Berkeley, Livermore, Pleasanton, Santa Cruz, Gilroy, Daly City, Manteca
 - Delaware's reports before 2019 and Colorado's scanned letters before 2021 are not read

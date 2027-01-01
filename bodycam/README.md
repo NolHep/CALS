@@ -309,6 +309,9 @@ Railway does, so change it when hosting elsewhere.
   Sacramento and Chicago post the recordings themselves.
 - A video that says nothing about itself is found by a camera's stamp in one of
   three stills. Without a readable one it is missed.
+- Recordings that are linked only in the text under another video are missed, because
+  YouTube refuses the server that text. Denver publishes this way. The recordings of its
+  cases of October 23 and November 28, 2026 are in `single_releases.json`.
 - Old YouTube videos are often dated by year only.
 - Releases with only security camera or bystander video are left out.
 - Chicago cases whose clips are labelled only "Video Clip" are left out too,

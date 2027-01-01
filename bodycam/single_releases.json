@@ -1183,6 +1183,14 @@
       "released": "2023-12-18",
       "place": "12th Street and Massachusetts Avenue NW",
       "url": "https://www.nps.gov/subjects/uspp/uspp-releases-body-worn-camera-footage-from-nov-2023-ois.htm"
+    },
+    {
+      "title": "Officer-involved shooting after a stolen van hit an officer",
+      "incident": "2026-12-03",
+      "released": "2026-12-31",
+      "place": "16th Street and Florida Avenue NW",
+      "description": "Officers tried to stop a van that had been reported stolen in Maryland. It hit an officer, and one of the officers fired. Nobody was struck by the shots.",
+      "url": "https://www.nps.gov/subjects/uspp/community-briefing-video-dec-03-2026.htm"
     }
   ],
   "us-park-police-md": [
@@ -2948,6 +2956,92 @@
       "description": "Officers in Northglenn tried to stop a man who was wanted for a parole violation and possible involvement in a murder. He drove off through a fence, fired at a patrol car and ran across a golf course in Thornton. When an officer reached for him he fired again, and two officers shot and killed him. The prosecutor filed no charges against the officers.",
       "url": "https://www.da17colorado.gov/userfiles/2358/files/DecisionLetterOIS08182021(1).pdf",
       "video": "https://youtu.be/HZdlnrnCdBY"
+    }
+  ],
+  "yt-denverpolicedept": [
+    {
+      "title": "Officer-involved shooting at 1975 19th Street, officer 1 body camera",
+      "incident": "2026-11-28",
+      "released": "2026-12-07",
+      "place": "1975 19th Street",
+      "description": "A man had called the police and said that he was armed and a danger to himself and others. Officers found him in a storage room in the basement of an apartment building. He fired at them, and they shot him. He died.",
+      "url": "https://www.youtube.com/watch?v=GTaOUWGhGLg",
+      "video": "https://youtu.be/Vfi1hi1AhEE"
+    },
+    {
+      "title": "Officer-involved shooting at 1975 19th Street, officer 2 body camera",
+      "incident": "2026-11-28",
+      "released": "2026-12-07",
+      "place": "1975 19th Street",
+      "description": "A man had called the police and said that he was armed and a danger to himself and others. Officers found him in a storage room in the basement of an apartment building. He fired at them, and they shot him. He died.",
+      "url": "https://www.youtube.com/watch?v=GTaOUWGhGLg",
+      "video": "https://youtu.be/mbVmRcr7stc"
+    },
+    {
+      "title": "Officer-involved shooting at 1975 19th Street, officer 3 body camera",
+      "incident": "2026-11-28",
+      "released": "2026-12-07",
+      "place": "1975 19th Street",
+      "description": "A man had called the police and said that he was armed and a danger to himself and others. Officers found him in a storage room in the basement of an apartment building. He fired at them, and they shot him. He died.",
+      "url": "https://www.youtube.com/watch?v=GTaOUWGhGLg",
+      "video": "https://youtu.be/grMnqtSQhxo"
+    },
+    {
+      "title": "Officer-involved shooting at 1975 19th Street, officer 4 body camera",
+      "incident": "2026-11-28",
+      "released": "2026-12-07",
+      "place": "1975 19th Street",
+      "description": "A man had called the police and said that he was armed and a danger to himself and others. Officers found him in a storage room in the basement of an apartment building. He fired at them, and they shot him. He died.",
+      "url": "https://www.youtube.com/watch?v=GTaOUWGhGLg",
+      "video": "https://youtu.be/EDOlEuOe8-0"
+    },
+    {
+      "title": "Officer-involved shooting at 1975 19th Street, briefing",
+      "incident": "2026-11-28",
+      "released": "2026-12-07",
+      "place": "1975 19th Street",
+      "url": "https://www.youtube.com/watch?v=GTaOUWGhGLg",
+      "video": "https://youtu.be/GTaOUWGhGLg",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting on East 33rd Avenue, injured officer's body camera",
+      "incident": "2026-10-23",
+      "released": "2026-11-10",
+      "place": "1300 block of East 33rd Avenue",
+      "description": "Officers went to an apartment after a report of domestic violence. A man inside fired at them through the door and a window, and they fired back. He died, and the medical examiner found that he had shot himself. An officer's hand was injured.",
+      "url": "https://www.youtube.com/watch?v=tcPRvDB7_Aw",
+      "video": "https://youtu.be/euKaKDS-PIo"
+    },
+    {
+      "title": "Officer-involved shooting on East 33rd Avenue, involved officer's body camera",
+      "incident": "2026-10-23",
+      "released": "2026-11-10",
+      "place": "1300 block of East 33rd Avenue",
+      "description": "Officers went to an apartment after a report of domestic violence. A man inside fired at them through the door and a window, and they fired back. He died, and the medical examiner found that he had shot himself. An officer's hand was injured.",
+      "url": "https://www.youtube.com/watch?v=tcPRvDB7_Aw",
+      "video": "https://youtu.be/6q1VpbPPJks"
+    },
+    {
+      "title": "Officer-involved shooting on East 33rd Avenue, briefing",
+      "incident": "2026-10-23",
+      "released": "2026-11-10",
+      "place": "1300 block of East 33rd Avenue",
+      "url": "https://www.youtube.com/watch?v=tcPRvDB7_Aw",
+      "video": "https://youtu.be/tcPRvDB7_Aw",
+      "bodycam": null
+    }
+  ],
+  "yt-bpdmediaunit": [
+    {
+      "title": "Officers save a boy who was hit by a stray bullet",
+      "incident": "2025-10-25",
+      "released": "2026-12-18",
+      "place": "3200 block of Reisterstown Road",
+      "description": "Two officers heard the shots, put a tourniquet on the boy and drove him to the hospital. A man was killed in the same shooting.",
+      "url": "https://www.youtube.com/watch?v=K-M196W6c-s",
+      "video": "https://youtu.be/K-M196W6c-s",
+      "bodycam": null
     }
   ]
 }

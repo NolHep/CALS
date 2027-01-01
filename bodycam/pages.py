@@ -630,6 +630,7 @@ def about(head: Head, numbers: dict) -> str:
 <li>Footage that an agency only hands out on request.</li>
 <li>Agencies that are not among the sources. The United States has about 18,000 police agencies.</li>
 <li>Some older videos. YouTube shows a channel's newest 100. Earlier ones were looked up once, and what neither its title nor a readable stamp gave away is missing.</li>
+<li>Recordings that an agency links to only in the text under another video, as Denver does. YouTube shows this site no more than how that text begins. Some were added by hand.</li>
 <li>Recordings in Google Drive, Box and Dropbox folders, and the calls and radio traffic on Chicago's pages. The incident is listed and links to them.</li>
 <li>What an agency chose to leave out. Many edit the footage into a briefing. Incidents with several videos are more often the recordings themselves.</li>
 </ul>

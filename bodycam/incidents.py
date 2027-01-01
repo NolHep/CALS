@@ -300,7 +300,7 @@ def group(
 
 _NUMBERED = re.compile(r"\b(?:(?:video|clip|part|pt|camera|cam|recording|fleet)\b\.?\s*#?|OIS\b(?=\s*#?\s*\d+\s*(?:$|[^\w\s]))\s*#?)\s*(\d{1,3})(?:\s*(?:of|/)\s*(\d+))?\b(?! ?-)|\(?\b(\d{1,3})\s*(?:of|/)\s*(\d{1,3})\b\)?", re.I)
 _PERSON = re.compile(
-    r"\b(?:(involved|subject|witness|second|third|first|secondary|primary|responding)\s+)?(?:responding\s+)?(officers?|ofcs?|off|deput(?:y|ies)|sergeants?|sgt|detectives?|det|lieutenants?|lt|corporal|cpl|troopers?|tpr|agents?)\b\.?"
+    r"\b(?:(involved|subject|witness|injured|second|third|first|secondary|primary|responding)\s+)?(?:responding\s+)?(officers?|ofcs?|off|deput(?:y|ies)|sergeants?|sgt|detectives?|det|lieutenants?|lt|corporal|cpl|troopers?|tpr|agents?)\b\.?"
     r"\s*(?:(#?\s?\d{1,3})\b(?! (?:block|blk))|((?-i:[A-Z](?:[a-z'\u2019-]+[A-Z]?[a-z]*|\.?)(?![A-Za-z])(?: [A-Z][\w'\u2019-]+){0,2})))?",
     re.I,
 )

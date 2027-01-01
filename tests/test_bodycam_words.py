@@ -221,9 +221,9 @@ def test_episodes_with_one_name_stay_apart():
 def test_each_camera_gets_a_name():
     title = "HPD Critical Incident - 2026-11-28 at 8417 Eastover Street"
     some = [video("a", title), video("b", f"{title} - Smith"), video("c", f"{title} - Involved Ofc 2"), video("d", f"{title} - Dash Camera"),
-            video("e", f"{title} (in Spanish)"), video("f", f"{title} - Video 2 of 4")]
+            video("e", f"{title} (in Spanish)"), video("f", f"{title} - Video 2 of 4"), video("g", f"{title}, injured officer's body camera")]
     assert name(some) == "Critical incident at 8417 Eastover Street"
-    assert labels(some, name(some)) == ["Main video", "Smith", "Involved officer 2", "Car camera", "Video, in Spanish", "Video 2 of 4"]
+    assert labels(some, name(some)) == ["Main video", "Smith", "Involved officer 2", "Car camera", "Video, in Spanish", "Video 2 of 4", "Injured officer"]
 
 
 def test_cameras_keep_the_agencys_numbers():
