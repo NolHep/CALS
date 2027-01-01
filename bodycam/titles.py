@@ -44,8 +44,8 @@ _NAME = r"[A-Z][\w'\u2019-]*\.?"
 _CHIEF = r"(?:(?:[Ii]nterim|[Dd]eputy|[Aa]ssistant|[Aa]cting|[Pp]olice) )*(?:[Cc]hief|[Ss]heriff|[Mm]ayor|[Cc]ommissioner|[Ss]uperintendent),?(?: (?!Officer|Deputy|Trooper|Police|Critical|Fatal)[A-Z][\w.'\u2019-]+){1,2}"
 
 # In Las Vegas the radio code of the call may follow, "LLV230800048529 401B #1",
-# and NPR stands before the number of a records request.
-_FILED = re.compile(r"[(\[]*\b(?:(?:(?<!involved[ -])incident|report|case|event|log|ref|CFS|DR|IA|SFSO|LCMCT)\s*)?(?:no\.?|numbers?)?\s*#?\s*(?:LLV\d{9,}[\s\u2013-]*4\d\d[A-Z]?\b|NPR\d{4}[ -]\d{7}\b|" + CASE.pattern + r")[)\]]*", re.I)
+# and NPR or FOIL stands before the number of a records request.
+_FILED = re.compile(r"[(\[]*\b(?:(?:(?<!involved[ -])incident|report|case|event|log|ref|CFS|DR|IA|SFSO|LCMCT)\s*)?(?:no\.?|numbers?)?\s*#?\s*(?:LLV\d{9,}[\s\u2013-]*4\d\d[A-Z]?\b|NPR\d{4}[ -]\d{7}\b|FOIL \d{4}-\d{2,5}\b|" + CASE.pattern + r")[)\]]*", re.I)
 # "YOUTUBE Road Rage Shooting 2" and "Smith's shooting #5 YouTube" say where the video went.
 POSTED = re.compile(r"^youtube\b\W*|(?<=\d)\s+youtube$", re.I)
 
@@ -139,7 +139,7 @@ _EMPTY = set(
     " new full complete critical community involves reference additional recording recordings view camera cam scene raw spanish english audio ccn &"
     " body dash radio uas drone entire final first clipped warning transparency compilation officer officers officer's deputy deputies police".split()
 )
-_KEEP_CAPS = re.compile(r"^(?:[NSEW]|[NS][EW]|I|II|US|SR|DUII?|DWI|OWI|K-?9s?|SUV|SWAT|CPR|ATV|UTV|RV|AED|IH|FM|CR|ICE|LEO|PIT|UAS|PSA|AR|CA|TX|FL|(?!ALSO)[A-Z]{1,4}(?:PD|SO))$")
+_KEEP_CAPS = re.compile(r"^(?:[NSEW]|[NS][EW]|I|II|US|SR|DUII?|DWI|OWI|K-?9s?|SUV|SWAT|CPR|ATV|UTV|RV|AED|IH|FM|CR|ICE|LEO|PIT|UAS|PSA|AR|CA|TX|FL|(?!ALSO)[A-Z]{1,4}(?:PD|SO)|(?:[A-Z]{1,4}(?:PD|SO|FD)/)+[A-Z]{1,4}(?:PD|SO|FD))$")
 # "Officer Brandon Huddleston" names a camera. "Deputy Survives Shooting" is news.
 _NEWS = r"(?!.*\b(?i:surviv|shoot|shot|rescu|sav(?:e|ing)|arrest|stop|help|find|respond|injur|accident|crash|pursu|involv|attack|struck|kill|catch|chas|hit|assist|deliver|recover|locat|track|stole|steal|search|seiz|investigat|bust|detain|fight|flee|confront|pull)\w*)"
 _OFFICER = re.compile(rf"^{_NEWS}(?i:(?:senior )?(?:police (?=officer\b))?{_RANK})\s+(?:{_NAME}\s*){{1,3}}\d*(?:\s*\([A-Z]\d+\))?$")
@@ -233,6 +233,8 @@ def parts(title: str, agency: str = "", city: str = "") -> tuple[tuple[str, str]
     text = re.sub(r"^\d{1,2}\. (?=[A-Z])", "", OFCR.sub("Officer ", re.sub(r"(?<=[a-z]),(?=\d{2})", ", ", text)))
     text = re.sub(r"\b(i)nvoled\b", r"\1nvolved", _POLICE_OF.sub(r"\1", text), flags=re.I)
     text = _IN_SHORT.sub(r"\1", text)
+    # "Officers involved shooting-Arroyo Park-12-23-2018"
+    text = re.sub(rf"((?i:{_KIND.pattern}))-(?=[A-Z][a-z])", r"\1 - ", re.sub(r"(?<=[A-Za-z])-(?=\d{1,2}-\d{1,2}-20\d\d$)", " - ", text))
     text = re.sub(r"\b9-1-1\b", "911", re.sub(r"\b9-?1-?1(?=[A-Z][a-z])", "911 ", text))
     if len(re.findall(r"\w I(?= |$)", text)) > 1:  # "Rammed I Wrapped I Arrested I"
         text = re.sub(r"(?<=\w) I(?= |$)", " |", text)

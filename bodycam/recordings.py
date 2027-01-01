@@ -18,6 +18,7 @@ from datetime import datetime
 from functools import lru_cache
 from urllib.parse import unquote, urlparse
 
+from .classify import MONTH
 from .evidence import BODY
 from .models import watch_url, youtube_id
 
@@ -118,9 +119,9 @@ def _aside(text: str) -> str:
 def _small(text: str) -> str:
     """Without the capitals of a heading: "Shooting Officer 1" is a role, not
     somebody's name. "McIlvain" and "PVM" keep theirs, and "MELLOCH" one."""
-    if re.search(r"\b(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Way|Lane)\b", text):
+    if re.search(r"\b(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Way|Lane|Place|Hills|Center)\b", text):
         return text
-    text = re.sub(r"\b[A-Z][a-z']*(?![A-Za-z])", lambda m: m[0] if m[0].isupper() else m[0].lower(), text)
+    text = re.sub(rf"\b(?!(?i:{MONTH}) \d)[A-Z][a-z']*(?![A-Za-z])", lambda m: m[0] if m[0].isupper() else m[0].lower(), text)
     return re.sub(r"\b[A-Z]{5,}\b", lambda m: m[0].capitalize(), text)
 
 

@@ -34,7 +34,7 @@ that searches a long list of cameras.
 
 ## Sources
 
-Listed in `agencies.json`, 454 in all. Channels that re-cut, compile or narrate
+Listed in `agencies.json`, 456 in all. Channels that re-cut, compile or narrate
 footage are not used.
 
 - 322 YouTube channels run by the agencies or their cities. Their newest 100
@@ -51,21 +51,22 @@ footage are not used.
 - 33 Internet Archive copies of city channels, read once a day. They hold videos
   the city may since have removed. A copy of a video already listed is not
   listed twice.
-- 66 places whose releases are listed by hand in `single_releases.json` and are not
+- 68 places whose releases are listed by hand in `single_releases.json` and are not
   checked for more, because they put out footage once, or because their sites do
   not let a program in, such as the New Jersey attorney general's with 65 releases.
   Six of them are not agencies: three sets of court exhibits, two records-request
   releases and what a senator's office was given. The file also holds releases
-  that other sources in the list no longer show, and the Orange County district
-  attorney's 38 reports with video, which say more than their titles on YouTube.
+  that other sources in the list no longer show, videos that an agency shows on its
+  own pages but keeps unlisted on YouTube, and the Orange County district
+  attorney's 46 reports with video, which say more than their titles on YouTube.
 
 Some release pages play the recordings themselves. For those of Chicago's
 oversight office, the states' investigators in New York, Connecticut and Delaware,
 the Sacramento, San Francisco, Minneapolis, Colorado Springs and South Portland
 police and Judicial Watch, `recordings.py` finds every player on the page and works
 out from its title, or from what the page says next to it, whose camera it was.
-`recorded.json` holds the 5,730 that were found before the server did so itself, and
-those of some pages that are listed by hand, such as Vallejo's and Claremont's. A page is read when it
+`recorded.json` holds the 6,844 that were found before the server did so itself, and
+those of some pages that are listed by hand, such as Vallejo's, Raleigh's and Claremont's. A page is read when it
 turns up, weekly for 60 days, and then every 60 days. Vimeo recordings that were
 taken off it disappear here at the next reading. YouTube says itself when a video
 is gone. A page that cannot be read is tried again after six hours.

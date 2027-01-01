@@ -908,14 +908,19 @@ def test_what_was_found_says_how_well_it_is_known(store, tmp_path, monkeypatch):
         "a" * 11: facts | {"published": "2019-07-01T00:00:00Z"},  # Only the year is known.
         "b" * 11: facts | {"published": "2019-03-20T10:00:00Z", "by_month": 1, "proof": "overlay"},
         "c" * 11: facts | {"published": "2026-11-20T10:00:00Z", "dated": 1, "proof": "caption", "recorded": "2026-11-02T03:04:05"},
+        # Beyond the first hundred of a playlist of released footage, and without a stamp.
+        "d" * 11: {"title": "Barricaded Subject \u2013 March 2023 \u2013 150", "published": "2024-01-15T17:00:00Z", "curated": 1},
+        "e" * 11: {"title": "Barricaded Subject \u2013 March 2023 \u2013 151", "published": "2024-01-15T17:00:00Z"},
     }}}))
     monkeypatch.setattr("bodycam.poller.FOUND", found)
     take_in(HERE, store)
     now = {v["youtube_id"][0]: v for v in store.all()}
-    assert [(k, v["proof"], v["dated"], v["by_month"], v["unsure"]) for k, v in sorted(now.items())] == [("a", "", 0, 0, 0), ("b", "overlay", 0, 1, 0), ("c", "caption", 1, 0, 0)]
+    assert [(k, v["proof"], v["dated"], v["by_month"], v["unsure"]) for k, v in sorted(now.items())] == [
+        ("a", "", 0, 0, 0), ("b", "overlay", 0, 1, 0), ("c", "caption", 1, 0, 0), ("d", "", 0, 0, 0), ("e", "", 0, 0, 1),
+    ]
     # An official release without proof is kept, but it is not shown as body camera footage.
     assert {v["youtube_id"][0] for v in listed(store)} == {"b", "c"}
-    assert store.unchecked(NOW) == []
+    assert [v["youtube_id"][0] for v in store.unchecked(NOW)] == ["e"]
 
 
 def test_a_broken_reader_process_harms_nothing(monkeypatch):

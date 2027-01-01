@@ -148,6 +148,9 @@ def test_the_address_of_a_recording_has_its_key():
     ("20210106-RIOTOUS_ACTS-US_CAPITOL_COMPLEX-2 (10)", "other", "Riotous acts, US Capitol complex 2 (10)"),
     ("Axon_Body_3_Video_2021-01-06_1745 (2)", "body", "Body camera, 5:45 p.m. (2)"),
     ("", "other", "Video"),
+    # Entered by hand
+    ("Body camera, June 2, 2015, 9:27, no. 6355", "body", "Body camera, June 2, 2015, 9:27, no. 6355"),
+    ("In-car camera, panoramic 3, part 2, Pointer Place", "car", "Car camera, panoramic 3, part 2, Pointer Place"),
 ])
 def test_whose_camera_it_was(label, kind, name):
     assert camera(label) == (kind, name)

@@ -235,6 +235,7 @@ def take_in(agencies: list[Agency], store: Store) -> None:
             upload = Upload(
                 f"yt:{video}", facts["title"], facts.get("said", ""), watch_url(video), datetime.fromisoformat(facts["published"]), video,
                 dated=bool(facts.get("dated")), off=off({"dated": 0, "by_month": 0, **facts}), length=facts.get("length"), watched=facts.get("watched"), playlist=facts.get("playlist"),
+                curated=bool(facts.get("curated")),
             )
             store.unskip(upload.id)  # An earlier version went by its title.
             _keep(agency, upload, store, now)

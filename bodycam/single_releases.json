@@ -51,6 +51,85 @@
       "released": "2026-11-02",
       "url": "https://www.scdag.com/news-releases/shelby-county-das-office-releases-video-in-ois-shooting-death-of-tyrin-johnson",
       "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Terrance Carlton, Memphis police",
+      "incident": "2018-04-21",
+      "place": "Summer Avenue and Sandridge Street",
+      "url": "https://www.scdag.com/officer-involved-deaths#TBI-ME5U-000009"
+    },
+    {
+      "title": "Death of D'Mario Perkins, Memphis police",
+      "incident": "2018-07-25",
+      "place": "South Third Street",
+      "url": "https://www.scdag.com/officer-involved-deaths#TBI-ME-5U-000010"
+    },
+    {
+      "title": "Officer-involved shooting on Gill Avenue, Memphis police",
+      "incident": "2018-09-17",
+      "place": "1268 Gill Avenue",
+      "description": "The state looked into a shooting during a traffic stop. Its file holds five body cameras and the camera of a patrol car.",
+      "url": "https://www.scdag.com/officer-involved-deaths#TBI-ME-76C-000010"
+    },
+    {
+      "title": "Deputy-involved shooting of James Kirkwood, Shelby County Sheriff",
+      "incident": "2019-08-05",
+      "released": "2020-12-18",
+      "place": "North Fourth Street",
+      "description": "A sheriff's deputy had chased Kirkwood after a woman reported an assault. He stabbed the deputy in the arm, the district attorney said, and the deputy fired. He died..",
+      "url": "https://www.scdag.com/officer-involved-deaths#TBI-ME-5U-000018"
+    },
+    {
+      "title": "Officer-involved shooting of Antonio Smith Jr., Memphis police",
+      "incident": "2019-12-26",
+      "released": "2021-05-06",
+      "place": "3600 block of Hallbrook Street",
+      "description": "Two officers were next door when a woman called for help. Smith was chasing a man with a pistol in his hand and pointed it at one of them, the district attorney said. He died.",
+      "url": "https://www.scdag.com/officer-involved-deaths#TBI-ME-5U-000020"
+    },
+    {
+      "title": "Officer-involved shooting of Andre Horton, Memphis police",
+      "incident": "2018-12-13",
+      "released": "2020-08-28",
+      "place": "James Road",
+      "description": "Two drivers had called about a man pointing a gun at them. Horton walked toward the officers with an air pistol in his hand, the district attorney said. He died. She shows the officer's body camera in her summary.",
+      "url": "https://www.scdag.com/news-releases/shooting-death-of-gunman-justified",
+      "video": "https://youtu.be/2njWVmRh-ss",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Abdoulaye Thiam, Memphis police",
+      "incident": "2019-01-02",
+      "released": "2020-12-14",
+      "place": "1317 Timothy Drive",
+      "description": "Officers were called to a disturbance at his home. Thiam stood in the front yard with a knife and ran toward one of them, the district attorney said. He died. She shows a body camera in her summary.",
+      "url": "https://www.scdag.com/news-releases/officers-justified-in-whitehaven-shooting",
+      "video": "https://youtu.be/5guC2QgPETI",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Willie Hudson Jr., Shelby County Sheriff",
+      "incident": "2019-09-18",
+      "released": "2021-09-17",
+      "place": "Haven Circle",
+      "description": "Officers had come to a mobile home to arrest Hudson. He shot one of them from behind a bookcase, the district attorney said, and five fired back. He died.",
+      "url": "https://www.scdag.com/news-releases/trailer-park-shooting-ruled-justified",
+      "video": "https://youtu.be/lXUmOnc0Ynw",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Jaylin McKenzie, Memphis police",
+      "incident": "2022-12-16",
+      "released": "2023-09-12",
+      "description": "The district attorney links the videos: a patrol car's camera and the body-worn cameras of two other officers.",
+      "url": "https://www.scdag.com/news-releases/shelby-county-district-attorneys-office-to-release-video-in-officer-involved-shooting-related-to-the-death-of-jaylin-mckenzienbsp"
+    },
+    {
+      "title": "Deputy-involved shooting of Jarveon Hudspeth, Shelby County Sheriff",
+      "incident": "2023-06-24",
+      "released": "2023-08-24",
+      "description": "The district attorney links the videos: the deputy's in-car camera and body-worn camera, and a neighbor's doorbell camera.",
+      "url": "https://www.scdag.com/news-releases/shelby-county-district-attorneys-office-to-release-video-in-officer-involved-shooting-related-to-the-death-of-jarveon-hudspethnbsp"
     }
   ],
   "providence-pd": [
@@ -109,6 +188,19 @@
       "released": "2023-08-28",
       "place": "Sheridan Boulevard",
       "url": "https://www.westminsterco.gov/873/Critical-Incidents#2023-12787"
+    },
+    {
+      "title": "Officer-involved shooting, 1400 block of 116th Avenue",
+      "incident": "2023-10-01",
+      "released": "2023-11-15",
+      "place": "1400 block of 116th Avenue",
+      "url": "https://www.westminsterco.gov/873/Critical-Incidents#2023-19447"
+    },
+    {
+      "title": "Critical incident of May 2, 2026 (case 2026-09181)",
+      "incident": "2026-05-02",
+      "released": "2026-08-10",
+      "url": "https://www.westminsterco.gov/1217/Case-Number-2026-09181"
     }
   ],
   "cedar-rapids-pd": [
@@ -1281,19 +1373,42 @@
       "url": "https://raleighnc.gov/safety/five-day-report-southeast-district-parking-lot"
     },
     {
+      "title": "Demonstrations in Raleigh on May 30, 2020",
+      "incident": "2020-05-30",
+      "released": "2020-10-27",
+      "place": "Downtown",
+      "description": "The Raleigh police published 583 recordings of three days of demonstrations after asking the court for permission. These are of May 30.",
+      "url": "https://raleighnc.gov/news/2020-10-27-police-dash-and-body-cam-video-release"
+    },
+    {
+      "title": "Demonstrations in Raleigh on May 31, 2020",
+      "incident": "2020-05-31",
+      "released": "2020-10-27",
+      "place": "Downtown",
+      "description": "The Raleigh police published 583 recordings of three days of demonstrations after asking the court for permission. These are of May 31, downtown and at North Hills.",
+      "url": "https://www.youtube.com/playlist?list=PL0kBIN5Zbb7K2P5wbTAypH6YdNj4WdQ92"
+    },
+    {
+      "title": "Demonstrations in Raleigh on June 1, 2020",
+      "incident": "2020-06-01",
+      "released": "2020-10-27",
+      "place": "Pointer Place",
+      "description": "The Raleigh police published 583 recordings of three days of demonstrations after asking the court for permission. These are of June 1, many of them at Pointer Place.",
+      "url": "https://www.youtube.com/playlist?list=PL0kBIN5Zbb7KksnGZOen5ug09Wm79Y8Oq"
+    },
+    {
+      "title": "Demonstrations in Raleigh on May 30, 2020 - additional body camera videos",
+      "incident": "2020-05-30",
+      "place": "Downtown",
+      "description": "Requested by The News & Observer. From May 30 to June 1, 2020.",
+      "url": "https://www.youtube.com/playlist?list=PL0kBIN5Zbb7L11vGFAZA1fp0uL1gTnUfh"
+    },
+    {
       "title": "Officer-involved shooting of Daniel Turcios on I-440",
       "incident": "2022-01-11",
       "released": "2022-02-04",
       "place": "I-440",
       "url": "https://raleighnc.gov/news/2022-02-04-police-dash-and-body-cam-video-release-addendum"
-    },
-    {
-      "title": "Protests downtown in May and June 2020",
-      "incident": "2020-05-30",
-      "released": "2020-10-27",
-      "place": "Downtown",
-      "description": "More than 500 videos from body and dash cameras.",
-      "url": "https://raleighnc.gov/news/2020-10-27-police-dash-and-body-cam-video-release"
     }
   ],
   "nh-doj": [
@@ -2145,6 +2260,80 @@
       "url": "https://ocdistrictattorney.gov/press/ocda-report-officer-involved-shooting-matthew-wong/",
       "video": "https://youtu.be/Kqf-FJti5A4",
       "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Katherine Brazeau, Fullerton police",
+      "incident": "2018-05-31",
+      "released": "2019-03-01",
+      "description": "Two Fullerton officers broke open the door of a therapist's office. Brazeau held a hunting knife over her former therapist, and they fired when she stabbed at her, the district attorney's letter says. Brazeau died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/katherine-brazeau/",
+      "video": "https://youtu.be/MvgWQP2jnPQ",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Donadony Taylor, Santa Ana police",
+      "incident": "2018-07-01",
+      "released": "2019-03-01",
+      "place": "1020 West Civic Center Drive",
+      "description": "A man had called about somebody checking car doors in a parking garage. Taylor held metal bars and did not put them down, the district attorney's letter says, and a Taser had no effect. He died.",
+      "url": "https://ocdistrictattorney.gov/reports/officer-involved-shooting-reports/donadony-taylor/",
+      "video": "https://youtu.be/H-YB1bc_2sc",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Cedric Baxter, Buena Park police",
+      "incident": "2021-09-03",
+      "released": "2022-09-14",
+      "description": "Baxter fired at a school bus that his wife was driving and rammed it. Buena Park officers pursued him and shot him. He died.",
+      "url": "https://ocdistrictattorney.gov/press/https-orangecountyda-org-wp-content-uploads-2022-09-cedric-baster-21-003557-final-signed-8-29-22-pdf/",
+      "video": "https://youtu.be/xJF5_fUBn1c",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Christopher Eisinger, Anaheim police",
+      "incident": "2018-03-02",
+      "description": "Anaheim officers answered a report of a car burglary and held Eisinger down on a porch. He stopped breathing and died in hospital eight days later.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-christopher-eisinger-custodial-death-investigation/",
+      "video": "https://youtu.be/nd5rKkDHbkQ",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting of Petrica Muntean, Anaheim police",
+      "incident": "2018-04-13",
+      "released": "2018-12-04",
+      "place": "South Citron Street",
+      "description": "Officers followed Muntean on foot after a call from a restaurant on Harbor Boulevard. The gun he carried was a BB gun, the district attorney's letter says. He died.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-petrica-muntean-officer-involved-shooting-investigation/",
+      "video": "https://youtu.be/ljkL7qOa7VI",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Reenal Prasad, Santa Ana police",
+      "incident": "2018-06-02",
+      "place": "West Santa Ana Boulevard and Broadway",
+      "description": "Santa Ana officers detained Prasad after a call about a man running in the street. He died eleven days later.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-reenal-prasad-custodial-death-investigation/",
+      "video": "https://youtu.be/OmY_yruDFt8",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting, Anaheim police",
+      "incident": "2016-08-23",
+      "released": "2018-11-21",
+      "place": "West La Palma Avenue",
+      "description": "Anaheim officers stopped the car of a man they were looking for after an assault with a gun. He ran, and an officer shot him. He survived.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-alan-osvaldo-reza-officer-involved-shooting-investigation/",
+      "video": "https://youtu.be/gb9KtvvKmAY",
+      "bodycam": null
+    },
+    {
+      "title": "In-custody death of Fermin Valenzuela Jr., Anaheim police",
+      "incident": "2016-07-02",
+      "place": "221 South Magnolia Avenue",
+      "description": "Two Anaheim officers followed Valenzuela into a laundromat after a call about a suspicious man and held him by the neck. He died eight days later.",
+      "url": "https://ocdistrictattorney.gov/press/media-advisory-fermin-valenzuela-jr-custodial-death-news-conference/",
+      "video": "https://youtu.be/1KY8WS_leI4",
+      "bodycam": null
     }
   ],
   "ct-inspector-general": [
@@ -2152,6 +2341,493 @@
       "title": "Officer-involved shooting of Alphonso Zaporta, Hartford police",
       "incident": "2019-07-26",
       "url": "https://portal.ct.gov/dcj/whats-news/reports-on-the-use-of-force-by-peace-officers/2019---july---alphonso-zaporta---hartford?archived=true"
+    }
+  ],
+  "yt-fairfaxcountypd": [
+    {
+      "title": "Springfield officer-involved shooting, BWC 1 (Raw Footage)",
+      "incident": "2021-07-19",
+      "released": "2021-08-05",
+      "url": "https://fcpdnews.org/2021/07/21/investigation-continues-after-officer-involved-shooting-in-springfield/",
+      "video": "https://youtu.be/t0J3uDm8vDI",
+      "bodycam": null
+    },
+    {
+      "title": "Springfield officer-involved shooting, BWC 2 (Raw Footage)",
+      "incident": "2021-07-19",
+      "released": "2021-08-05",
+      "url": "https://fcpdnews.org/2021/07/21/investigation-continues-after-officer-involved-shooting-in-springfield/",
+      "video": "https://youtu.be/hC-UpAo-oEw",
+      "bodycam": null
+    },
+    {
+      "title": "SULLY OIS 1.04.22 - Full BWC Release",
+      "incident": "2022-01-04",
+      "released": "2022-02-02",
+      "place": "4500 block of Briarton Drive",
+      "url": "https://fcpdnews.org/2022/02/02/chief-davis-releases-body-worn-camera-footage-from-officer-involved-shooting/",
+      "video": "https://youtu.be/DATNCWHlIPg",
+      "bodycam": null
+    },
+    {
+      "title": "Sully Station OIS 01.04.22 - BWC Release",
+      "incident": "2022-01-04",
+      "released": "2022-02-02",
+      "place": "4500 block of Briarton Drive",
+      "url": "https://fcpdnews.org/2022/02/02/chief-davis-releases-body-worn-camera-footage-from-officer-involved-shooting/",
+      "video": "https://youtu.be/548-gzj2w30",
+      "bodycam": null
+    },
+    {
+      "title": "Sully OIS 01/04/22: Press Release",
+      "incident": "2022-01-04",
+      "released": "2022-02-02",
+      "place": "4500 block of Briarton Drive",
+      "url": "https://fcpdnews.org/2022/02/02/chief-davis-releases-body-worn-camera-footage-from-officer-involved-shooting/",
+      "video": "https://youtu.be/lwITH-gDmoQ",
+      "bodycam": null
+    },
+    {
+      "title": "Franconia OIS 02/15/22: Full BWC Release",
+      "incident": "2022-02-15",
+      "released": "2022-03-16",
+      "place": "8300 block of Fitt Court",
+      "url": "https://fcpdnews.org/2022/02/17/warrants-served-on-suspect-in-officer-involved-shooting/",
+      "video": "https://youtu.be/C4Ply5u5k8s",
+      "bodycam": null
+    },
+    {
+      "title": "Franconia OIS 02/15/22: Press Release",
+      "incident": "2022-02-15",
+      "released": "2022-03-16",
+      "place": "8300 block of Fitt Court",
+      "url": "https://fcpdnews.org/2022/02/17/warrants-served-on-suspect-in-officer-involved-shooting/",
+      "video": "https://youtu.be/u0qTLGcvQK0",
+      "bodycam": null
+    },
+    {
+      "title": "Franconia OIS 06/30/22: Full BWC Release",
+      "incident": "2022-06-30",
+      "released": "2022-07-22",
+      "place": "Springfield Town Center",
+      "url": "https://fcpdnews.org/2022/07/01/officer-involved-shooting-in-springfield-town-center-parking-lot/",
+      "video": "https://youtu.be/-dIKasTmnE0",
+      "bodycam": null
+    },
+    {
+      "title": "Franconia OIS 06/30/22: Press Release",
+      "incident": "2022-06-30",
+      "released": "2022-07-22",
+      "place": "Springfield Town Center",
+      "url": "https://fcpdnews.org/2022/07/01/officer-involved-shooting-in-springfield-town-center-parking-lot/",
+      "video": "https://youtu.be/_kSf9qUrqSA",
+      "bodycam": null
+    },
+    {
+      "title": "Franconia OIS 6.30.22: In Car Video Officer #1",
+      "incident": "2022-06-30",
+      "released": "2022-07-22",
+      "place": "Springfield Town Center",
+      "url": "https://fcpdnews.org/2022/07/01/officer-involved-shooting-in-springfield-town-center-parking-lot/",
+      "video": "https://youtu.be/12SBfOT-DtE",
+      "bodycam": null
+    },
+    {
+      "title": "McLean OIS 07.07.22 - Body camera 1",
+      "incident": "2022-07-07",
+      "released": "2022-08-04",
+      "place": "6900 block of Arbor Lane",
+      "url": "https://fcpdnews.org/2022/07/08/officer-involved-shooting-at-mclean-home/",
+      "video": "https://youtu.be/sl58QVz_u9c",
+      "bodycam": null
+    },
+    {
+      "title": "McLean OIS 07.07.22 - Body camera 2",
+      "incident": "2022-07-07",
+      "released": "2022-08-04",
+      "place": "6900 block of Arbor Lane",
+      "url": "https://fcpdnews.org/2022/07/08/officer-involved-shooting-at-mclean-home/",
+      "video": "https://youtu.be/uP2LBbjS2rc",
+      "bodycam": null
+    },
+    {
+      "title": "McLean OIS 07.07.22 - Body camera 3",
+      "incident": "2022-07-07",
+      "released": "2022-08-04",
+      "place": "6900 block of Arbor Lane",
+      "url": "https://fcpdnews.org/2022/07/08/officer-involved-shooting-at-mclean-home/",
+      "video": "https://youtu.be/379881D1kX4",
+      "bodycam": null
+    },
+    {
+      "title": "McLean OIS for Public Release (Updated)",
+      "incident": "2022-07-07",
+      "released": "2022-08-04",
+      "place": "6900 block of Arbor Lane",
+      "url": "https://fcpdnews.org/2022/08/04/chief-davis-releases-body-camera-footage-from-mclean-officer-involved-shooting/",
+      "video": "https://youtu.be/QRGRAEDKLAI"
+    },
+    {
+      "title": "Mason OIS 10.06.22 - Full BWC Release",
+      "incident": "2022-10-06",
+      "released": "2022-11-02",
+      "place": "Arlington Boulevard and Graham Road",
+      "url": "https://fcpdnews.org/2022/10/07/man-in-custody-after-shooting-at-officers/",
+      "video": "https://youtu.be/PJ85UsO5tC4",
+      "bodycam": null
+    },
+    {
+      "title": "Press Conference: Mason OIS 10.06.22 BWC Release",
+      "incident": "2022-10-06",
+      "released": "2022-11-02",
+      "place": "Arlington Boulevard and Graham Road",
+      "url": "https://fcpdnews.org/2022/10/07/man-in-custody-after-shooting-at-officers/",
+      "video": "https://youtu.be/flNdtiGW97M",
+      "bodycam": null
+    },
+    {
+      "title": "McLean OIS 2.22.23: Full BWC Release",
+      "incident": "2023-02-22",
+      "released": "2023-03-23",
+      "url": "https://fcpdnews.org/2023/03/23/body-camera-footage-from-tysons-officer-involved-shooting/",
+      "video": "https://youtu.be/68K2ryclaGE",
+      "bodycam": null
+    },
+    {
+      "title": "West Springfield OIS 09/28/25 - Full BWC Release",
+      "incident": "2025-09-28",
+      "released": "2025-10-23",
+      "place": "9700 block of Church Way",
+      "url": "https://fcpdnews.org/2025/10/23/chief-kevin-davis-releases-body-worn-camera-footage-from-burke-non-fatal-officer-involved-shooting/",
+      "video": "https://youtu.be/5hxNnChd_Z0",
+      "bodycam": null
+    }
+  ],
+  "yt-volusiasheriff": [
+    {
+      "title": "DeLand/Deltona Narcotics Search Warrants: 4/20/22",
+      "incident": "2022-04-20",
+      "released": "2022-04-21",
+      "url": "https://www.volusiasheriff.gov/news/video-6-arrested-drugs-seized-in-raids-in-deland-deltona.stml",
+      "video": "https://youtu.be/fSiL3Dlvq6A",
+      "bodycam": null
+    },
+    {
+      "title": "Laser strike on Air One: 9/22/20",
+      "incident": "2020-09-22",
+      "released": "2020-09-23",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/2027563-video-edgewater-man-arrested-after-shining-laser-at-air-one-helicopter.stml",
+      "video": "https://youtu.be/vXd7tyOmMZ8",
+      "bodycam": null
+    },
+    {
+      "title": "Kia thefts: 2 arrested",
+      "released": "2023-12-30",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-2-teens-arrested-in-connection-to-kia-theft-trend.stml",
+      "video": "https://youtu.be/UfHnLVKJCq4",
+      "bodycam": null
+    },
+    {
+      "title": "April 2023 Park Operation",
+      "released": "2023-04-07",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-7-arrested-in-undercover-operation-targeting-lewd-behavior-in-public-parks.stml",
+      "video": "https://youtu.be/qAnOSe3Z3hc",
+      "bodycam": null
+    },
+    {
+      "title": "West Volusia drug dealer sweep",
+      "released": "2023-05-03",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-8-drug-dealers-arrested-6-more-pending-following-undercover-narcotics-investigations.stml",
+      "video": "https://youtu.be/8GKh2XTalX0",
+      "bodycam": null
+    },
+    {
+      "title": "Child predator arrested: 7/15/23",
+      "incident": "2023-07-15",
+      "released": "2023-07-16",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-cocoa-beach-man-arrested-after-traveling-to-deltona-for-sex-with-12-year-old-girl.stml",
+      "video": "https://youtu.be/Q9nLSmGXM6k",
+      "bodycam": null
+    },
+    {
+      "title": "Child molestation arrest: 12/7/23",
+      "incident": "2023-12-07",
+      "released": "2023-12-07",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-daytona-beach-man-arrested-in-molestation-of-14-year-old-girl.stml",
+      "video": "https://youtu.be/RRDo4PDGt14",
+      "bodycam": null
+    },
+    {
+      "title": "Arrest: Aggravated stalking of a 6-year-old: 9/3/22",
+      "incident": "2022-09-03",
+      "released": "2022-09-04",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-deputies-arrest-deltona-man-accused-of-aggravated-stalking-of-6-year-old-girl.stml",
+      "video": "https://youtu.be/OmKzKTiA60E",
+      "bodycam": null
+    },
+    {
+      "title": "Truck in ocean: 2/6/24",
+      "incident": "2024-02-06",
+      "released": "2024-02-06",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-driver-arrested-after-driving-around-beach-access-gate-into-ocean.stml",
+      "video": "https://youtu.be/QfINN-AnzI0",
+      "bodycam": null
+    },
+    {
+      "title": "Heroin/fentanyl distribution ring dismantled in Operation 'My Buddy'",
+      "released": "2021-06-21",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-drug-ring-dismantled-as-supplier-leader-and-members-are-arrested-in-sweep-of-2-counties.stml",
+      "video": "https://youtu.be/_xvhxQVnjL8",
+      "bodycam": null
+    },
+    {
+      "title": "Beach arrest: Unwanted touching: 8/19/23",
+      "incident": "2023-08-19",
+      "released": "2023-08-19",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-man-touching-children-on-beach-confronted-by-parents-arrested-by-deputies.stml",
+      "video": "https://youtu.be/JPpbGRgXUJ4",
+      "bodycam": null
+    },
+    {
+      "title": "Fleeing motorcycle arrest: 3/12/24",
+      "incident": "2024-03-12",
+      "released": "2024-03-13",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-motorcyclist-fleeing-at-high-speed-arrested-with-will-run-license-plate.stml",
+      "video": "https://youtu.be/VsdUT_jqRuk",
+      "bodycam": null
+    },
+    {
+      "title": "Drug dealer arrested: 1/12/23",
+      "incident": "2023-01-12",
+      "released": "2023-01-13",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-out-on-bond-for-trafficking-in-fentanyl-suspect-arrested-again-for-trafficking-in-fentanyl-more.stml",
+      "video": "https://youtu.be/H_pbR6Ck11c",
+      "bodycam": null
+    },
+    {
+      "title": "Fleeing suspect arrested: 1/13/23",
+      "incident": "2023-01-13",
+      "released": "2023-01-13",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-suspect-surrenders-after-attempt-at-fleeing-with-helicopter-overhead.stml",
+      "video": "https://youtu.be/Srrz_RSOhBA",
+      "bodycam": null
+    },
+    {
+      "title": "Attempted robbery suspect arrested: 6/15/23",
+      "incident": "2023-06-15",
+      "released": "2023-06-16",
+      "url": "https://www.volusiasheriff.gov/news/volusia-county-sheriff/video-wanted-attempted-robbery-suspect-arrested-while-carrying-fentanyl-cocaine.stml",
+      "video": "https://youtu.be/KdCRupJ6pVA",
+      "bodycam": null
+    }
+  ],
+  "los-angeles-pd": [
+    {
+      "title": "Central Area UOF - 4/17/20 (NRF013-20)",
+      "incident": "2020-04-17",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/qJ1V1jy5wAw",
+      "bodycam": null
+    },
+    {
+      "title": "Hollenbeck Division OIS - 4/15/20 (NRF012-20)",
+      "incident": "2020-04-15",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/sWBtysoe-Bg",
+      "bodycam": null
+    },
+    {
+      "title": "Apple Valley Incident 5/3/20 (F018-20)",
+      "incident": "2020-05-03",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/FJ2ZSDY5_g8",
+      "bodycam": null
+    },
+    {
+      "title": "Rampart Area LERI 7/7/2020 (NRF043-20)",
+      "incident": "2020-07-07",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/JMikspVpifs",
+      "bodycam": null
+    },
+    {
+      "title": "Wilshire Area LERI 05/30/20 (NRF040-20)",
+      "incident": "2020-05-30",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/MTSlUSxgBxM",
+      "bodycam": null
+    },
+    {
+      "title": "Hollywood Area LERI 06/02/20 (NRF037-20)",
+      "incident": "2020-06-02",
+      "url": "https://www.lapdonline.org/office-of-the-chief-of-police/professional-standards-bureau/critical-incident-videos/2020-o-i-s-shootings-and-critical-incidents/",
+      "video": "https://youtu.be/SotO28tOjp4",
+      "bodycam": null
+    }
+  ],
+  "yt-tampapd": [
+    {
+      "title": "A Tampa officer is shot",
+      "incident": "2025-07-30",
+      "released": "2025-07-30",
+      "description": "The officer was expected to recover. The man who shot him ran away and shot himself, the police said.",
+      "url": "https://www.tampa.gov/news/2025-07/tampa-police-release-body-worn-camera-video-after-officer-shot-171306",
+      "video": "https://youtu.be/Hr_uMM4xd6w",
+      "bodycam": null
+    },
+    {
+      "title": "Fatal shooting in West Tampa",
+      "incident": "2026-06-21",
+      "released": "2026-06-22",
+      "place": "West Main Street and North Albany Avenue",
+      "description": "Officers who were breaking up a crowd ran toward gunfire and found a man who had been shot. The police released the video to show that no officer had fired.",
+      "url": "https://www.tampa.gov/news/2026-06/update-tampa-police-investigating-fatal-shooting-191956",
+      "video": "https://youtu.be/tTNsNClAdkw",
+      "bodycam": null
+    }
+  ],
+  "yt-spdblotter": [
+    {
+      "title": "Tire-deflation device stops a DUI suspect (2023-336670 Body Cam Release)",
+      "incident": "2023-11-21",
+      "released": "2024-01-16",
+      "url": "https://spdblotter.seattle.gov/2024/01/16/video-terminator-less-lethal-tool-used-to-arrest-dui-suspect/",
+      "video": "https://youtu.be/RZCZkUy9igE",
+      "bodycam": null
+    },
+    {
+      "title": "Officer-involved shooting after a downtown stabbing",
+      "incident": "2023-07-18",
+      "released": "2023-07-20",
+      "place": "100 block of Spring Street",
+      "url": "https://spdblotter.seattle.gov/2023/07/18/tuesday-morning-stabbing-leads-to-officer-involved-shooting/",
+      "video": "https://youtu.be/yI4g5pGBZrU",
+      "bodycam": null
+    },
+    {
+      "title": "Seattle Police Department Officer-Involved Shooting Investigation",
+      "incident": "2025-10-30",
+      "released": "2025-11-05",
+      "url": "https://spdblotter.seattle.gov/2025/10/31/king-county-release-seattle-ois-investigation-by-the-king-county-sheriffs-office/",
+      "video": "https://youtu.be/wnrWY4BBHg0",
+      "bodycam": null
+    },
+    {
+      "title": "SPD OIS 2/12/26",
+      "incident": "2026-02-12",
+      "released": "2026-02-15",
+      "url": "https://spdblotter.seattle.gov/2026/02/13/independent-force-investigation-team-of-king-county-reviewing-seattle-officer-involved-shooting/",
+      "video": "https://youtu.be/ddbKOddUewc",
+      "bodycam": null
+    },
+    {
+      "title": "Officers Arrest Nineteen After Protestors Block State Highway",
+      "incident": "2015-01-19",
+      "place": "Highway 99 and Mercer Street",
+      "description": "On Martin Luther King Jr. Day, protesters blocked Highway 99 and then the Mercer Street exit of Interstate 5. Police arrested nineteen people, and an officer was hurt. The recordings are on the department's BodyWornVideo channel. Each is listed once, in its clearest copy.",
+      "url": "https://spdblotter.seattle.gov/2015/01/19/officers-arrest-nineteen-after-protestors-block-state-highway/"
+    },
+    {
+      "title": "16 Rioters Arrested, 9 Officers Injured After Violent Protest On Capitol Hill",
+      "incident": "2015-05-01",
+      "place": "Capitol Hill",
+      "description": "On the evening of May Day, a march without a permit crossed Capitol Hill and turned violent, the department said. Three officers on bicycles wore cameras. The recordings are on the department's BodyWornVideo channel. Each is listed once, in its clearest copy.",
+      "url": "https://spdblotter.seattle.gov/2015/05/01/16-rioters-arrested-3-officers-injured-after-violent-demonstration-on-capitol-hill/"
+    },
+    {
+      "title": "Patrol recordings of Seattle's first body camera trial",
+      "released": "2015-02-25",
+      "description": "Patrol recordings from Seattle's first trial of body cameras, January to June 2015. A program that a volunteer wrote blurred the pictures and took out the sound, so that people could see what footage there is and ask for it. Each recording is listed once.",
+      "url": "https://spdblotter.seattle.gov/2015/02/25/spd-launches-youtube-channel-for-bodyworn-video/"
+    },
+    {
+      "title": "Bodycam Captures Capitol Hill Emphasis Team Arresting Armed Teen Robber",
+      "incident": "2015-04-09",
+      "released": "2015-04-09",
+      "place": "Cal Anderson Park",
+      "url": "https://spdblotter.seattle.gov/2015/04/09/bodycam-captures-capitol-hill-emphasis-team-arresting-armed-teen-robber/",
+      "video": "https://youtu.be/OVJkwCQNMmk"
+    },
+    {
+      "title": "New Year's Eve fireworks at Seattle Center",
+      "incident": "2014-12-31",
+      "released": "2015-01-05",
+      "place": "Seattle Center",
+      "url": "https://spdblotter.seattle.gov/2015/01/05/a-dazzling-bodycam-video-and-notes-from-our-hackathon/",
+      "video": "https://youtu.be/bZqaD-K3yTg"
+    }
+  ],
+  "yt-knoxvillepolicedepartment16": [
+    {
+      "title": "VIDEO RELEASE: Search Warrant at The Ammons on Asheville Highway",
+      "incident": "2024-04-07",
+      "released": "2024-04-24",
+      "place": "Asheville Highway",
+      "url": "https://knoxvilletnpolice.gov/2024/04/kpd-releases-video-from-april-7th-death-of-man-detained-during-search-warrant-at-the-ammons-apartment-complex/",
+      "video": "https://youtu.be/ex_YWBPam6U",
+      "bodycam": null
+    }
+  ],
+  "anchorage-pd": [
+    {
+      "title": "Critical Incident Body Cam - OIS - August 13th, 2024",
+      "incident": "2024-08-13",
+      "released": "2024-09-30",
+      "url": "https://www.anchoragepolice.com/video-releases/critical-incident-summary-video-officer-involved-shooting-ois-august-13-2024",
+      "video": "https://youtu.be/z0xdvHPtV5Q",
+      "bodycam": null
+    }
+  ],
+  "yt-gilbertaz": [
+    {
+      "title": "Critical Incident Community Briefing | 900 Block of East San Remo Avenue",
+      "incident": "2026-09-15",
+      "released": "2026-11-04",
+      "place": "900 block of East San Remo Avenue",
+      "url": "https://www.gilbertaz.gov/Home/Components/News/News/7036/352",
+      "video": "https://youtu.be/z0wE98OsZho",
+      "bodycam": null
+    }
+  ],
+  "yt-lasvegasmetropolitanpolice": [
+    {
+      "title": "OIS #4 for 2018 -- Domestic Violence Suspect Armed with Knife Confronts Officers",
+      "incident": "2018-03-29",
+      "place": "2000 Paradise Road",
+      "url": "https://www.youtube.com/watch?v=5jH_GoCphzM",
+      "video": "https://youtu.be/5jH_GoCphzM",
+      "bodycam": null
+    }
+  ],
+  "memphis-pd": [
+    {
+      "title": "MPD Releases Footage from February 26 Officer-Involved Shooting",
+      "incident": "2026-02-26",
+      "released": "2026-05-12",
+      "place": "Perkins Road and Aloha Avenue",
+      "description": "An officer was shot during a traffic stop. He had put one gun into the car, the department said, and the man he had stopped carried a second one.",
+      "url": "https://www.memphispolice.org/news/mpd-releases-footage-from-february-26-officer-involved-shooting/"
+    }
+  ],
+  "milpitas-pd": [
+    {
+      "title": "Officer-involved shooting, Milpitas Square",
+      "incident": "2021-10-15",
+      "place": "400 block of Barber Lane",
+      "description": "Detectives stopped a stolen car in the parking lot of a shopping center. A man came out of it with a gun, and he and four detectives fired. He died four days later.",
+      "url": "https://www.milpitas.gov/468/Officer-Involved-Shooting",
+      "video": "https://youtu.be/vxY4P_dgTvs",
+      "bodycam": null
+    }
+  ],
+  "yt-bellinghampd": [
+    {
+      "title": "Officer-involved shooting of Manuel Gonzalez after a stabbing",
+      "incident": "2017-03-12",
+      "released": "2017-03-16",
+      "place": "1400 block of Railroad Avenue",
+      "description": "An officer found Gonzalez after a stabbing on East Holly Street and shot him. He died.",
+      "url": "https://cob.org/news/2017/body-worn-camera-video-released"
     }
   ]
 }
