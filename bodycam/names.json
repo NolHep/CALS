@@ -2044,7 +2044,8 @@
   "headline": "Driver and passenger asleep in a car on U.S. 301"
  },
  "yt:UDt1RjrwENY": {
-  "headline": "In-custody death after a domestic disturbance call"
+  "headline": "In-custody death after a domestic disturbance call",
+  "joins": "yt:Sa8zAHzv1hI"
  },
  "yt:2IyuTMNug6E": {
   "headline": "Traffic stop of a student whom ICE arrested soon after",
@@ -2098,7 +2099,8 @@
  "yt:O-2MthbnF-k": {
   "headline": "SWAT standoff at a gas station on Martin Luther King Boulevard",
   "by": "Houston Police Department",
-  "source": "https://houstontx.gov/police/nr/2022/apr/nr220426-5.htm"
+  "source": "https://houstontx.gov/police/nr/2022/apr/nr220426-5.htm",
+  "joins": "yt:ftiv068RuP8"
  },
  "yt:cBEQun6R6Qc": {
   "headline": "Officer takes a handcuffed man to the ground at a hospital",
@@ -2569,5 +2571,89 @@
  "yt:9dTMf5F1u0M": {
   "headline": "A sergeant's dance-off",
   "happened": "2021-06-29"
+ },
+ "yt:WbUPfjrYrjo": {
+  "joins": "yt:kBQF80pbYIw"
+ },
+ "yt:1PhjAhFvEE4": {
+  "joins": "yt:PH1s2jAQ8KQ"
+ },
+ "yt:FDqAdgmq94Y": {
+  "joins": "yt:a8FRN5NMuCo"
+ },
+ "yt:K_ROhJQgOB0": {
+  "joins": "yt:X4Sw7iGSDhw"
+ },
+ "yt:jMniv3ExMCQ": {
+  "joins": "yt:proZNO83G4k"
+ },
+ "copa:2020-4177": {
+  "headline": "Fatal officer-involved shooting near 4800 S. Lavergne"
+ },
+ "copa:2020-4103": {
+  "headline": "Fatal officer-involved shooting near 1900 S. Loomis"
+ },
+ "yt:Sa8zAHzv1hI": {
+  "headline": "In-custody death after a domestic disturbance call"
+ },
+ "yt:Bori_kh3Jb8": {
+  "joins": "yt:Sa8zAHzv1hI"
+ },
+ "yt:dDwSJiWwmLk": {
+  "joins": "yt:Sa8zAHzv1hI"
+ },
+ "yt:mUrRsz_Dsyk": {
+  "joins": "yt:Sa8zAHzv1hI"
+ },
+ "yt:Tl-1yUcauMA": {
+  "headline": "Arrest of a man in December 2019"
+ },
+ "yt:ap36srHKTXg": {
+  "joins": "yt:Tl-1yUcauMA"
+ },
+ "yt:Zv2fSs83Q5A": {
+  "joins": "yt:IcIhKTbE1-o"
+ },
+ "yt:-NSzrRay7-k": {
+  "headline": "Body camera video of May 30, 2020"
+ },
+ "yt:0XmUBSNRi0A": {
+  "joins": "yt:-NSzrRay7-k"
+ },
+ "yt:Gt52zWBPS9A": {
+  "headline": "Officer-involved shooting"
+ },
+ "yt:9fkilnBoPro": {
+  "headline": "Incident 23-13545"
+ },
+ "yt:6hNtp_Y0Epk": {
+  "headline": "Press conference on a murder arrest"
+ },
+ "yt:YEbKuibFIP0": {
+  "headline": "Officer-involved shooting"
+ },
+ "yt:2tnsHGdaTJ8": {
+  "headline": "Fort Worth Bodycam, episode 1"
+ },
+ "yt:NL0-FyOkpI0": {
+  "headline": "Arrest on January 1, 2023"
+ },
+ "yt:Kl535AgRYMQ": {
+  "headline": "Officer-involved shooting in the Riata West neighborhood"
+ },
+ "yt:4661lV-1MYg": {
+  "headline": "Officer-involved shooting on Abbay Way"
+ },
+ "yt:qUJtr31JnHM": {
+  "headline": "Officer-involved shooting, case RTR18-0021"
+ },
+ "yt:HfgKVLEAD3I": {
+  "headline": "Officer-involved shooting, case RTR18-0022"
+ },
+ "yt:t6ZB8qxPWRY": {
+  "headline": "Shots fired at an officer"
+ },
+ "yt:KXIHj8hneZ4": {
+  "joins": "yt:ds3AgPDoqAM"
  }
 }

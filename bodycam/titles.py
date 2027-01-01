@@ -336,4 +336,6 @@ def headline(title: str, agency: str = "", city: str = "") -> str:
         text = before
     if _own_name(agency, city).sub("", text).strip(_EDGE) in ("", "'s Office", "\u2019s Office"):
         return ""
+    if text.lower() == "canine":  # of "Canine Incident 20-36249"
+        text += " incident"
     return text[:1].upper() + text[1:]

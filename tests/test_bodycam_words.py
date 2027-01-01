@@ -37,6 +37,7 @@ from bodycam.titles import _calm, headline
     ("7.14.23 OIS on Pioneers Way Officer 2 Video", "Orlando Police Department", "Orlando", "Officer-involved shooting on Pioneers Way"),
     ("USPP Ofcr-Involved Shooting_031823: MPD Ofcr1 Initial Arrival BWC Video Redacted (08:58:25-09:00:40)", "Metropolitan Police Department", "Washington", "USPP officer-involved shooting"),
     ("Officer Involved Shooting 01.08.22 - Area Video Footage", "Jacksonville Sheriff's Office", "Jacksonville", "Officer-involved shooting"),
+    ("Canine Incident 20-36249", "Salt Lake City Police Department", "Salt Lake City", "Canine incident"),
     ("LMPD WALMART OIS", "Louisville Metro Police Department", "Louisville", "Walmart officer-involved shooting"),
     ("RPD BWC FOIL 2023-4201 - 1", "Rochester Police Department", "Rochester", ""),
     ("SPD/SFD - Fire fighting clip", "Seattle Police Department", "Seattle", "SPD/SFD \u2013 Fire fighting clip"),
