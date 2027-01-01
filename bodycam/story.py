@@ -36,7 +36,7 @@ _DID = (
 )
 _STORY = re.compile(rf"\b{_WHO}\b.*\b{_DID}\b|\b{_DID}\b.*\b{_WHO}\b", re.I | re.S)
 _NOT_STORY = re.compile(
-    r"\bdiscretion\b|\bgraphic\b|\bdisturbing\b|(?<!based on )(?<!based on the )\bpreliminary\b(?! (?:information|investigation|reports?) (?:has )?(?:indicat|reveal|suggest))|\bintended to\b|\bpolicy\b|\bprocedure\b|\btranspar\w+|\breleas(?:es?|ed|ing)\b|\bsubscribe\b|\bfollow us\b"
+    r"^(?:materials include|video clips?:|video from|the video (?:includes|shows?)|this is a post about)\b|\bdiscretion\b|\bgraphic\b|\bdisturbing\b|(?<!based on )(?<!based on the )\bpreliminary\b(?! (?:information|investigation|reports?) (?:has )?(?:indicat|reveal|suggest))|\bintended to\b|\bpolicy\b|\bprocedure\b|\btranspar\w+|\breleas(?:es?|ed|ing)\b|\bsubscribe\b|\bfollow us\b"
     r"|\bconclusions?\b|\bunderstanding of\b|\bmay (?:change|evolve)\b|\bcommunity briefing\b|\bviewers?\b|\bthis video\b|\bbody[\s-]*(?:worn )?camera (?:footage|video)\b"
     r"|\binvestigators? (?:immediately )?responded\b|\bplease\b|\b(?:began|commenced|opened|continues?) (?:the|an|its|their) investigation\b"
     r"|\badministrative\b|\breview(?:ed)? by\b|\bdistrict attorney\b|\bunder investigation\b|\bis investigating\b|\bwill (?:be|conduct)\b|\bpresumed innocent\b|\bcontact\b.*\btips?\b"

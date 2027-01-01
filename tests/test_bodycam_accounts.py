@@ -197,6 +197,7 @@ def test_the_story_starts_with_what_happened(text, story):
     ("AURORA, Colo. (Sept. 18, 2025) \u2013 The police department was involved in a shooting on Thursday.", "The police department was involved in a shooting on Thursday."),
     ("(Douglas County, CO) While on his way into work, a deputy spotted a tornado touching down.", "While on his way into work, a deputy spotted a tornado touching down."),
     ("ATLANTIC CITY- On the evening of June 22, 2018, police officers responded to a fire.", "On the evening of June 22, 2018, police officers responded to a fire."),
+    ("Materials include numerous body-worn footage and 911 calls. Officers shot a man who fired at them on Elm Street.", "Officers shot a man who fired at them on Elm Street."),
     ("Officers (two of them) rescued a man from a burning house on Elm Street.", "Officers (two of them) rescued a man from a burning house on Elm Street."),
     # Who "they" are stands in the sentence before.
     ("Deputies were waved down for a robbery that occurred at a store in Everett. They were able to quickly locate the suspect nearby.", "Deputies were waved down for a robbery that occurred at a store in Everett."),
