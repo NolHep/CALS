@@ -437,7 +437,7 @@ class Catalog:
         # a headline where the titles are an officer's name and a date, or for
         # whose camera it was where the title is only a number.
         more = {i: known.pop(i) for i in list(known) if "name" not in known[i]}
-        days = {i: {"incident_date": said["happened"]} for i, said in more.items() if "happened" in said}
+        days = {i: {"incident_date": said["happened"], "day": said if "source" in said and "headline" not in said else None} for i, said in more.items() if "happened" in said}
         joins = {i: said["joins"] for i, said in more.items() if "joins" in said}
         reports = {i: said for i, said in more.items() if "headline" in said}
         rows = _with_page([_with_card(row, by_id[row["agency_id"]]) | days.get(row["id"], {}) | {"called": called.get(row["id"])} for row in kept])

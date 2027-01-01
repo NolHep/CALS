@@ -500,6 +500,8 @@ def _facts(i: Incident, v: dict) -> str:
     facts.append(("Published by", _link(path, name)))
     if i.named and i.named.get("source"):
         facts.append(("Name from", _link(i.named["source"], i.named["by"])))
+    if day := next((x["day"] for x in [i.named or {}, v, *i.papers, *i.videos] if x.get("day")), None):
+        facts.append(("Day from", _link(day["source"], day["by"])))
     if i.report and i.report.get("source"):
         facts.append(("Headline from", _link(i.report["source"], i.report["by"])))
     if i.topics:

@@ -319,6 +319,7 @@ def test_a_day_that_the_agency_told_elsewhere(store, tmp_path, monkeypatch):
     client = TestClient(create_app(AGENCIES, store, poll_minutes=0, site=SITE), follow_redirects=True)
     page = client.get(f"/v/{CRASH}").text
     assert "<h1>Rollover crash" in page and "Feb 27, 2026" in page and "Name from" not in page
+    assert '<dt>Day from</dt><dd><a href="https://hpd.example/1">Houston Police Department</a></dd>' in page
     assert "Well-known" not in client.get("/").text
 
 

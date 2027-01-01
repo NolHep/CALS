@@ -200,10 +200,10 @@ A page shows what is known and no more:
   document for each, unless the agency says the name itself. Nobody else is named
   unless the agency's title does it. A case counts as well known when it was in the
   news across the country. That is a judgment made by hand. Entries without a name
-  only give a day that the agency or a news report told somewhere else, another
-  agency's video of the same incident, a headline, or whose camera it was. A few
-  headlines are marked as well known too: events that were in the news across the
-  country and are remembered by what happened.
+  only give another agency's video of the same incident, a headline, whose camera it
+  was, or a day that the agency or a news report told somewhere else, to which the
+  incident's page links. A few headlines are marked as well known too: events that
+  were in the news across the country and are remembered by what happened.
 - **Happened** is the day the agency gives. A date in the title of a YouTube video
   can be the day of its release, so the clock of a worn camera counts more when
   the two are over two days apart. Where nothing is written, it is the day on the
